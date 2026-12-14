@@ -2,8 +2,8 @@
 name: writing-pr-descriptions
 description: Use when writing or updating a GitHub pull request description for a code change in any repo, when asked for a change reel, video or UI recording of a PR, or when DMing someone on Slack to ask for a review, tick or approval of a PR.
 metadata:
-  version: "1.3"
-  summary: "PR descriptions reviewers can read in five minutes: a gated, animated Mermaid diagram, the design decision, short ASD-STE100 prose, review-request DMs and a narrated change reel, all made locally."
+  version: "2.0.0"
+  summary: "PR descriptions reviewers can read in five minutes: the design decision first, a gated, animated Mermaid diagram, short ASD-STE100 prose, review-request DMs and a narrated change reel, all made locally."
 ---
 
 # Writing PR descriptions
@@ -94,16 +94,33 @@ GitHub sets its own Mermaid version. If a live PR shows a Mermaid error, remove 
 Fill the repo's PR template if it has one, with the Design part and the diagram after the summary. Otherwise use this shape:
 
 1. **Summary** - one sentence, max 20 words: what changes and why.
-2. **Design** - for every PR that earns a diagram and every visible UI change; not for mechanical PRs (renames, bumps, formatting). Three parts:
-   - **Decision:** the approach taken, in one sentence.
-   - **Not chosen:** at most 3 options you actually weighed, each with the one reason it lost. Never pad this with straw men; if there was no real alternative, leave the part out.
-   - **You are judging:** what a person must decide, not what CI or a type checker already proves ("is a 2 s retry long enough for users", not "does it compile").
+2. **Design** (when a choice was made; see below).
 3. **Diagram** (if the gate passed).
 4. **Why** - 1-3 sentences. Include the one number that matters, if there is one ("3 calls become 1").
 5. **Changes** - max 6 bullets, one line each, grouped by area.
 6. **Testing** - what you ran and what you saw. If you ran nothing, say so. A UI recording and a design receipt go here (section 6).
 7. **Risk and rollback** - 1-2 lines. Put them in a `> [!WARNING]` box only when the change is live on deploy with no flag, or has a data migration or contract change. Otherwise use a plain line.
 8. **Start here** - the one file a reviewer should read first.
+
+### The Design part
+
+CI checks the code. A reviewer's real job is the choices: is this the right approach, and is it built as designed? The Design part puts those choices first. Write it for every PR that earns a diagram and every visible UI change. Leave it out of mechanical PRs: bumps, renames, reverts, copy and formatting.
+
+```markdown
+### Design
+**Decision:** The saga calls rust-resizer for a resize, through a new port, behind a flag for resize only.
+**Not chosen:**
+- Route the resize through the BFF to rust-resizer: that keeps the BFF coupling this work removes.
+- One flag for resize and crop: we could not turn resize off without turning crop off too.
+
+**You are judging:** whether the client can build `{ id, status }` itself from rust-resizer's empty reply, instead of fetching the image again.
+```
+
+- **Decision:** one or two sentences. Say what you chose in the reader's words, not the code's.
+- **Not chosen:** one line for each option you really considered, with the reason you rejected it. Max 3. Do not invent weak options to reject. If you considered no other option, write only the decision.
+- **You are judging:** the one or two questions only a person can answer: a trade-off, a risk you accepted, a name, or how the UI feels. Never a thing that CI or the tests already check.
+
+When a visible UI change has a Figma design, also add a design receipt (section 6).
 
 STE rules to apply:
 - One idea per sentence. Max 20 words for steps, 25 for descriptions.
@@ -127,7 +144,7 @@ Keep the details that change the reader's decision (flag state, risk, deadline).
 
 ## 5. Change reel (video)
 
-A reel is a short narrated video, with music, that explains what changed and why as motion design: kinetic type, the mechanism running, the real hunk, the reviewer's check. It does not replay the diagram. Claude writes each beat as a HyperFrames composition; the build voices the script, times every frame to the voice and renders 1920x1080 at 30 fps. Everything runs on this machine. Never run `hyperframes publish`, `cloud`, `lambda`, `cloudrun`, `auth`, `usage`, `catalog`, `add`, `skills` or `preview`, and never send PR content to a hosted voice, music or video service.
+A reel is a short narrated video, with music, that explains what changed and why as motion design: kinetic type, the mechanism running, the real hunk, the reviewer's check. It does not replay the diagram. Claude writes the script, the shots and the artwork as data. Node voices the script and times every shot to the voice. A Rust binary draws the 1920x1080 film at 30 fps: wgpu for lit 3D, tiny-skia for vectors, one frame per CPU core. FFmpeg mixes and encodes it. No browser and no hosted renderer: everything runs on this machine. Never run `hyperframes publish`, `cloud`, `lambda`, `cloudrun`, `auth`, `usage`, `catalog`, `add`, `skills` or `preview`, and never send PR content to a hosted voice, music or video service.
 
 **When:** the diagram gate passed and the change is medium or complex (three or more parts touched, a re-route, or a state or contract change). Also make one whenever someone asks for a reel. A simple diagram change gets no reel.
 
@@ -137,16 +154,20 @@ A reel is a short narrated video, with music, that explains what changed and why
 
 ```bash
 node reel/setup.mjs --check   # JSON: status ok | needs_action, with actions
-node reel/setup.mjs           # installs what is missing, all local
-node reel/setup.mjs --qwen-voices      # recommended: Qwen3-TTS voices, about 6.5 GB more
-node reel/setup.mjs --natural-voices   # optional fallback: Chatterbox-Turbo voices, about 3.5 GB more
+node reel/setup.mjs           # installs what is missing, all local, including the Phonon voices
+node reel/setup.mjs --qwen-voices      # optional: Qwen3-TTS voices, about 6.5 GB more
+node reel/setup.mjs --natural-voices   # optional: Chatterbox-Turbo voices, about 3.5 GB more
 ```
 
-Set-up also clones HyperFrames' own skills and block registry (Apache-2.0, about 106 MB) to `~/.cache/pr-reel/hyperframes-src`, called `$HF` below, at the tag of the installed CLI. Builds copy blocks and frame presets from there and fetch nothing. The craft documents are vendored in this skill at `references/hyperframes/`, called `$REF` below (Apache-2.0, unmodified from v0.8.138, see its `NOTICE.md`), because later HyperFrames releases delete most of them.
+Install stable Rust and a C linker first: Visual Studio's C++ tools on Windows (with the `stable-x86_64-pc-windows-msvc` toolchain), Xcode's command line tools or `build-essential` elsewhere. Set-up builds the locked `reel/native` binary with Cargo. Run it again after a change to the Rust or the shaders.
 
-Builds pick the best engine installed: Qwen3-TTS 0.6B (Apache-2.0), then Chatterbox-Turbo (MIT), then Kokoro. `REEL_TTS=qwen`, `chatterbox`, `kokoro` or `http` picks one. Qwen3-TTS and Chatterbox clone their timbre from a synthetic Kokoro clip per voice name, so no real person is cloned, and both run offline after set-up (about 30 s a line on CPU). Both read spelling, not phonemes, so the build spells acronyms as letters ("A.P.I."), lowercases shouted words ("RESIZED") and splits `userId` and `rust-resizer`. A local Whisper checks every take against the script, re-takes misheard lines, and records when each word is spoken; frames reveal on those timings. `reel: check pronunciation` means three takes still missed. For every engine, the build also respells words that are spelt one way and said two ways, from the sentence: "it was read" and "the saga read" say *red*, "to read", "please read" and "read-only" say *reed*. For a word it still gets wrong, give the line a `speak` (what the voice says) beside its `say` (the caption); `speak` is voiced exactly as written. With Kokoro, word timings are estimated from word length.
+Set-up also clones HyperFrames' own skills and block registry (Apache-2.0, about 106 MB) to `~/.cache/pr-reel/hyperframes-src`, called `$HF` below, at the tag of the installed CLI. They are design references, sound effects and the Kokoro model set-up, not the renderer. The craft documents are vendored in this skill at `references/hyperframes/`, called `$REF` below (Apache-2.0, unmodified from v0.8.138, see its `NOTICE.md`), because later HyperFrames releases delete most of them.
 
-`REEL_TTS=http` uses a speech server on this machine with an OpenAI-style `POST /v1/audio/speech` (default `http://127.0.0.1:3900/v1/audio/speech`). Set `REEL_TTS_URL`, `REEL_TTS_MODEL` and `REEL_TTS_VOICES` (JSON, our voice name to the server's) as needed. The build refuses any host that is not loopback. Pick a model with MIT, Apache-2.0 or CC-BY-4.0 weights;
+Set-up also fetches the music's recorded instruments: the GeneralUser GS SoundFont (32 MB, free for private and commercial music; its licence is saved beside it in `~/.cache/pr-reel/soundfont`) from its author's GitHub repository at a pinned commit, checked against a pinned SHA-256, and `tinysoundfont` (MIT) to play it. If either cannot be installed, the check reports `music: synthesised` and reels still build.
+
+Builds pick the best engine installed: Phonon 31M (`gradium/phonon-31m-en`, Apache-2.0), then Qwen3-TTS 0.6B (Apache-2.0), then Chatterbox-Turbo (MIT), then Kokoro. `REEL_TTS=phonon`, `qwen`, `chatterbox`, `kokoro` or `http` picks one. Phonon maps each voice name to one of its own catalogue voices (`af_*` and `am_*` to American, `bf_*` and `bm_*` to British) and takes a few seconds a line on CPU. `REEL_PHONON_VOICES` (JSON, our voice name to a Phonon catalogue name or a `.safetensors` voice file) overrides the map on one machine; use only a voice you have the rights to. Qwen3-TTS and Chatterbox clone their timbre from a synthetic Kokoro clip per voice name, so no real person is cloned (about 30 s a line). All of them run offline after set-up. These engines read spelling, not phonemes, so the build spells acronyms as letters ("A.P.I."), lowercases shouted words ("RESIZED") and splits `userId` and `rust-resizer`. A local Whisper checks every take against the script, re-takes misheard lines, and records when each word is spoken; frames reveal on those timings. `reel: check pronunciation` means three takes still missed. For every engine, the build also respells words that are spelt one way and said two ways, from the sentence: "it was read" and "the saga read" say *red*, "to read", "please read" and "read-only" say *reed*. For a word it still gets wrong, give the line a `speak` (what the voice says) beside its `say` (the caption); `speak` is voiced exactly as written. With Kokoro, word timings are estimated from word length.
+
+`REEL_TTS=http` uses a speech server on this machine with an OpenAI-style `POST /v1/audio/speech` (default `http://127.0.0.1:3900/v1/audio/speech`). Set `REEL_TTS_URL`, `REEL_TTS_MODEL` and `REEL_TTS_VOICES` (JSON, our voice name to the server's) as needed. The build refuses any host that is not loopback. Pick a model with MIT, Apache-2.0 or CC-BY-4.0 weights.
 
 If `status` is not `ok`, show the `actions` and stop. Uploading video needs `gh` 2.99.0 or later (`--attach`); the check probes the flag and prints the upgrade command for the OS.
 
@@ -161,41 +182,46 @@ If `status` is not `ok`, show the `actions` and stop. Uploading video needs `gh`
 | `$REF/skills/hyperframes-animation/blueprints-index.md`, then `blueprints/<id>.md` and `rules/<id>.md` | The shot shape and the recipe for each move you use |
 | `$REF/skills/hyperframes-animation/transitions/catalog.md` | What each transition means |
 | `$HF/skills/hyperframes-creative/frame-presets/<name>/FRAME.md` | The design system for this reel (13 presets) |
-| `$REF/skills/hyperframes-core/references/sub-compositions.md` and `determinism-rules.md` | The frame file contract |
-| `$HF/registry/blocks/*/registry-item.json` | The 173 blocks. Search them with Grep, not `hyperframes catalog` (that is hosted) |
-| `reel/PITFALLS.md` | Mistakes frames are written against. Read it before the first frame |
+| `$HF/registry/blocks/*/registry-item.json` | 173 blocks, for visual ideas only: the build does not run their code. Search them with Grep, not `hyperframes catalog` (that is hosted) |
+| `reel/PITFALLS.md` | Mistakes that real reels made. Read it before the first frame |
 
 These skills are written for HyperFrames' own pipeline. Borrow their taste and rules, not their steps: skip the intent interview, `BRIEF.md`, HeyGen voices and music, media-use, avatar downloads, frame workers and their CLI commands. This build owns audio, timing, assembly and render.
 
-**Write `reel.json` and the frames** beside the PR body. `reel/examples/frames/` is the reference reel (the forwarding-sticker world in the diorama design), and `lit.html` in it is the reference lit 3D frame: copy their file shapes, never their world, design or story.
+**Write `reel.json` and the frames** beside the PR body. `reel/examples/frames/reel.json` is the reference reel (the forwarding-sticker world in the diorama design) and `reel/examples/lit/reel.json` the reference 3D one: copy their shape, never their world, design or story.
 
 1. **Story.** Pick the archetype from `story-design.md`. Size the reel from the diff (`gh pr view <n> --json additions,deletions,changedFiles`): up to about 50 changed lines, 20-30 s; up to about 200, 30-45 s; more, 45-60 s. Never more than 60 s. Voices run at about 2.4 words a second. The tier is a ceiling: a one-idea change gets a short reel.
-2. **Storyboard.** Before any HTML, list the scenes: the beat, the blueprint id, the moves (with rule ids), which element reveals on which spoken word, and the transition in. Keep it in your reply or a scratch file; it is not committed.
+2. **Storyboard.** Before any drawing, list the scenes: the beat, the blueprint id, the moves (with rule ids), which element reveals on which spoken word, and the transition in. Keep it in your reply or a scratch file; it is not committed.
 3. **World, telling and design: deal them, every reel.** Name the change pattern from the diff (`reroute`, `gate`, `validate`, `translate`, `cache`, `retry`, `queue`, `migrate` and others), then run `node reel/pick-scenario.mjs --pattern <pattern> --seed "$PR"` (add `--humour` for a humour reel). It deals three candidates from 71 everyday worlds (a forwarding sticker on a letter, a baggage carousel, railway points...), 12 tellings and 25 designs, and skips the worlds and designs of the last reels built on this machine. Pick the candidate whose mapping is exact for this diff, or invent a better world. Record it as `"scenario": { "world": "...", "telling": "...", "design": "..." }` in `reel.json`; the build logs it so the next deal moves on.
    - **Draw the world, not the system.** The PR body already has the diagram. A reel's frames show the world (the letter, the sticker, the sorting desk), with its parts labelled by the real component names so the mapping stays exact. A boxes-and-arrows diagram of services is not a world. The `code` beat, the reviewer's check and the close are the only frames that leave the world.
    - **Design:** a `look` design carries one of the 12 looks into the frame (follow its `design_brief` and `fonts`, and set `look` to the same id so captions match). A `preset` design is a HyperFrames preset: follow its `FRAME.md` atoms exactly (palette, type, rules, signatures). The composition is yours either way.
-4. **Frames.** One `frame` scene per beat, each with its own HTML file. Most beats carry two or three reveals per spoken line. Put real effort into the art: drawn diagrams, texture, typographic hierarchy, props. Plain boxes and arrows are the floor, not the target.
+4. **Frames.** One `frame` scene per beat, with native layers or a lit world. Most beats carry two or three reveals per spoken line. Put real effort into the art: drawn diagrams, texture, typographic hierarchy, props. Plain boxes and arrows are the floor, not the target.
 5. **Close** on the reviewer's check as the last spoken line, then a closing frame or a built-in `card`.
 
-**A frame file** is a HyperFrames sub-composition (see `reel/examples/frames/letter.html`):
-- Everything goes inside `<template>`. The root is `<div id="root" class="f-<id>" data-composition-id="<id>" data-width="1920" data-height="1080">`, where `<id>` is the scene's `id`. Style the root by `#root` and nothing else on it.
-- The stage, other frames and blocks share one page. Prefix every class with the frame's own short prefix (`rt-node`, not `node`), find elements from your root (`document.querySelector('.f-<id>')`), and pass elements to GSAP, never selector strings.
-- Build one paused `gsap.timeline()` and register it as `window.__timelines['<id>']`. Extend it to `F.duration`.
-- `var F = window.__REEL['<id>']` holds `duration`, `end` (when the beat's content ends, before the next transition), and `lines` (`say`, `start`, `len`, `words`), all in seconds from the frame's own start. `F.cue(line, 'word')` returns when that word is spoken (`F.cue(line, 'word', true)` when it ends). Reveal each element on the word that names it.
-- Motion doctrine, from `motion-language.md`: `power3` long-tail eases, no bounce or overshoot; reveal in sequence with the voice, never everything in the first quarter; no breathing loops and no slow drift; `fromTo` for every entrance; no CSS animation or transition, no `Math.random`, `Date.now`, `repeat` or `yoyo`. The transition into the next scene is the exit; only the last frame animates out.
-- The stage draws karaoke captions at the bottom. Keep content above y = 900, or set `"captions": false` on the scene and show the words yourself.
-- Name any Google font by family; HyperFrames downloads each face once by its name and caches it, so only the family name leaves the machine. Nothing else may load from the network: no CDN scripts, remote images or remote CSS. The build refuses them. Draw art as inline SVG, canvas or a lit 3D scene.
+**Native frames.** Put a unique lowercase `id` on each `type: "frame"`. Use `voice` with `lines` or a positive `hold` without speech. Keep the subject in the middle 80% and leave the bottom 165 px for timed captions. HTML frames from version 1 are rejected: redraw them as native layers, or stay on 1.3.0 for that reel.
 
-**Lit 3D world frames.** World frames in the `studio`, `diorama`, `paper` and `iso` looks are lit 3D scenes: real light, cast shadows and physically based materials from the renderer, not gradients faked by hand. The flat looks (`blueprint`, `ink`, `notebook`, `whiteboard`, `riso`, `terminal`, `infographic`, `dusk`) and every HyperFrames preset stay 2D. The code beat, the check and the close stay 2D in every look. `reel/examples/frames/lit.html` is the reference (`reel/examples/lit.json` builds it):
-- **Engine.** Name `THREE_MODERN` in the frame and the build loads it (unpatched three r187, with `RoomEnvironment` and `RoundedBoxGeometry`) and `reel/lit.js` as `window.LIT`. Never use `THREE` in a frame: that is the r147-patched copy for registry blocks.
-- **Rig.** `LIT.stage(root, opts)` makes the renderer (antialias, `preserveDrawingBuffer: true`, pixel ratio 1, 1920x1080, ACES filmic at exposure about 1, soft shadows), image-based light from `RoomEnvironment` at `env` 0.35-0.45, and fog for depth. `LIT.rig(st)` adds a warm shadow-casting key spot, a cool rim and a low hemisphere fill. Carry the look's palette into the light colours, the fog and the materials, and its fonts into every label.
-- **Materials.** `LIT.mat.metal` (metalness 1, roughness 0.2-0.3, light clearcoat), `lacquer` (painted or lacquered wood, clearcoat 0.55-0.8), `matte`, and `glass` (a faint clearcoat sheet; never `transmission`, which hazes what sits behind it). Build geometry from primitives and `LatheGeometry`; load no models. Draw wood, brick, paper and dial textures on canvases with `LIT.texture` and its seeded `rnd`, so every render is the same.
-- **Text.** A label that sits in the world and takes its light is a canvas texture (`LIT.texture`, which repaints after `document.fonts.ready`). An annotation is an HTML element pinned to a 3D point with `LIT.anchor`, placed again on every paint.
-- **Time.** The whole 3D state is a pure function `draw(t)`, eased inside with `LIT.span(t, a, b, ease)`. `LIT.drive(tl, st, draw, F.duration)` runs it from one driver tween's property setter, because a seek fires no `onUpdate`. HTML reveals stay ordinary `fromTo` tweens.
-- **Camera.** One push or one pull per beat, eased over the beat. No orbits, no shake, no second move. `iso` uses `camera: { ortho }` for its parallel view.
-- Rendering uses WebGL. Chrome uses the GPU when it has one and falls back to software rendering, which is slower but draws the same.
+**Shot direction.** Keep the chosen look, narration and story principles. Design new shots around what changes rather than tracing the old layouts. Establish the world, cut in to the cause, follow the consequence, then give the reviewer a clean hold. `director` on the reel or scene overrides the look's default: `editorial` protects dense diagrams, `workshop` tracks objects, `cinema` permits tighter inserts. For vector art override with `shots`, e.g. `[{"at":0,"zoom":1},{"line":1,"x":630,"y":465,"zoom":1.6,"cut":true,"sync":"bass"},{"at":8,"zoom":1,"duration":1.4}]`. Positions anchor the zoom; use `line` for a spoken line or `at` in visual seconds. Keep keys increasing. Captions and chapter marks stay locked to the screen. For 3D, direct the camera itself and use `sync` on a camera key to move its landing to a nearby beat or part.
 
-**Blocks.** A frame scene's `blocks` mounts registry blocks above the frame. For a `code-*` block, give `states` (the real code before and after, quoted from the diff; the build bakes the syntax colours locally with Shiki), `lang` and `file`. `box` is `[x, y, width]` in 1920x1080 pixels to inset the block; `at` and `until` are `[line, fraction]`. For any other block (`flowchart`, `data-chart` and the rest), copy its HTML from `$HF/registry/blocks/<name>/` beside `reel.json`, edit its content, and give `src`. Fit the block's own timing to its window (`code-vocabulary.md`, "Gotchas").
+**New artwork.** Compose your own `layers` in painter order, in 1920x1080 pixels. Times are seconds from the start of the visual including its incoming half-transition. An optional `start`, `end`, `duration` and `from`/`to` animate [x offset, y offset, scale, opacity]. Colours are #rrggbb or #rrggbbaa. The bundled faces (Archivo, JetBrains Mono, Caveat) cover Latin letters and arrows; a snapshot names any character they lack. Example:
+
+```json
+{"type":"frame","id":"route","hold":3,"layers":[
+  {"type":"line","args":[360,490,1500,490,9,"#5586aa"]},
+  {"type":"circle","args":[360,490,35,"#f6b451"],"from":[0,0,1,1],"to":[1140,0,1,1],"duration":1.4},
+  {"type":"text","args":["Delivered",1500,550,46,"#fafafa",{"align":"center","weight":"bold"}],"start":1.2,"from":[0,16,1,0],"to":[0,0,1,1]}
+]}
+```
+
+Also use `rect` [x,y,width,height,colour,radius] and `poly` [points,colour]. Layer `start`/`end` and shot, camera or object `at` accept a speech cue instead of seconds: `{"line":1,"word":"resize","offset":-0.12}`. Lines and numeric words are zero-based. `end:true` uses the word or line end. For detailed illustration see `native-frames.mjs`: group related shapes, choreograph the handoff between objects, reveal on absolute `line.words[].start`, never advance state by counting frames. Use real labels and code, not the example story. Text options include `align`, `weight`, `mono`, `hand`, `maxWidth`. Text anchors at the top.
+
+**Lit 3D worlds.** Give a frame a `world` with `objects`, `camera`, `samples` (1, 2, 4 or 8) and optional `aperture`. See `native-world.mjs` for the bell table, hand-painted instrument dial, physical swings, level matching, focus changes and projected callouts. Use the same principles on a different world:
+
+- Objects use `shape` (box, cylinder, sphere, torus, lathe with radius-height profile, or nonindexed mesh with flat xyz positions and normals), `color`, `material` (metal, lacquer, enamel, glass, matte, wood, paper), `position`, `rotation` (radians), `scale` and optional animated `keys` with increasing `at`. Y is up. Size props to the job. Space objects by their actual extent, not just cue times. Check shadows and intersections at both endpoints and while moving.
+- Start the camera at `{"at":0,"target":[0,0,0],"distance":10}`. Each subsequent key needs a later `at`, `target`, and `distance`. Optional `radius` fits a subject sphere above captions; `yaw`, `pitch`, `roll` are radians. Use 28-35 degrees vertical `fov`. `focus` offsets the focus plane in world units. Use a motivated `move` (dolly, track, orbit to reveal depth, hold with identical poses) or omit for seeded variation. `cut:true` jumps without smearing across a cut. Use 4 samples and aperture 0.035 for the finished image. Keep type outside the shutter.
+- Match a landing to a bar or accent with `syncCue(clock, time)` in a native world, or name a part (keys, bass, drums, lead) as the third argument. This moves visual cues at most 120 ms, never speech or captions. Silent frames keep the authored timings. No idle motion.
+
+**Optional renderer benchmark (not a reel build step).** From `reel`, run `cargo build --release --locked --manifest-path native/Cargo.toml` once with a permitted Cargo source, then `node compare-motion.mjs <output-directory>`. The Rust binary uses wgpu for offscreen rendering, pollster for startup, serde/serde_json for shot data and bytemuck for GPU uploads. The comparison writes `desk.json`, `three.mp4` and `native.mp4`, and fails if any raw frame scores below 0.99 SSIM. Allow 350 MB temporary disk space. Times include process startup and pixel transfer (including browser serialization), not FFmpeg. This tests two camera shots on the same vertex-lit geometry, not full material, caption, audio or timeline support. Use `build-reel.mjs` for the finished film.
+
+**Blocks.** Use native `code-diff`, `code-morph`, `code-highlight`, `code-scroll`, `code-typing`, `code-3d-extrude`, `code-particle-assemble` or `code-shader-dissolve` in a frame’s `blocks`. Give `states` (real before/after code), `lang`, `file`, optional `box` [x,y,width] in pixels and `at`/`until` as [line index,fraction]. Use the reference registry for visual ideas only. Rebuild other designs as native artwork.
 
 **Transitions.** A scene's `transition` is how it arrives: `cut` (default), `push`, `push-up`, `wipe`, `iris`, `blinds`, `blur`, `zoom`, `light-leak`, `dip` or `glitch`, with an optional `transitionLen` (0.2-1.5 s, default 0.6). Choose by meaning: `push` for the next step, `wipe` for a reveal, `iris` for focus, `blur` or `zoom` for a change of level, `dip` for a chapter break, `glitch` for a failure. Use two or three kinds in a reel, not one everywhere and not a different one each time.
 
@@ -209,9 +235,31 @@ These skills are written for HyperFrames' own pipeline. Borrow their taste and r
 - **Henry Reich:** draw while you explain; reveal each piece as the voice reaches it.
 - **Leonardo:** curiosity and cutaways; show the inside of the machine, annotated.
 
-**Top-level fields:** `title`, `pr` (optional: a chip naming the repo and PR), `music` (see below), `coldOpen` (default `true`: the built-in hook card that shows `hook`, 3-7 words of outcome language; set `false` when the first frame is the cold open), `chapters` (`false` hides the progress ticks), `look` (the built-in scenes' style and the caption colours), `seed` and `tone`.
+**Top-level fields:** `title`, `pr` (optional: a chip naming the repo and PR), `music` (see below), `coldOpen` (default `true`: the built-in hook card that shows `hook`, 3-7 words of outcome language; set `false` when the first frame is the cold open), `chapters` (`false` hides the progress ticks), `look` (the built-in scenes' style and the caption colours; `gnome95` by name only), `seed` and `tone`.
 
-**Music.** Prefer a procedural bed: `"music": { "style": "jazz" }` (soft corporate jazz), `"lofi"`, `"garage"` (soft future garage), `"fighter"` (a Matrix-style arcade fight: galloping double kick, power-chord riff, square-wave arpeggios), `"rocksteady"` (one-drop drums, a melodic bass, a guitar skank, a melodica or organ lead), `"rumba"` (Congolese rumba: clave, congas and sweet guitars in thirds, then a sebene with a high guitar ostinato over the cavacha), `"powermetal"` (double kick, palm-muted power chords, a choir, a twin-guitar lead), `"deephouse"` (four on the floor, minor-ninth chords, a warm sub, a vocal-chop or Rhodes lead) or `"techno"` (a hard kick over a rumble, with an acid line or dub stabs). `music_procedural.py` writes it from code in a few seconds, to the reel's exact length; there is no model and nothing to download. The seed (default: the `pr` value) picks the key, tempo, progressions, form, groove, fills, lead voice and the lead's motif, so every PR gets its own piece; inside a piece the groove changes only at phrase and section ends. Every hit sits on the beat grid: a scene cut gets a cymbal on the nearest beat when that beat falls inside the cut's sync window (wider for a dissolve than for a hard `cut`), otherwise a soft swell rises into it. Optional `bpm` (60-180). Pick the style for the story: jazz for a calm feature or walkthrough, lo-fi for a small fix or refactor, rocksteady for a relaxed tidy-up or a dependency bump, rumba for a cheerful user-facing win, garage for a big re-route or a performance change, deep house for a steady pipeline or infrastructure change, techno for automation, CI or a background job, power metal for a big migration or launch, fighter for a humour reel, a showdown between two paths, or a fix that beats a long-running bug. A MusicGen prompt string still works, but it takes minutes and sounds generic: write a fresh prompt for each reel, never reuse one.
+**Music.** Use a procedural bed: `"music": { "style": "pop" }`. `music_procedural.py` writes a short song from code in a few seconds, to the reel's exact length; there is no model. Pick the style for the story:
+
+| Style | Sounds like | Good for |
+|---|---|---|
+| `pop` | Four-chord pop, synth or piano hook, claps in the chorus | A user-facing feature, a launch |
+| `funk` | Slap or disco bass, clavinet chops, horn stabs | A satisfying fix, a clean-up that pays off |
+| `arcade` | A game theme: bright lead, arpeggios, driving drums | A performance win, a game-like demo, a humour reel |
+| `ceilidh` | A Scottish reel: fiddle, flute or accordion over a bodhran | Many small parts working together, a cheerful story |
+| `jazz` | Soft corporate jazz | A calm feature or walkthrough |
+| `lofi` | Slow, dusty beats | A small fix or refactor |
+| `garage` | Soft future garage | A big re-route |
+| `rocksteady` | One-drop drums, melodic bass, guitar skank | A relaxed tidy-up, a dependency bump |
+| `rumba` | Congolese rumba, then a fast sebene guitar | A cheerful user-facing win |
+| `deephouse` | Four on the floor, minor ninths, a vocal-chop or Rhodes lead | A steady pipeline or infrastructure change |
+| `techno` | A hard kick over a rumble, acid line or dub stabs | Automation, CI, a background job |
+| `powermetal` | Double kick, power chords, twin-guitar lead | A big migration |
+| `fighter` | An arcade fight: galloping kick, riff, square-wave arpeggios | A showdown between two paths, a long-running bug beaten |
+
+Each piece has verses, a hook, a break that leaves the hook out, and a last hook with every part playing. The hook is the best of 500 drafts, scored for a singable range, few leaps, notes that fit the chords and a clear ending, and it comes back note for note. The tempo bends a little so the last hook ends as the reel does. The seed (default: the `pr` value, or the title) picks the key, tempo, chords, form, groove, lead instruments and hook, so every PR gets its own piece. If a tune does not suit, change `seed` and listen again. Cuts land in time: a scene cut gets a cymbal on the nearest beat when one falls inside the cut's sync window, otherwise a soft swell rises into it. Optional `bpm` (60-180).
+
+The piece is played on recorded instruments from the GeneralUser GS SoundFont that set-up fetches; the parts that are synthesisers by nature (subs, pads, vocal chops, the acid line) stay synthesised. Without the SoundFont, or with `"synth": true`, everything is synthesised; the notes are the same either way. A MusicGen prompt string still works, but it takes minutes and sounds generic.
+
+**Music takes.** Leave `take` out by default: the seed picks a performance for the whole reel. To compare the same tune, keep `seed` fixed and set `"music": { "style": "deephouse", "seed": "x#9", "take": "open" }`. For deep house, `warm` brings out rolling bass and chord attacks, `tight` is darker and drier with more kick and bass, and `open` gives the lead and chords wider, longer tails. All styles support these takes, including with `"synth": true`. The take changes the playing and mix, not the notes, tempo or cuts.
 
 **The script:**
 - Every line must be true to the diff. Quote real code; invent jokes, never facts. Do not claim a hop, endpoint or version you have not seen in the diff.
@@ -231,7 +279,7 @@ These skills are written for HyperFrames' own pipeline. Borrow their taste and r
 - **The mix.** Effects play at one loudness: each file is measured once (its loudest 400 ms, cached by content), gained to -18 LUFS times its `vol` (default 0.35, at most 4x), mixed into one stem, ducked under the voice and limited. `vol` therefore means the same for every effect.
 - **In key.** `ping`, `chime` and `sparkle` are written for each reel as soft glass bells in the bed's key (the tonic, third and fifth), three variants each; a cue that plays again takes the next variant. Without a procedural bed they are written in C major.
 
-**Built-in scenes (the fallback).** When time is short, or a change fits one exactly, a scene can use a built-in renderer instead of a frame. They lay out at 1280x720, scale to 1920x1080, take the seeded `look` (`studio`, `blueprint`, `paper`, `iso`, `riso`, `terminal`, `ink`, `dusk`, `notebook`, `whiteboard`, `infographic`, `diorama`), and can mix with frames in one reel. `reel/examples/*.json` holds one reel per renderer.
+**Built-in scenes (the fallback).** When time is short, or a change fits one exactly, a scene can use a built-in renderer instead of a frame. They draw at 1920x1080, take the seeded `look` (`studio`, `blueprint`, `paper`, `iso`, `riso`, `terminal`, `ink`, `dusk`, `notebook`, `whiteboard`, `infographic`, `diorama`; `gnome95` by name only), and can mix with frames in one reel. `reel/examples/*.json` holds one reel per renderer.
 
 | Scene | Use it for |
 |---|---|
@@ -239,13 +287,13 @@ These skills are written for HyperFrames' own pipeline. Borrow their taste and r
 | `cast` | Parts of the system talk about who now does what. Roles: `neutral`, `changed`, `added`, `removed`, `flag`. A line can `carry` a labelled parcel, `enter`, or `dim`. `"stage": "theatre"` is for humour reels only. |
 | `story` | A parable on storybook pages, with `moral` and `picture` (`hills`, `road`, `fork`, `flag`, `messenger`, `castle`) per line. |
 | `concept` | One everyday metaphor (`kind`: `counter`, `basket`, `pan`, `fill`, `carousel`, `stack`, `points`, `gate`, `translate`; `labels`), one step per spoken line. |
-| `custom` | An inset scene script (`name`, `src`, registering `window.REEL_SCENES[name](ctx)`); see `reel/examples/scenes/bus-diversion.js`. Prefer a `frame`. |
+| `custom` | `"name": "bus-diversion"`: a bus map with a diversion sign. For other artwork use a `frame`. |
 | `code` | Real hunks on a code surface: `file`, `stats` (`{ add, del }`), and per line a `diff` of 1-12 real lines starting with `+`, `-` or a space. |
 | `board` | A narrator chalks the key facts; `box` the takeaway line. |
 | `user` | A generic persona shows what a user sees now (`screen.before`, `screen.after`, `screen.action` for a line with `"show": "after"`). |
 | `card` | The closing headline (a callback to the hook), one sub-line, and an optional `start_here` file. |
 
-**Humour, only on request.** With `"tone": "humour"`, deal with `--humour` and pair one world with one comedic frame: a traffic bulletin, a courtroom, a quiz show, mission control, a noir case file, an estate agent's tour, a snooker whisper, a royal proclamation, or any frame that lands for this change. Write the script in that voice, still to the engineer-accurate rules. `humour.genre` picks one bundled overlay: `sportscast`, `nature-doc`, `heist`, `auction`, `wrestling`, `bakeoff`, `awards`, `mecha` or `trailer`; leave it out and the seed picks one. Use exactly one frame per reel; pop-culture riffs go in the script as genre parody, never quoting or copying a real film, show or character. `humour.overlay` points at a small overlay `.js` you write for this reel (same shape as `reel/looks/humour/*.js`). Jokes sit on top of true facts; never use humour unprompted. See `reel/examples/humour-sportscast.json` and `reel/examples/humour-traffic-news.json`.
+**Humour, only on request.** With `"tone": "humour"`, deal with `--humour` and pair one world with one comedic frame: a traffic bulletin, a courtroom, a quiz show, mission control, a noir case file, an estate agent's tour, a snooker whisper, a royal proclamation, or any frame that lands for this change. Write the script in that voice, still to the engineer-accurate rules. `humour.genre` picks one bundled overlay: `sportscast`, `nature-doc`, `heist`, `auction`, `wrestling`, `bakeoff`, `awards`, `mecha`, `trailer` or `traffic-news`; leave it out and the seed picks one. Use exactly one frame per reel; pop-culture riffs go in the script as genre parody, never quoting or copying a real film, show or character. Jokes sit on top of true facts; never use humour unprompted. See `reel/examples/humour-sportscast.json` and `reel/examples/humour-traffic-news.json`.
 
 **Build and check:**
 
@@ -254,7 +302,9 @@ node reel/build-reel.mjs reel.json frames --silent --snapshot 2,8,14,22,30   # q
 node reel/build-reel.mjs reel.json reel.mp4                                  # the real render
 ```
 
-Pick snapshot times inside each scene and across each transition, and look at `frames/contact-sheet*.jpg` before the full render. Snapshots carry a lint: a red outline and a `lint` panel mark text that overlaps other text, runs off the frame, sits below the caption line (y = 900), is clipped by its box, or shows before the voice says it. Fix every mark (or confirm by eye that it is on purpose: a hero title can show before it is spoken), then build again. `REEL_LINT=0` turns the marks off for a clean still. If a frame stays blank or does not move, its script threw: build with `REEL_KEEP=1`, then run `node reel/node_modules/hyperframes/bin/hyperframes.mjs check <kept folder>`, which prints the console error. The build strips any Gemini, Google, HeyGen, HyperFrames, ElevenLabs or OpenAI key from its environment and passes `--describe false`, so no frame or text leaves the machine.
+`--silent` estimates when each word is spoken. Real voices speak at their own pace, so cues move, and objects placed on cues can meet. Before the real render, run one voiced snapshot at the busy moments and fix what it marks. It costs one voice pass.
+
+Pick snapshot times inside each scene and across each transition, and look at `frames/contact-sheet*.jpg` before the full render. Snapshot lint outlines overlapping and off-screen native text in red and names characters no font has (`REEL_LINT=0` disables it). Inspect the sheet for wrong cue timing, intersections, illegible labels and cut-off content too. The render never draws lint. `REEL_KEEP=1` retains the private local plan for debugging; remove it after inspection. The build strips any Gemini, Google, HeyGen, HyperFrames, ElevenLabs or OpenAI key from its environment, so no frame or text leaves the machine.
 
 **Attach** (no browser needed). Read the current body first, because `--body-file` replaces it. Put the reel after the diagram as `![Change reel](./reel.mp4)`, then run from the folder that holds both files:
 

@@ -3,7 +3,7 @@
   "tone": "humour",
   "humour": { "genre": "sportscast" },
   "hook": "And the resize goes wide!",
-  "music": "upbeat sports broadcast theme, driving drums, brass stabs, energetic stadium build, 128 bpm",
+  "music": { "style": "arcade" },
   "scenes": [
     {
       "type": "flow",

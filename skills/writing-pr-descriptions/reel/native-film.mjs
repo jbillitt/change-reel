@@ -1,0 +1,208 @@
+import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { closeSync, copyFileSync, existsSync, mkdirSync, openSync, writeSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import * as builtins from './native-scenes.mjs';
+import { frame } from './native-frames.mjs';
+import { world } from './native-world.mjs';
+import { musicWindow } from './motion.js';
+import { backdrop, cueTime, shotPlan } from './direction.mjs';
+import { FILM } from './setup.mjs';
+
+const here = dirname(fileURLToPath(import.meta.url));
+const palettes = {
+  studio: '141833 f4f6ff a8b2d3 78ccff 282f58 79d6a6 ff817c',
+  blueprint: '092b51 e0f2ff 8cbbde 6ee9ff 123d66 7cf6ba ffad83',
+  paper: 'fff4db 302418 715e48 a44823 f4e1bf 31724e af3528',
+  iso: 'edf1ff 212944 465674 4953cb d7dffa 188060 bd365a',
+  riso: 'ffe9ca 25254a 684f57 c13a59 fcd3a7 08736f c13a59',
+  terminal: '071911 b9ffca 73b795 68fcb8 14392d 6cf594 ff8882',
+  ink: 'f8f6ec 211f23 59555c a22736 e6e1d7 24684b b12540',
+  dusk: '1c1c1c ece6e2 bdb7b1 58c4dd 333336 83c167 fc6255',
+  notebook: 'f8f5e9 142c57 475773 18449d e1e6e8 21674e d1403c',
+  whiteboard: 'fafafa 171d2c 535969 11559d e2edf7 147443 b02336',
+  infographic: 'f4f7fd 1a2d49 495e76 2054ad dbe7fc 127557 b92542',
+  diorama: '122639 f8e7c6 c3cddd f6b451 24435d 7ddcb7 ff877a',
+  gnome95: 'bdbdbd 101010 424242 000080 ececec 006038 a00000'
+};
+const clamp = x => Math.max(0, Math.min(1, x));
+const seed = value => createHash('sha1').update(String(value)).digest().readUInt32BE(0);
+
+export function painter(look) {
+  const [bg, ink, muted, accent, panel, good, bad] = palettes[look].split(' ').map(x => '#' + x);
+  const ops = [];
+  let dx = 0, dy = 0, scale = 1, alpha = 1;
+  const X = x => dx + scale * x, Y = y => dy + scale * y;
+  const tint = c => alpha === 1 ? c : c.slice(0, 7) + Math.round(alpha * parseInt(c.slice(7) || 'ff', 16)).toString(16).padStart(2, '0');
+  return {
+    theme: { bg, ink, muted, accent, panel, good, bad }, ops,
+    rect(x, y, w, h, c, r = 0) { ops.push({ rect: [X(x), Y(y), w * scale, h * scale, tint(c), r * scale] }); },
+    circle(x, y, r, c) { ops.push({ circle: [X(x), Y(y), scale * r, tint(c)] }); },
+    line(x, y, a, b, w, c) { ops.push({ line: [X(x), Y(y), X(a), Y(b), w * scale, tint(c)] }); },
+    poly(points, c) { ops.push({ poly: [points.map(([x, y]) => [X(x), Y(y)]), tint(c)] }); },
+    text(text, x, y, size, c, o = {}) {
+      const font = o.mono || look === 'terminal' ? 2 : o.hand || look === 'notebook' ? 3 : o.weight === 'bold' ? 1 : 0;
+      ops.push({ text: [String(text), X(x), Y(y), size * scale, tint(c), o.align || 'left', font, (o.maxWidth || 1920) * scale, o.spoken ?? null] });
+    },
+    group(x, y, s, opacity, callback) {
+      if (opacity <= 0 || s <= 0) return;
+      const old = [dx, dy, scale, alpha];
+      dx = X(x); dy = Y(y); scale *= s; alpha *= clamp(opacity);
+      callback();
+      [dx, dy, scale, alpha] = old;
+    }
+  };
+}
+
+function captions(p, sc, t) {
+  if (sc.silentCaptions || sc.captions === false) return;
+  const l = sc.lines?.find(l => t >= l.start && t < l.start + l.len);
+  if (!l) return;
+  const who = sc.cast?.find(c => c.id === l.who)?.name || sc.persona?.label || sc.narrator || 'Narrator';
+  const lines = [[]];
+  let used = 0;
+  for (const word of l.words) {
+    if (used && used + word.w.length > 72) { lines.push([]); used = 0; }
+    lines.at(-1).push(word); used += word.w.length + 1;
+  }
+  const active = Math.max(0, lines.findLastIndex(row => row[0]?.start <= t));
+  const visible = lines.slice(active - active % 2, active - active % 2 + 2);
+  const y = 1034 - 46 * visible.length;
+  p.rect(100, y - 13, 1720, visible.length * 46 + 22, '#080d19ed', 16);
+  p.rect(120, y, 207, 43, '#f5eee0', 8);
+  p.text(who, 224, y + 5, 26, '#141833', { weight: 'bold', align: 'center', maxWidth: 180 });
+  visible.forEach((row, i) => {
+    const text = row.map(w => w.w).join(' ');
+    const spoken = row.filter(w => t >= w.start).map(w => w.w).join(' ');
+    p.text(text, 352, y + i * 46, 34, '#ffffff', { maxWidth: 1440, spoken: [...spoken].length });
+  });
+}
+
+export function prepare() {
+  if (!existsSync(FILM)) throw Error('Build the native renderer first: node setup.mjs');
+}
+
+// A portable, non-executable alternative to authoring a browser sub-composition.
+function layers(p, items, time) {
+  for (const item of items) {
+    const { type, args, start = 0, end = Infinity, from = [0, 0, 1, 1], to = from, duration = .6 } = item;
+    if (time < start || time >= end) continue;
+    if (!['rect', 'circle', 'line', 'poly', 'text'].includes(type)) throw Error(`Unknown layer ${type}`);
+    const u = 1 - (1 - clamp((time - start) / duration)) ** 4;
+    const [x, y, s, a] = from.map((v, i) => v + (to[i] - v) * u);
+    p.group(x, y, s, a, () => p[type](...args));
+  }
+}
+
+export function compose(spec, bed, fps, look, genres) {
+  spec.look = look;
+  const worlds = [], stages = new Map(), plans = new Map();
+  let direction = seed(spec.music?.seed ?? spec.seed ?? spec.pr ?? spec.title);
+  if (spec.tone === 'humour') {
+    spec.humour ||= {};
+    spec.humour.genre ??= genres[seed('humour:' + (spec.seed ?? spec.pr ?? spec.title)) % genres.length];
+  }
+  for (const sc of spec.scenes) {
+    sc.beats = musicWindow(bed, sc.vstart, sc.vend);
+    for (const item of sc.layers || []) {
+      if (item.start != null) item.start = cueTime(sc, item.start);
+      if (item.end != null) item.end = cueTime(sc, item.end);
+    }
+    plans.set(sc, shotPlan(sc, spec, direction + plans.size));
+    if (sc.native === 'bells' || sc.world) {
+      const stage = world(sc, { duration: sc.vend - sc.vstart, beats: sc.beats, direction: direction++, fps });
+      stages.set(sc, { ...stage, index: worlds.push(stage.meshes) - 1 });
+    }
+  }
+  function layer(sc, t) {
+    const p = painter(look), { bg, ink, accent, panel } = p.theme;
+    const result = { bg, ops: p.ops };
+    if (!sc) {
+      const rise = (1 - clamp(t / .8)) ** 4;
+      p.rect(130, 354, 110, 10, accent);
+      p.text(spec.hook || spec.title, 130, 418 + 60 * rise, 108, ink, { weight: 'bold', maxWidth: 1650 });
+      p.text(spec.pr || spec.title, 133, 609, 35, accent, { mono: true, maxWidth: 1600 });
+      return result;
+    }
+    const { x, y, zoom } = plans.get(sc)(t);
+    const subject = draw => p.group((1 - zoom) * x, (1 - zoom) * y, zoom, 1, draw);
+    if (sc.type !== 'frame') {
+      backdrop(p, look);
+      subject(() => builtins.scene(p, sc, t, spec));
+      if (sc.heading) p.text(sc.heading, 92, 48, 61, ink, { weight: 'bold', maxWidth: sc.humour ? 1070 : 1480 });
+      if (look === 'terminal') for (let row = 0; row < 1080; row += 6) p.rect(0, row, 1920, 1, '#030e0655');
+    } else {
+      const stage = stages.get(sc);
+      if (stage) {
+        result.world = stage.index;
+        result.samples = stage.draw(p, t - sc.vstart);
+      }
+      subject(() => {
+        if ((sc.native && !stage) || sc.blocks?.length) frame(p, sc, t, spec);
+        if (sc.layers) layers(p, sc.layers, t - sc.vstart);
+      });
+    }
+    if (spec.tone === 'humour') builtins.humour(p, sc, t, spec);
+    if (spec.chapters !== false) {
+      const w = 1920 / spec.scenes.length;
+      spec.scenes.forEach((s, i) => {
+        p.rect(i * w, 0, w - 4, 8, panel);
+        p.rect(i * w, 0, (w - 4) * clamp((t - s.start) / (s.end - s.start)), 8, accent);
+      });
+    }
+    captions(p, sc, t);
+    return result;
+  }
+  return { worlds, at(t) {
+    const index = spec.scenes.findLastIndex(s => s.vstart <= t);
+    const sc = spec.scenes[index];
+    if (sc?.tin && t < sc.vstart + sc.tin) {
+      const u = clamp((t - sc.vstart) / sc.tin);
+      return { layers: [layer(spec.scenes[index - 1], t), layer(sc, t)], transition: sc.transition, progress: u * u * (3 - 2 * u) };
+    }
+    return { layers: [layer(sc, t)], transition: 'cut', progress: 1 };
+  } };
+}
+
+export function render({ spec, bed, look, genres, proj, out, total, clips, snapAt, run, env }) {
+  const fps = Number(process.env.REEL_FPS || 30);
+  if (!Number.isInteger(fps) || fps < 1 || fps > 120) throw Error('REEL_FPS must be 1-120');
+  const times = snapAt ? snapAt.split(',').map(Number) : Array.from({ length: Math.ceil(total * fps) }, (_, i) => i / fps);
+  if (times.some(t => !Number.isFinite(t) || t < 0 || t >= total)) throw Error(`Snapshot times must be in [0, ${total})`);
+  const film = compose(spec, bed, fps, look, genres);
+  const fonts = ['latin', 'latin-ext'].flatMap(set => [`@fontsource-variable/archivo/files/archivo-${set}-wdth-normal.woff2`,
+    `@fontsource/jetbrains-mono/files/jetbrains-mono-${set}-500-normal.woff2`, `@fontsource/caveat/files/caveat-${set}-600-normal.woff2`])
+    .map(name => join(here, 'node_modules', name));
+  // The renderer paints frames on every core and feeds FFmpeg itself: passing raw frames through Node is slower than drawing them.
+  const draw = (encode = []) => {
+    const input = join(proj, 'film.jsonl'), fd = openSync(input, 'w');
+    try {
+      writeSync(fd, JSON.stringify({ fonts, worlds: film.worlds, encode, lint: !!snapAt && process.env.REEL_LINT !== '0' }) + '\n');
+      for (const t of times) writeSync(fd, JSON.stringify(film.at(t)) + '\n');
+    } finally { closeSync(fd); }
+    const source = openSync(input, 'r');
+    try { execFileSync(FILM, { env, cwd: proj, stdio: [source, 'ignore', 'inherit'] }); } finally { closeSync(source); }
+  };
+  if (snapAt) {
+    draw();
+    mkdirSync(out, { recursive: true });
+    run('ffmpeg', ['-v', 'error', '-y', '-i', '%04d.png', '-vf', `scale=480:-2,tile=3x${Math.ceil(times.length / 3)}`,
+      '-frames:v', '1', join(out, 'contact-sheet.jpg')], proj);
+    times.forEach((t, i) => copyFileSync(join(proj, `${String(i).padStart(4, '0')}.png`), join(out, `frame-${String(i).padStart(2, '0')}-at-${t}s.png`)));
+    return;
+  }
+  const args = ['-v', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'rgba', '-s', '1920x1080', '-r', String(fps), '-i', 'pipe:0'];
+  const mix = [];
+  for (const { src, start = 0, volume = 1 } of clips) {
+    args.push('-i', src);
+    const i = mix.length;
+    mix.push(`[${i + 1}:a]aresample=44100,adelay=${Math.round(start * 1000)}:all=1,volume=${volume}[a${i}]`);
+  }
+  if (mix.length) args.push('-filter_complex', [...mix,
+    `${mix.map((_, i) => `[a${i}]`).join('')}amix=inputs=${mix.length}:normalize=0,alimiter=limit=0.96:level=false:latency=1,apad[a]`].join(';'),
+    '-map', '0:v', '-map', '[a]', '-c:a', 'aac', '-b:a', '192k', '-ac', '2');
+  args.push('-t', String(total), '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '16', '-movflags', '+faststart', 'film.mp4');
+  draw(['ffmpeg', ...args]);
+  copyFileSync(join(proj, 'film.mp4'), out);
+}

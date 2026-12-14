@@ -1,5 +1,5 @@
-# Shared by the cloning voice engines (tts_qwen.py, tts_chatterbox.py): the text fixes, the Whisper check that
-# re-takes misheard lines, and the word timings frames reveal on. Each engine only supplies generate().
+# Shared by the Whisper-checked voice engines (tts_phonon.py, tts_qwen.py, tts_chatterbox.py): the text fixes, the Whisper check
+# that re-takes misheard lines, and the word timings frames reveal on. Each engine only supplies generate().
 import json
 import os
 import re
@@ -57,24 +57,28 @@ def distance(a, b):
 
 
 def key_terms(text):
-    # The words a slip would make wrong: acronyms, identifiers and shouted words. "a part" heard as "apart" is fine.
+    # The words a slip would make wrong: acronyms, identifiers and shouted words. "a resize" heard as "avoid" is fine.
     raw = re.findall(r"[A-Za-z][A-Za-z0-9]*(?:[-_][A-Za-z0-9]+)*", text)
     keys = [w for w in raw if w.lower() in ACRONYMS or (w.isupper() and len(w) > 1) or re.search(r"[a-z][A-Z]|[-_]", w)]
     return set(words(" ".join(keys)))
 
 
 def voice_lines(jobs_path, generate):
-    """generate(spoken_text, job) -> (wav tensor shaped (1, n), sample_rate). Voices every job in jobs.json."""
-    import torchaudio as ta
+    """generate(spoken_text, job) -> (mono samples as a torch tensor or NumPy array, sample_rate). Voices every job."""
+    import numpy as np
+    import soundfile as sf
+    from scipy.signal import resample_poly
     from transformers import pipeline
     asr = pipeline("automatic-speech-recognition", model="openai/whisper-small.en", device="cpu")
-    hear = lambda wav, sr, **kw: asr({"raw": ta.functional.resample(wav, sr, 16000)[0].numpy(), "sampling_rate": 16000}, **kw)
+    hear = lambda wav, sr, **kw: asr({"raw": resample_poly(wav, 16000, sr).astype(np.float32), "sampling_rate": 16000}, **kw)
+    mono = lambda w: np.asarray(w.detach().cpu() if hasattr(w, "detach") else w, dtype=np.float32).reshape(-1)
     for job in json.loads(Path(jobs_path).read_text(encoding="utf-8")):
         want, keys, best = words(job["text"]), key_terms(job["text"]), None
         for take in range(3):
             wav, sr = generate(speakable(job["text"]), job)
+            wav = mono(wav)
             got = words(hear(wav, sr)["text"])
-            pairs = {a + b: [a, b] for a, b in zip(want, want[1:])}  # Whisper hears "a part" as "apart"
+            pairs = {a + b: [a, b] for a, b in zip(want, want[1:])}  # Whisper hears "a resize" as "avoid"
             got = [x for w in got for x in (pairs[w] if w not in want and w in pairs else [w])]
             err = distance(want, got) + len(keys - set(got))
             # A take can trail off into seconds of noise that Whisper ignores; one far longer than the words is a miss.
@@ -90,8 +94,8 @@ def voice_lines(jobs_path, generate):
         chunks = hear(wav, sr, return_timestamps="word").get("chunks", [])
         ends = [c["timestamp"][1] for c in chunks if c["timestamp"][1] is not None]
         if ends:  # cut anything after the last spoken word, plus a short tail
-            wav = wav[..., : min(wav.shape[-1], int((max(ends) + 0.3) * sr))]
-        ta.save(job["out"], wav, sr)
+            wav = wav[: min(wav.shape[-1], int((max(ends) + 0.3) * sr))]
+        sf.write(job["out"], wav, sr, subtype="FLOAT")
         total, acc, points = sum(len(c["text"].strip()) + 1 for c in chunks) or 1, 0, [[0, 0]]
         for c in chunks:
             s, e = c["timestamp"]

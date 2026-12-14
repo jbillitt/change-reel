@@ -11,18 +11,32 @@ const check = process.argv.includes('--check');
 const natural = process.argv.includes('--natural-voices'), qwen = process.argv.includes('--qwen-voices');
 const win = platform() === 'win32';
 export const CACHE = join(homedir(), '.cache', 'pr-reel');
+export const FILM = join(here, 'native', 'target', 'release', win ? 'film.exe' : 'film');
 export const VENV_PY = join(CACHE, 'venv', win ? 'Scripts/python.exe' : 'bin/python');
 // Optional natural voices: Chatterbox-Turbo (MIT) in its own venv, because it pins an older torch.
 export const CB_PY = join(CACHE, 'venv-cb', win ? 'Scripts/python.exe' : 'bin/python');
 export const hasNaturalVoices = () => existsSync(CB_PY) && existsSync(join(CACHE, 'venv-cb', '.ready'));
-// The default voices when installed: Qwen3-TTS 0.6B (Apache-2.0) on CPU, in its own venv.
+// Optional voices: Qwen3-TTS 0.6B (Apache-2.0) on CPU, in its own venv.
 export const QWEN_PY = join(CACHE, 'venv-qwen', win ? 'Scripts/python.exe' : 'bin/python');
 export const hasQwenVoices = () => existsSync(QWEN_PY) && existsSync(join(CACHE, 'venv-qwen', '.ready'));
+// The default voices: Phonon 31M (Apache-2.0) on CPU, in the main venv. Its model and voices are fetched at the
+// revisions the pinned ptts names, so a new pin refetches them.
+export const PHONON_DIR = join(CACHE, 'phonon');
+const pttsPin = () => (readFileSync(join(here, 'requirements.txt'), 'utf8').match(/^ptts==(\S+)/m) || [])[1];
+export const hasPhononVoices = () => existsSync(join(PHONON_DIR, '.ready')) && readFileSync(join(PHONON_DIR, '.ready'), 'utf8').trim() === pttsPin();
 // HyperFrames' own skills and registry, read-only, at the tag of the installed CLI: blueprints, motion and
-// transition references, and the code-* blocks. Builds copy blocks from here; nothing is fetched at build time.
+// transition references, and the code-* designs. The native renderer never runs the registry code.
 export const HF_SRC = join(CACHE, 'hyperframes-src');
 export const hfTag = () => 'v' + JSON.parse(readFileSync(join(here, 'node_modules', 'hyperframes', 'package.json'), 'utf8')).version;
 export const hasHfSource = () => existsSync(join(HF_SRC, '.ready')) && readFileSync(join(HF_SRC, '.ready'), 'utf8').trim() === hfTag();
+// Recorded instruments for the music: the GeneralUser GS SoundFont (free for any use; its licence is saved beside
+// it), from its author's repository at a pinned commit and checked against a pinned SHA-256, and tinysoundfont (MIT)
+// to play it. Both are optional: without them the music is synthesised.
+export const SOUNDFONT = join(CACHE, 'soundfont', 'GeneralUser-GS.sf2');
+const SF_SOURCE = 'https://raw.githubusercontent.com/mrbumpy409/GeneralUser-GS/97049183643d5fc5a9322a69c5b09efb667c6c3a';
+const SF_SHA256 = '9575028c7a1f589f5770fccc8cff2734566af40cd26ed836944e9a5152688cfe';
+const SF_PLAYER = 'tinysoundfont==0.3.7';
+const SF_SKIPPED = join(CACHE, 'soundfont', '.unavailable');
 export const LOCKDOWN = {
   HYPERFRAMES_NO_TELEMETRY: '1', DO_NOT_TRACK: '1', HYPERFRAMES_NO_UPDATE_CHECK: '1',
   HYPERFRAMES_NO_AUTO_INSTALL: '1', HYPERFRAMES_SKIP_SKILLS: '1',
@@ -41,6 +55,18 @@ const out = (cmd, args) => {
   const r = spawnSync(cmd, args, { encoding: 'utf8' });
   return r.status === 0 ? (r.stdout || '') + (r.stderr || '') : null;
 };
+export const hasInstruments = () => existsSync(SOUNDFONT) && out(VENV_PY, ['-c', 'import tinysoundfont']) !== null;
+
+// On Windows the MSVC toolchain finds Visual Studio's linker by itself. The GNU one also needs binutils on PATH
+// (dlltool and as), so it is only the choice when there is no Visual Studio. Never look for link.exe on PATH: Git ships another one.
+function rustToolchain() {
+  if (!win || process.env.RUSTUP_TOOLCHAIN) return [];
+  const have = out('rustup', ['toolchain', 'list']) || '';
+  const vswhere = join(process.env['ProgramFiles(x86)'] || '', 'Microsoft Visual Studio', 'Installer', 'vswhere.exe');
+  const vc = existsSync(vswhere) && out(vswhere, ['-products', '*', '-requires', 'Microsoft.VisualStudio.Component.VC.Tools.x86.x64', '-property', 'installationPath']);
+  const name = `stable-x86_64-pc-windows-${vc && have.includes('windows-msvc') ? 'msvc' : 'gnu'}`;
+  return have.includes(name) ? ['+' + name] : [];
+}
 
 function main() {
   const actions = [];
@@ -60,8 +86,9 @@ function main() {
   else ok.push('node ' + process.versions.node);
   if (!out('ffmpeg', ['-version'])) actions.push(win ? 'Install FFmpeg: winget install Gyan.FFmpeg' : 'Install FFmpeg');
   else ok.push('ffmpeg');
-  if (!findChrome()) actions.push('Install Google Chrome, or set REEL_CHROME to a Chrome or Chromium binary');
-  else ok.push('chrome');
+  if (!out('cargo', ['--version']) && !existsSync(FILM)) actions.push('Install Rust with Cargo and a native linker');
+  if (check && !existsSync(FILM)) actions.push('Run: node setup.mjs (build native film renderer)');
+  if (existsSync(FILM)) ok.push('native film renderer');
 
   const py = win ? 'py' : 'python3.12';
   const pyPre = win ? ['-3.12'] : [];
@@ -75,19 +102,34 @@ function main() {
     const tts = join(homedir(), '.cache', 'hyperframes', 'tts');
     const ready = existsSync(join(here, 'node_modules', 'hyperframes', 'bin', 'hyperframes.mjs'))
       && existsSync(VENV_PY)
-      && out(VENV_PY, ['-c', 'import kokoro_onnx, soundfile, transformers, torch, scipy']) !== null
+      && out(VENV_PY, ['-c', 'import kokoro_onnx, soundfile, transformers, torch, scipy, ptts']) !== null
       && existsSync(join(tts, 'models', 'kokoro-v1.0.onnx')) && existsSync(join(tts, 'voices', 'voices-v1.0.bin'));
     if (!ready) actions.push('Run: node setup.mjs');
     else ok.push('packages and voice model');
     if (ready && !hasHfSource()) actions.push('Run: node setup.mjs (fetches the HyperFrames references and blocks)');
     else if (ready) ok.push('HyperFrames references ' + hfTag());
-    ok.push(hasQwenVoices() ? 'voices: Qwen3-TTS' : 'Qwen3-TTS voices not installed (recommended: node setup.mjs --qwen-voices)');
+    if (ready && !hasPhononVoices()) actions.push('Run: node setup.mjs (fetches the Phonon voices)');
+    else if (ready) ok.push('voices: Phonon');
+    if (hasQwenVoices()) ok.push('voices: Qwen3-TTS (fallback)');
     ok.push(hasNaturalVoices() ? 'voices: Chatterbox (fallback)' : 'Chatterbox voices not installed (optional: node setup.mjs --natural-voices)');
+    if (ready && hasInstruments()) ok.push('music: recorded instruments');
+    else if (ready && existsSync(SF_SKIPPED)) ok.push('music: synthesised (recorded instruments could not be installed here)');
+    else if (ready) actions.push('Run: node setup.mjs (fetches the recorded instruments for the music)');
     return report(actions.length ? 'needs_action' : 'ok', ok, actions);
   }
 
   const env = { ...process.env, ...LOCKDOWN, PUPPETEER_SKIP_DOWNLOAD: '1', HYPERFRAMES_PYTHON: VENV_PY };
   const run = (cmd, args, cwd = here) => execFileSync(cmd, args, { cwd, env, stdio: 'inherit' });
+  if (out('cargo', ['--version'])) {
+    try {
+      run('cargo', [...rustToolchain(), 'build', '--release', '--locked', '--bin', 'film'], join(here, 'native'));
+    } catch {
+      return report('needs_action', ok, [win
+        ? 'The native renderer did not build. Install the C++ tools (winget install Microsoft.VisualStudio.2022.BuildTools, then tick "Desktop development with C++") and run: rustup toolchain install stable-x86_64-pc-windows-msvc'
+        : 'The native renderer did not build. Install a C linker (Xcode command line tools, or build-essential) and run setup again']);
+    }
+    ok.push('native film renderer');
+  }
   // npm is a .cmd shim on Windows, so it alone needs a shell; its arguments are fixed.
   if (!existsSync(join(here, 'node_modules', 'hyperframes'))) {
     execFileSync('npm', ['ci', '--no-audit', '--no-fund'], { cwd: here, env, stdio: 'inherit', shell: win });
@@ -113,6 +155,42 @@ function main() {
     writeFileSync(join(HF_SRC, '.ready'), hfTag());
   }
   ok.push('HyperFrames references ' + hfTag());
+
+  // About 90 MB of Phonon model and voices, and about 1 GB of Whisper, which checks each take. Only weights are
+  // downloaded; no reel content leaves the machine. truststore makes Python trust the Windows certificate store,
+  // which corporate TLS inspection needs.
+  if (!hasPhononVoices()) {
+    const fetch = 'import sys, ptts, truststore; truststore.inject_into_ssl(); from huggingface_hub import snapshot_download as get; '
+      + 'repo = lambda u: dict(zip(("repo_id", "revision"), u.removeprefix("hf://").split("@"))); '
+      + 'get(**repo(ptts.DEFAULT_MODEL), local_dir=sys.argv[1] + "/model", '
+      + 'allow_patterns=["*.json", "*.jinja", "tokenizer.model", "model.q8.gguf", "default-voice.safetensors"]); '
+      + 'get(**repo(ptts.DEFAULT_VOICE_CATALOG), local_dir=sys.argv[1] + "/voices"); '
+      + 'from transformers import pipeline; pipeline("automatic-speech-recognition", model="openai/whisper-small.en")';
+    run(VENV_PY, ['-c', fetch, PHONON_DIR], CACHE);
+    writeFileSync(join(PHONON_DIR, '.ready'), pttsPin());
+  }
+  ok.push('voices: Phonon');
+
+  // About 32 MB of instrument samples. tinysoundfont lists pyaudio as a dependency but needs it only for live
+  // playback, so --no-deps keeps the install off PortAudio. With no wheel for this Python, or no route to GitHub, the
+  // music is synthesised instead and set-up carries on. The licence is fetched and saved before the SoundFont, so
+  // the SoundFont is never on disk without it.
+  if (!hasInstruments()) {
+    mkdirSync(dirname(SOUNDFONT), { recursive: true });
+    const fetch = 'import hashlib, sys, truststore, urllib.request; truststore.inject_into_ssl(); out, src, sha = sys.argv[1:4]; '
+      + 'get = lambda path: urllib.request.urlopen(src + path, timeout=300).read(); '
+      + 'licence, font = get("/documentation/LICENSE.txt"), get("/GeneralUser-GS.sf2"); '
+      + 'hashlib.sha256(font).hexdigest() == sha or sys.exit("the SoundFont does not match its pinned checksum"); '
+      + 'open(out + ".LICENSE.txt", "wb").write(licence); open(out, "wb").write(font)';
+    try {
+      run(VENV_PY, ['-m', 'pip', 'install', '-q', '--no-deps', '--only-binary=:all:', SF_PLAYER]);
+      run(VENV_PY, ['-c', fetch, SOUNDFONT, SF_SOURCE, SF_SHA256], CACHE);
+      rmSync(SF_SKIPPED, { force: true });
+    } catch {
+      writeFileSync(SF_SKIPPED, 'ok');
+    }
+  }
+  ok.push(hasInstruments() ? 'music: recorded instruments' : 'music: synthesised (recorded instruments could not be installed here)');
 
   // About 3.5 GB (venv plus model weights from Hugging Face). Only model weights are downloaded; no reel content leaves the machine.
   if (natural && !hasNaturalVoices()) {

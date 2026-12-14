@@ -4,7 +4,7 @@
   "humour": { "genre": "bakeoff" },
   "hook": "Bakers, your time starts now.",
   "look": "paper",
-  "music": "playful curious explainer music, light pizzicato strings, soft marimba and warm synth pad, gentle groove, 100 bpm",
+  "music": { "style": "ceilidh" },
   "scenes": [
     {
       "type": "concept",

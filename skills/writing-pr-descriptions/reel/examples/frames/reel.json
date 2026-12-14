@@ -15,14 +15,14 @@
     {
       "type": "frame",
       "id": "open",
-      "src": "./open.html",
+      "native": "open",
       "hold": 2.6,
       "lines": []
     },
     {
       "type": "frame",
       "id": "letter",
-      "src": "./letter.html",
+      "native": "letter",
       "voice": "bm_george",
       "transition": "zoom",
       "lines": [
@@ -74,7 +74,7 @@
     {
       "type": "frame",
       "id": "code",
-      "src": "./code.html",
+      "native": "code",
       "voice": "bm_george",
       "transition": "push",
       "hold": 1.4,
@@ -103,7 +103,7 @@
     {
       "type": "frame",
       "id": "check",
-      "src": "./check.html",
+      "native": "check",
       "voice": "bm_george",
       "transition": "push",
       "hold": 0.6,
@@ -133,7 +133,7 @@
     {
       "type": "frame",
       "id": "close",
-      "src": "./close.html",
+      "native": "close",
       "transition": "dip",
       "hold": 2.8,
       "lines": []

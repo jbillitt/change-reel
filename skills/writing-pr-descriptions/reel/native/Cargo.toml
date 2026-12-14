@@ -1,0 +1,15 @@
+[package]
+name = "reel-native"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+bytemuck = "1"
+pollster = "0.3"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+wgpu = "0.20"
+tiny-skia = "0.12"
+ttf-parser = "0.25"
+woff2-patched = "0.4"

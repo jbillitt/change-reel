@@ -1,0 +1,82 @@
+"""Run with `python -m unittest test_music` from the reel directory."""
+import io
+import json
+from pathlib import Path
+import runpy
+import sys
+import unittest
+from unittest.mock import patch
+
+import numpy as np
+
+from music_analysis import measure
+
+
+def render(style, take, seconds=12.25):
+    script = Path(__file__).with_name("music_procedural.py")
+    args = [str(script), style, str(seconds), "bed.wav", "--synth", "--seed", "pr#1", "--take", take]
+    with patch.object(sys, "argv", args), patch("scipy.io.wavfile.write") as write, patch("sys.stdout", io.StringIO()):
+        score = runpy.run_path(str(script))
+    _, rate, pcm = write.call_args.args
+    assert rate == 44100 and pcm.shape == (int(seconds * rate), 2)
+    assert pcm.dtype == np.int16 and 0 < np.abs(pcm.astype(int)).max() < 32767
+    return score
+
+
+class MusicTest(unittest.TestCase):
+    def test_the_hook_comes_back_note_for_note(self):
+        for style in ("pop", "funk", "arcade", "ceilidh", "deephouse", "jazz", "fighter"):
+            with self.subTest(style):
+                score = render(style, "warm", 45)
+                plan = score["plan"]
+                starts = [b for b in range(1, score["home"]) if plan[b][1] in ("hook", "final") and plan[b][2] == 0]
+                self.assertGreaterEqual(len(starts), 2)
+
+                def rhythm(b0):
+                    return [(b - b0, i, ln) for b, i, ln, m, role in score["melody"]
+                            if b0 <= b < b0 + 4 and role == "call" and not (b == b0 + 3 and i >= 12)]
+
+                def tune(b0):
+                    return [m for b, i, ln, m, role in score["melody"] if b0 <= b < b0 + 3 and role == "call"]
+                self.assertTrue(rhythm(starts[0]))
+                for b0 in starts[1:]:
+                    self.assertEqual(rhythm(starts[0]), rhythm(b0))
+                    self.assertEqual(tune(starts[0]), tune(b0))
+
+    def test_the_hook_ends_at_home(self):
+        for style in ("pop", "arcade", "ceilidh", "funk"):
+            score = render(style, "warm", 45)
+            last = [n for n in score["melody"] if n[0] < score["home"] and n[4] == "call"][-1]
+            tonic = {(score["key"] + iv) % 12 for iv in (0, 3, 4, 7, 10)}
+            self.assertIn(last[3] % 12, tonic, style)
+
+    def test_every_length_ends_on_the_whole_song(self):
+        for seconds in (12.25, 24, 45, 90):
+            with self.subTest(seconds):
+                score = render("pop", "warm", seconds)
+                plan = score["plan"]
+                self.assertEqual(len(plan), score["home"])
+                self.assertEqual(plan[-1][2], 3)
+                if seconds >= 45:
+                    self.assertEqual(plan[-1][1], "final")
+                    self.assertIn("break", [x[1] for x in plan])
+
+    def test_a_take_changes_the_sound_and_not_the_score(self):
+        for style in ("deephouse", "pop"):
+            self.assertEqual(json.dumps(render(style, "warm")["events"]), json.dumps(render(style, "tight")["events"]))
+
+    def test_every_style_renders(self):
+        for style in render("pop", "warm")["STYLES"]:
+            with self.subTest(style):
+                render(style, "open", 24)
+
+    def test_dub_stabs_leave_space_and_hold_one_harmony(self):
+        score = render("techno", "warm")
+        stabs = [e for e in score["events"] if e["part"] == "keys" and e["t"] < 5 * score["bar"]]
+        self.assertEqual(len(stabs), 3)
+        self.assertEqual(len({e["midi"] for e in stabs}), 1)
+
+    def test_air_meter_does_not_cancel_wide_percussion(self):
+        tone = 0.5 * np.sin(2 * np.pi * 7200 * np.arange(44100) / 44100)
+        bands = measure(np.column_stack([tone, -tone]), 44100)["bands_dbfs"]
+        self.assertAlmostEqual(bands["4k-12k"], -9.03, places=1)
