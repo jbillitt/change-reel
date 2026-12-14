@@ -1,5 +1,5 @@
 // One-time, idempotent set-up for change reels. Everything runs locally; nothing is published.
-// Usage: node setup.mjs [--check] [--qwen-voices] [--natural-voices]
+// Usage: node setup.mjs [--check] [--natural-voices]
 import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir, platform } from 'node:os';
@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const check = process.argv.includes('--check');
-const natural = process.argv.includes('--natural-voices'), qwen = process.argv.includes('--qwen-voices');
+const natural = process.argv.includes('--natural-voices');
 const win = platform() === 'win32';
 export const CACHE = join(homedir(), '.cache', 'pr-reel');
 export const FILM = join(here, 'native', 'target', 'release', win ? 'film.exe' : 'film');
@@ -16,9 +16,6 @@ export const VENV_PY = join(CACHE, 'venv', win ? 'Scripts/python.exe' : 'bin/pyt
 // Optional natural voices: Chatterbox-Turbo (MIT) in its own venv, because it pins an older torch.
 export const CB_PY = join(CACHE, 'venv-cb', win ? 'Scripts/python.exe' : 'bin/python');
 export const hasNaturalVoices = () => existsSync(CB_PY) && existsSync(join(CACHE, 'venv-cb', '.ready'));
-// Optional voices: Qwen3-TTS 0.6B (Apache-2.0) on CPU, in its own venv.
-export const QWEN_PY = join(CACHE, 'venv-qwen', win ? 'Scripts/python.exe' : 'bin/python');
-export const hasQwenVoices = () => existsSync(QWEN_PY) && existsSync(join(CACHE, 'venv-qwen', '.ready'));
 // The default voices: Phonon 31M (Apache-2.0) on CPU, in the main venv. Its model and voices are fetched at the
 // revisions the pinned ptts names, so a new pin refetches them.
 export const PHONON_DIR = join(CACHE, 'phonon');
@@ -110,7 +107,6 @@ function main() {
     else if (ready) ok.push('HyperFrames references ' + hfTag());
     if (ready && !hasPhononVoices()) actions.push('Run: node setup.mjs (fetches the Phonon voices)');
     else if (ready) ok.push('voices: Phonon');
-    if (hasQwenVoices()) ok.push('voices: Qwen3-TTS (fallback)');
     ok.push(hasNaturalVoices() ? 'voices: Chatterbox (fallback)' : 'Chatterbox voices not installed (optional: node setup.mjs --natural-voices)');
     if (ready && hasInstruments()) ok.push('music: recorded instruments');
     else if (ready && existsSync(SF_SKIPPED)) ok.push('music: synthesised (recorded instruments could not be installed here)');
@@ -206,22 +202,6 @@ function main() {
   }
   if (natural) ok.push('natural voices (Chatterbox)');
 
-  // About 6.5 GB (venv plus 2.4 GB of weights and Whisper). Only weights are downloaded; no reel content leaves the
-  // machine. truststore makes Python trust the Windows certificate store, which corporate TLS inspection needs.
-  if (qwen && !hasQwenVoices()) {
-    const qPre = win ? ['-3.12'] : [];
-    const qPy = win ? 'py' : 'python3.12';
-    if (out(qPy, [...qPre, '-c', 'import sys']) === null) return report('needs_action', ok, ['Install Python 3.12 for Qwen3-TTS voices']);
-    if (!existsSync(QWEN_PY)) run(qPy, [...qPre, '-m', 'venv', join(CACHE, 'venv-qwen')]);
-    run(QWEN_PY, ['-m', 'pip', 'install', '-q', 'torch==2.8.0', 'torchaudio==2.8.0', '--index-url', 'https://download.pytorch.org/whl/cpu']);
-    run(QWEN_PY, ['-m', 'pip', 'install', '-q', 'qwen-tts==0.1.1', 'soundfile', 'truststore']);
-    const fetch = 'import truststore; truststore.inject_into_ssl(); import torch; from qwen_tts import Qwen3TTSModel; '
-      + 'Qwen3TTSModel.from_pretrained("Qwen/Qwen3-TTS-12Hz-0.6B-Base", device_map="cpu", dtype=torch.float32); '
-      + 'from transformers import pipeline; pipeline("automatic-speech-recognition", model="openai/whisper-small.en")';
-    run(QWEN_PY, ['-c', fetch], CACHE);
-    writeFileSync(join(CACHE, 'venv-qwen', '.ready'), 'ok');
-  }
-  if (qwen) ok.push('voices: Qwen3-TTS');
   report('ok', ok, []);
 }
 

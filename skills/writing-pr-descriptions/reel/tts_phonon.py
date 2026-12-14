@@ -31,4 +31,4 @@ def generate(text, job):
     return tts.synth(text, voice=voice), tts.sample_rate
 
 
-voice_lines(sys.argv[1], generate)
+voice_lines(sys.argv[1], generate, dots=False)

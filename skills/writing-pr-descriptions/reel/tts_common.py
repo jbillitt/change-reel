@@ -1,4 +1,4 @@
-# Shared by the Whisper-checked voice engines (tts_phonon.py, tts_qwen.py, tts_chatterbox.py): the text fixes, the Whisper check
+# Shared by the Whisper-checked voice engines (tts_phonon.py, tts_chatterbox.py): the text fixes, the Whisper check
 # that re-takes misheard lines, and the word timings frames reveal on. Each engine only supplies generate().
 import json
 import os
@@ -17,7 +17,8 @@ SAY_AS = {"json": "jason", "oauth": "oh auth", "graphql": "graph Q.L.", "github"
 REFS = Path.home() / ".cache" / "pr-reel" / "voices"
 
 
-def speakable(text):
+def speakable(text, dots=True):
+    """dots spells acronyms as "A.P.I."; without, as "A P I", for an engine that hears a dot as the end of a sentence."""
     text = re.sub(r"(?<=[A-Za-z0-9])[-_/](?=[A-Za-z0-9])", " ", text)  # rust-resizer, user_id, a/b
     text = re.sub(r"(?<=[a-z])(?=[A-Z])", " ", text)                    # userId -> user Id
 
@@ -27,7 +28,8 @@ def speakable(text):
             return SAY_AS[low]
         if low in ACRONYMS or (w.isupper() and len(w) <= 4 and len(w) > 1):
             core = low[:-1] if low.endswith("s") and low[:-1] in ACRONYMS else low
-            return ".".join(core.upper()) + "." + ("s" if core != low else "")
+            letters = ".".join(core.upper()) + "." if dots else " ".join(core.upper())
+            return letters + ("s" if core != low else "")
         if w.isupper() and len(w) > 4:
             return low
         return w
@@ -44,6 +46,8 @@ SAME = {"organization": "organisation", "a.p.i.": "api", "b.f.f.": "bff", "i.d."
 def words(text):
     text = re.sub(r"(?<=[A-Za-z0-9])[-_/](?=[A-Za-z0-9])", " ", text)
     text = re.sub(r"(?<=[a-z])(?=[A-Z])", " ", text).lower()
+    joined = lambda m: m.group(0).replace(" ", "")
+    text = re.sub(r"\b[a-z](?: [a-z])+\b", lambda m: joined(m) if joined(m) in ACRONYMS else m.group(0), text)  # "c i"
     return [SAME.get(w, w).replace(".", "") for w in re.findall(r"[a-z0-9.']+", text) if w.strip(".")]
 
 
@@ -63,7 +67,7 @@ def key_terms(text):
     return set(words(" ".join(keys)))
 
 
-def voice_lines(jobs_path, generate):
+def voice_lines(jobs_path, generate, dots=True):
     """generate(spoken_text, job) -> (mono samples as a torch tensor or NumPy array, sample_rate). Voices every job."""
     import numpy as np
     import soundfile as sf
@@ -75,7 +79,7 @@ def voice_lines(jobs_path, generate):
     for job in json.loads(Path(jobs_path).read_text(encoding="utf-8")):
         want, keys, best = words(job["text"]), key_terms(job["text"]), None
         for take in range(3):
-            wav, sr = generate(speakable(job["text"]), job)
+            wav, sr = generate(speakable(job["text"], dots), job)
             wav = mono(wav)
             got = words(hear(wav, sr)["text"])
             pairs = {a + b: [a, b] for a, b in zip(want, want[1:])}  # Whisper hears "a resize" as "avoid"

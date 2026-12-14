@@ -24,14 +24,14 @@ Diagrams and prose need nothing extra. Reels need Node.js 22.12+, Python 3.12, s
 ```bash
 node reel/setup.mjs --check          # what is missing
 node reel/setup.mjs                  # local install: the Rust renderer, a Python venv, Phonon voices, instruments
-node reel/setup.mjs --qwen-voices    # optional: Qwen3-TTS voices (about 6.5 GB)
+node reel/setup.mjs --natural-voices # optional: Chatterbox voices (about 3.5 GB)
 ```
 
 Everything installs under `~/.cache/pr-reel`. Builds refuse remote assets, strip hosted-AI API keys from their environment, and never call hosted voice, music or video services.
 
 ## Upgrading from 1.x
 
-Version 2 draws reels without a browser. Frames written as HTML, scene scripts and overlays are rejected with a message: redraw them as native layers or a 3D world (see the skill's section 5). Built-in scenes, looks, voices and music settings keep working.
+Version 2 draws reels without a browser. Frames written as HTML, scene scripts and overlays are rejected with a message: redraw them as native layers or a 3D world (see the skill's section 5). Built-in scenes, looks and music settings keep working. Phonon replaces the Qwen3-TTS voices, which are gone: you can delete `~/.cache/pr-reel/venv-qwen`.
 
 ## Licence
 

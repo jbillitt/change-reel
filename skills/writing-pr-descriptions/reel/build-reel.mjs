@@ -6,7 +6,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { CACHE, CB_PY, LOCKDOWN, QWEN_PY, SOUNDFONT, VENV_PY, hasNaturalVoices, hasPhononVoices, hasQwenVoices } from './setup.mjs';
+import { CACHE, CB_PY, LOCKDOWN, SOUNDFONT, VENV_PY, hasNaturalVoices, hasPhononVoices } from './setup.mjs';
 import { prepare, render } from './native-film.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -301,18 +301,18 @@ async function main() {
     const lines = spec.scenes.flatMap((s) => (s.lines || []).map((l) => ({ s, l })));
     lines.forEach((x, i) => { x.wav = join(proj, 'audio', `line${i}.wav`); });
     if (!silent && lines.length) {
-      // The cloning engines take their timbre from a reference clip. Each is a Kokoro voice reading REF, so no real person is cloned.
+      // Chatterbox takes its timbre from a reference clip: a Kokoro voice reading REF, so no real person is cloned.
       const REF = 'This change moves one request to a new service. The old path stays in place behind the flag. Reviewers should check the error messages, and confirm that crop still works the same way as before.';
       const jobs = lines.map((x) => ({ text: x.l.speak || sayHeteronyms(x.l.say), voice: voiceOf(x.s, x.l), out: x.wav, ref_text: REF }));
       writeFileSync(join(proj, 'tts.json'), JSON.stringify(jobs));
-      // Phonon when set up, then Qwen3-TTS, Chatterbox and Kokoro; REEL_TTS=phonon|qwen|chatterbox|kokoro|http picks one.
-      const engine = process.env.REEL_TTS || (hasPhononVoices() ? 'phonon' : hasQwenVoices() ? 'qwen' : hasNaturalVoices() ? 'chatterbox' : 'kokoro');
+      // Phonon when set up, then Chatterbox and Kokoro; REEL_TTS=phonon|chatterbox|kokoro|http picks one.
+      const engine = process.env.REEL_TTS || (hasPhononVoices() ? 'phonon' : hasNaturalVoices() ? 'chatterbox' : 'kokoro');
       if (!process.env.REEL_TTS && engine !== 'phonon') console.warn(`reel: the Phonon voices are not set up, so this build uses ${engine}. Run: node setup.mjs`);
-      if (engine === 'qwen' && !hasQwenVoices()) throw new Error('REEL_TTS=qwen, but Qwen3-TTS is not installed. Run: node setup.mjs --qwen-voices');
+      if (!['phonon', 'chatterbox', 'kokoro', 'http'].includes(engine)) throw new Error(`REEL_TTS=${engine} is not a voice engine. Use phonon, chatterbox, kokoro or http.`);
       if (engine === 'phonon' && !hasPhononVoices()) throw new Error('REEL_TTS=phonon, but the Phonon voices are not set up. Run: node setup.mjs');
       if (engine === 'chatterbox' && !hasNaturalVoices()) throw new Error('REEL_TTS=chatterbox, but it is not installed. Run: node setup.mjs --natural-voices');
       if (engine === 'http') await speakHttp(jobs);
-      else if (['phonon', 'qwen', 'chatterbox'].includes(engine)) {
+      else if (['phonon', 'chatterbox'].includes(engine)) {
         if (engine !== 'phonon') {
           const refs = join(CACHE, 'voices');
           mkdirSync(refs, { recursive: true });
@@ -323,7 +323,6 @@ async function main() {
           }
         }
         const said = engine === 'phonon' ? run(VENV_PY, [join(here, 'tts_phonon.py'), 'tts.json'], proj)
-          : engine === 'qwen' ? run(QWEN_PY, [join(here, 'tts_qwen.py'), 'tts.json'], proj)
           : run(CB_PY, [join(here, 'tts_chatterbox.py'), 'tts.json'], proj);
         for (const l of said.split('\n')) if (l.includes('closest of')) console.warn('reel: check pronunciation: (closest' + l.split('(closest')[1]);
       } else run(VENV_PY, [join(here, 'tts_batch.py'), 'tts.json'], proj);
@@ -395,8 +394,9 @@ async function main() {
           ...(existsSync(SOUNDFONT) && !spec.music.synth ? ['--soundfont', SOUNDFONT] : [])], proj);
         bed = JSON.parse(readFileSync(bedInfo, 'utf8'));
       } else {
-        // MusicGen beds take minutes on CPU, so each is cached by prompt and length (in 10 s steps, so it never loops).
-        const secs = Math.ceil(total / 10) * 10;
+        // MusicGen beds take minutes on CPU, so each is cached by prompt and length (in 10 s steps). The model
+        // fails past 30 s, so a longer reel loops its bed.
+        const secs = Math.min(30, Math.ceil(total / 10) * 10);
         musicIn = join(dir, createHash('sha1').update(spec.music + ':' + secs).digest('hex').slice(0, 12) + '.wav');
         if (!existsSync(musicIn)) run(VENV_PY, [join(here, 'music.py'), spec.music, String(secs), musicIn], dir);
       }
