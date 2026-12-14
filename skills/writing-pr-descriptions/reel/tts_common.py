@@ -46,8 +46,8 @@ SAME = {"organization": "organisation", "a.p.i.": "api", "b.f.f.": "bff", "i.d."
 def words(text):
     text = re.sub(r"(?<=[A-Za-z0-9])[-_/](?=[A-Za-z0-9])", " ", text)
     text = re.sub(r"(?<=[a-z])(?=[A-Z])", " ", text).lower()
-    joined = lambda m: m.group(0).replace(" ", "")
-    text = re.sub(r"\b[a-z](?: [a-z])+\b", lambda m: joined(m) if joined(m) in ACRONYMS else m.group(0), text)  # "c i"
+    spelt = lambda m: re.sub(r"[. ]", "", m.group(0))
+    text = re.sub(r"\b[a-z]\.?(?: [a-z]\b\.?)+", lambda m: spelt(m) if spelt(m) in ACRONYMS else m.group(0), text)  # "c. i."
     return [SAME.get(w, w).replace(".", "") for w in re.findall(r"[a-z0-9.']+", text) if w.strip(".")]
 
 
