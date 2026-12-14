@@ -232,22 +232,6 @@ def dub_chord(freqs, dur, b=0, cutoff=1250, vel=0.34):
     return vel * np.tanh(1.35 * (lo * np.exp(-t / (dur + 0.55 * tail)) + hi * np.exp(-t / (beat * 0.34)))) * env
 
 
-def club_layer(freqs, dur, b, echo=0):
-    """Warm filtered analog chord layer that opens gently across each phrase."""
-    dub = ST == "techno"
-    tail = beat * (1.2 if dub else (0.35, 0.22, 0.95)[take])
-    t = tvec(dur + tail)
-    detune = (0.003, 0.002, 0.0055)[take]
-    tone = sum(saw(f * (1 - detune), t) + saw(f * (1 + detune), t) for f in freqs) / (2 * np.sqrt(len(freqs)))
-    cutoff = (1750, 1180, 2350)[take] * (1 + 0.52 * (b % max(2, P)) / max(1, P - 1)) * 0.68 ** echo
-    body = sg.sosfilt(sos_lp(580), tone)
-    attack = sg.sosfilt(sos_lp(min(SR * 0.42, cutoff)), tone) - body
-    env = (1 - np.exp(-t / 0.005)) * release(t, dur, tail)
-    decay = beat * (0.40 if dub else (0.34, 0.20, 0.78)[take])
-    level = 0.36 * 0.56 ** echo if dub else (0.14, 0.11, 0.18)[take]
-    return level * env * (body * np.exp(-t / (dur + 0.5 * tail)) + attack * np.exp(-t / decay))
-
-
 FORMANTS = {
     "oo": [(280, 410), (760, 980), (2150, 2550)],
     "ah": [(640, 840), (1080, 1380), (2350, 2750)],
@@ -538,6 +522,35 @@ def tenor(f, dur, vel=0.3):
     return vel * (tone + breath) * (1 - np.exp(-t / 0.026)) * release(t, dur, 0.09)
 
 
+def vox(f, dur, vel=0.2):
+    """A wordless singer: it slides up to the note, opens from "oo" to "ah", and adds vibrato only once a note is held."""
+    t = tvec(dur + 0.22)
+    vib = 0.006 * np.clip((t - 0.22) / 0.25, 0, 1) * np.sin(2 * np.pi * 5.3 * t)
+    tone = sum(blsaw(np.cumsum(f * 2 ** (d / 1200) * (1 - 0.028 * np.exp(-t / 0.035) + vib) / SR), f / SR) for d in (-6, 6)) / 2
+    tone += 0.10 * noise_rng.standard_normal(len(t))
+    sung = {v: sum(w * sg.sosfilt(q, tone) for w, q in zip((1.0, 0.6, 0.3), FORMANT_SOS[v])) for v in ("oo", "ah")}
+    k = np.clip(t / 0.14, 0, 1)
+    return vel * 1.5 * ((1 - k) * sung["oo"] + k * sung["ah"]) * (1 - np.exp(-t / 0.018)) * release(t, dur, 0.16)
+
+
+def house_pluck(f, dur, vel=0.2):
+    """A short saw pluck whose filter snaps shut: the repeating figure of melodic and afro house."""
+    t = tvec(dur + 0.25)
+    tone = saw(f * 0.997, t) + saw(f * 1.003, t) + 0.5 * saw(f / 2, t)
+    body = sg.sosfilt(sos_lp(min(SR * 0.4, 3.2 * f)), tone)
+    edge = sg.sosfilt(sos_lp(min(SR * 0.42, (4200, 3200, 5200)[take])), tone) - body
+    return vel * 0.5 * (body * np.exp(-t / 0.17) + edge * np.exp(-t / 0.055)) * (1 - np.exp(-t / 0.002)) * release(t, dur, 0.2)
+
+
+def uplift(dur, vel=0.1):
+    """Noise that climbs and brightens through the bar before a drop, and stops dead on it."""
+    t = tvec(dur)
+    k = t / dur
+    src = noise_rng.standard_normal(len(t))
+    low_, high = sg.sosfilt(sos_bp(500, 1800), src), sg.sosfilt(sos_bp(2500, 9000), src)
+    return vel * k ** 2 * ((1 - k) * low_ * 1.6 + k * high) * np.clip((dur - t) / 0.01, 0, 1)
+
+
 def arcade_brass(f, dur, vel=0.22):
     t = tvec(dur + 0.09)
     phase = 2 * np.pi * f * t
@@ -628,6 +641,7 @@ def song_voices(bass, chop, stab, pad=(0, 48)):
     }
 
 
+dh_mode = ("afro", "melodic")[seed[6] % 2] if A.style == "deephouse" else ""
 # unit_scale normalises every preset's single-note sensitivity to match the synthesiser's fader scale so instrument
 # hand-offs, call-and-response pairs and multi-instrument buses stay balanced without rescaling whole song stems.
 VOICES = {
@@ -676,12 +690,9 @@ VOICES = {
         "pulse": (0, (6, 90, 81)[take], 86, 0.08, 0.25, 0.22),
     },
     "deephouse": {
-        "ebass": ((8, 11, 0)[take], (39, 38, 38)[take], 88, 0.08, 0.16, 0.0),
-        ("rhodes", "keys"): ((8, 8, 11)[take], (4, 5, 4)[take], 74, 0.14, 0.23, 0.0),
-        "rhodes": ((11, 0, 8)[take], (4, 4, 4)[take], 78, 0.14, 0.26, 0.0),
-        "organ": ((8, 0, 8)[take], (17, 17, 16)[take], 78, 0.10, 0.19, 0.0),
-        "kalimba": ((0, 0, 11)[take], (12, 108, 11)[take], 84, 0.10, 0.22, 0.0),
-        "house_piano": (0, 1, 91, 0.09, 0.27, 0.38),
+        "ebass": ((0, 8, 0)[take], (39, 39, 38)[take], 90, 0.08, 0.16, 0.0),
+        "vox": (0, (54, 85, 53)[take], 88, 0.12, 0.17, 0.75),
+        "house_pluck": (0, (108, 12, 108)[take], 84, 0.08, 0.15, 0.8) if dh_mode == "afro" else (0, (81, 90, 46)[take], 78, 0.08, 0.10, 0.9),
     },
     "techno": {
         "ebass": (11, 38, 90, 0.08, 0.18, 0.0),
@@ -1135,15 +1146,13 @@ PROGRESSIONS = {
         [(0, "min"), (3, "maj"), (5, "min"), (7, "maj")],     # i - bIII - iv - V
         [(0, "min"), (5, "min"), (8, "maj"), (10, "maj")],    # i - iv - bVI - bVII
     ],
-    "deephouse": [
-        [(0, "m9"), (8, "maj9"), (5, "m9"), (10, "add9")],    # i9 - bVImaj9 - iv9 - bVII (2026 soulful roller)
-        [(0, "m11"), (10, "add9"), (8, "maj9"), (7, "m11")],  # i11 - bVII - bVImaj9 - v11
-        [(5, "m9"), (10, "13"), (3, "maj9"), (8, "maj9")],    # iv9 - bVII13 - bIIImaj9 - bVImaj9 (5ths)
-        [(0, "m9"), (3, "maj9"), (8, "maj9"), (5, "m11")],    # i9 - bIIImaj9 - bVImaj9 - iv11 (melodic)
-        [(0, "m11"), (0, "m9"), (8, "maj9"), (10, "sus4")],   # hypnotic club i11 - i9 - bVI - bVIIsus4
-        [(5, "m9"), (7, "7#9"), (0, "m9"), (8, "maj9")],      # iv9 - V7#9 - i9 - bVImaj9
-        [(8, "maj9"), (5, "m9"), (0, "m11"), (10, "add9")],   # bVImaj9 - iv9 - i11 - bVII
-        [(0, "m9"), (5, "m9"), (3, "maj9"), (7, "m11")],      # i9 - iv9 - bIIImaj9 - v11
+    "deephouse": [  # plain minor-key triads: one loop turns under the whole piece, and the bass and voice do the moving
+        [(0, "min"), (0, "min"), (10, "maj"), (8, "maj")],    # i - i - bVII - bVI
+        [(0, "min"), (3, "maj"), (8, "maj"), (10, "maj")],    # i - bIII - bVI - bVII
+        [(0, "min"), (10, "maj"), (8, "maj"), (5, "min")],    # i - bVII - bVI - iv
+        [(0, "min"), (8, "maj"), (3, "maj"), (10, "maj")],    # i - bVI - bIII - bVII
+        [(0, "min"), (0, "min"), (8, "maj"), (10, "maj")],    # i - i - bVI - bVII
+        [(0, "min"), (5, "min"), (8, "maj"), (10, "maj")],    # i - iv - bVI - bVII
     ],
     "techno": [
         [(0, "m11"), (0, "m11"), (8, "maj9"), (10, "m11")],   # Berlin dub shift (i11 - bVI9 - bvii11)
@@ -1181,10 +1190,10 @@ PROGRESSIONS = {
     ],
 }
 TONIC = {"jazz": (0, "6/9"), "lofi": (0, "maj9"), "garage": (0, "m9"), "fighter": (0, "5"), "rocksteady": (0, "maj"),
-         "rumba": (0, "maj"), "powermetal": (0, "min"), "deephouse": (0, "m9"), "techno": (0, "m11"),
+         "rumba": (0, "maj"), "powermetal": (0, "min"), "deephouse": (0, "min"), "techno": (0, "m11"),
          "pop": (0, "maj"), "funk": (0, "funkm9"), "arcade": (0, "maj")}
 DOM_Q = {"jazz": "13", "lofi": "7#9", "garage": "7#9", "fighter": "5", "rocksteady": "7",
-         "rumba": "7", "powermetal": "maj", "deephouse": "m11", "techno": "m11",
+         "rumba": "7", "powermetal": "maj", "deephouse": "maj", "techno": "m11",
          "pop": "maj", "funk": "funk9", "arcade": "maj"}
 MAJOR, MINOR, DORIAN = [0, 2, 4, 5, 7, 9, 11], [0, 2, 3, 5, 7, 8, 10], [0, 2, 3, 5, 7, 9, 10]
 SCALE = {"jazz": MAJOR, "lofi": MAJOR, "garage": MINOR, "fighter": MINOR, "rocksteady": MAJOR, "rumba": MAJOR,
@@ -1199,14 +1208,14 @@ key = int(spec_rng.choice({"jazz": [53, 58, 51, 55, 50, 56, 48], "lofi": [53, 55
                            "funk": [50, 52, 53, 55, 48, 57], "arcade": [48, 50, 52, 53, 55]}[ST]))
 TEMPO_RANGE = {"jazz": (98, 118), "lofi": (70, 86), "garage": (128, 136), "fighter": (138, 154),
                "rocksteady": (72, 84), "rumba": (112, 125), "powermetal": (160, 180),
-               "deephouse": (119, 125), "techno": (127, 134), "pop": (104, 122), "funk": (102, 116),
+               "deephouse": (122, 126), "techno": (127, 134), "pop": (104, 122), "funk": (102, 116),
                "arcade": (136, 158)}[ST]
 bpm = A.bpm or float(spec_rng.uniform(*TEMPO_RANGE))
 if not A.bpm:
     # Bend the tempo, within the style's range, so the last hook ends on a whole phrase as the fade starts.
     def whole(n):
         return 240 * (n + 1.04) / max(1.0, A.seconds - 2)
-    fits = [n for n in range(2, 160, 2) if TEMPO_RANGE[0] * 0.97 <= whole(n) <= TEMPO_RANGE[1] * 1.03]
+    fits = [n for n in range(2, 160, 1 if ST == "deephouse" else 2) if TEMPO_RANGE[0] * 0.97 <= whole(n) <= TEMPO_RANGE[1] * 1.03]
     if fits:
         bpm = whole(min(fits, key=lambda n: abs(whole(n) - bpm) + 5 * (n % 4 > 0)))
 bpm = round(bpm, 2)
@@ -1220,7 +1229,7 @@ verse_progs = [x for x in PROGRESSIONS[ST] if x[0][0] == 0]
 hook_progs = [x for x in PROGRESSIONS[ST] if x[0][0] != 0] or verse_progs
 PROG = {"A": verse_progs[int(spec_rng.integers(len(verse_progs)))]}
 hook_progs = [x for x in hook_progs if x != PROG["A"]]
-PROG["B"] = hook_progs[int(spec_rng.integers(len(hook_progs)))]
+PROG["B"] = PROG["A"] if ST == "deephouse" else hook_progs[int(spec_rng.integers(len(hook_progs)))]
 
 # The song, in four-bar sections: A verse, B hook, C break. The last section is always the hook.
 FORMS = {1: ["B"], 2: ["AB"], 3: ["BAB", "ABB"], 4: ["ABAB", "BABB", "BACB"], 5: ["ABABB", "BABCB", "ABACB"],
@@ -1255,12 +1264,11 @@ if tag:
 plan = plan[:home]
 P = 4
 TURNAROUND = bool(spec_rng.random() < (0.35 if ST == "techno" else 0.72))
-dh_mode = str(spec_rng.choice(["groovy", "melodic", "club"])) if ST == "deephouse" else ""
 tech_mode = str(spec_rng.choice(["dub", "acid"])) if ST == "techno" else ""
 funk_mode = str(spec_rng.choice(["funk", "disco"])) if ST == "funk" else ""
 SWING = {"jazz": (0.68, 0.74), "lofi": (0.12, 0.19), "garage": (0.10, 0.16), "fighter": (0, 0),
          "rocksteady": (0.11, 0.18), "rumba": (0.03, 0.07), "powermetal": (0, 0),
-         "deephouse": (0.05, 0.11), "techno": (0.0, 0.04), "pop": (0.0, 0.05), "funk": (0.08, 0.16),
+         "deephouse": (0.0, 0.04), "techno": (0.0, 0.04), "pop": (0.0, 0.05), "funk": (0.08, 0.16),
          "arcade": (0, 0)}[ST]
 SWING = spec_rng.uniform(*SWING) if SWING[1] else 0
 
@@ -1292,7 +1300,7 @@ def chord(b, i=0):
         root, q = TONIC[ST]
         return key + root, VOICING[q]
     root, q = PROG[letter(b)][loop(b)]
-    if TURNAROUND and i >= 8 and section_end(b) and ST not in ("fighter", "funk"):
+    if TURNAROUND and i >= 8 and section_end(b) and ST not in ("fighter", "funk", "deephouse"):
         nr_abs, _ = chord(b + 1, 0)
         dom = (nr_abs - key + 7) % 12
         if dom != root:
@@ -1492,8 +1500,9 @@ elif ST == "powermetal":
 elif ST == "deephouse":
     KICKS = pick([((0, 4, 8, 12), (0, 4, 8, 12, 15)), ((0, 4, 8, 12), (0, 4, 7, 8, 12)),
                   ((0, 4, 8, 12), (0, 4, 8, 12, 14)), ((0, 4, 8, 12), (0, 4, 8, 12))], 2)
-    subdiv = pick(["hat16", "shaker"] if dh_mode != "club" else ["hat16", "shaker", "hat8"])
-    perc = pick(["rim", "conga"] if dh_mode == "groovy" else ["rim", "none"] if dh_mode == "club" else ["shaker", "rim", "conga"])
+    subdiv = "shaker"
+    perc = pick([((3, 330, 0.22), (6, 260, 0.30), (11, 330, 0.20), (14, 200, 0.30)), ((2, 260, 0.2), (5, 330, 0.26), (7, 200, 0.2), (13, 330, 0.24)),
+                 ((3, 200, 0.26), (7, 330, 0.20), (10, 260, 0.26), (15, 330, 0.2))])
     FILLS = pick([[(clap, 12, 0.36, 0.3), (clap, 14, 0.42, 0.36), (clap, 15, 0.48, 0.42)],
                   [(snare, 12, 0.4, 0.16), (snare, 13, 0.42, 0.22), (snare, 14, 0.46, 0.26), (snare, 15, 0.52, 0.32)],
                   [(conga, 12, 0.95, 330, 0.30, True), (conga, 14, 0.95, 260, 0.30), (conga, 15, 1.0, 200, 0.34)]], 2)
@@ -1697,18 +1706,17 @@ def groove(b):
         else:
             out += [(ride, i, 1, 0.28, (0.10 if i % 4 else 0.15,), False) for i in range(0, 16, 2)]
         out += [(snare_big, i, 0.8, 0.05, (0.4 + 0.08 * (i - 12),), True) for i in (13, 14, 15)] if push else []
-    elif ST == "deephouse":
-        out += [(kick, i, 0.96, 0, (1.0, 1.1), True) for i in g[loop(b) % 2]]
-        out += [(clap, i, 0.48, 0.03, (0.45,), True) for i in (4, 12)]
-        out += [(hat, i, 1, 0.22, (0.13, True), False) for i in (2, 6, 10, 14)]
-        out += {"hat16": [(hat, i, 0.92, 0.22, (0.048,), False) for i in (0, 1, 3, 4, 5, 7, 8, 9, 11, 12, 13, 15)],
-                "shaker": [(shaker, i, 0.95, -0.32, (0.075 if i % 2 else 0.045,), False) for i in range(16) if i % 4 != 2],
-                "hat8": [(hat, i, 0.9, 0.22, (0.06,), False) for i in (0, 4, 8, 12)]}[subdiv]
-        out += {"rim": [(rim, i, 0.95, 0.36, (0.13,), False) for i in (3, 11)],
-                "conga": [(conga, i, 0.95, -0.36, (260 if i == 6 else 200, 0.19, False), False) for i in (6, 11, 14)],
-                "shaker": [(shaker, i, 0.85, 0.34, (0.07,), False) for i in (3, 7, 11, 15)],
-                "none": []}[perc]
-        out += [(clap, 15, 0.32, 0.1, (0.3,), True)] if push else []
+    elif ST == "deephouse":  # a verse holds back the clap and the percussion, so the hook drops
+        big = letter(b) == "B"
+        out += [(kick, i, 1.0 if big else 0.9, 0, (1.0, 1.1), True) for i in (0, 4, 8, 12)]
+        out += [(hat, i, 1.0 if big else 0.72, 0.22, (0.14, True), False) for i in (2, 6, 10, 14)]
+        out += [(shaker, i, 0.95, -0.32, (0.07 if i % 4 == 2 else 0.04,), False) for i in range(16) if big or i % 2 == 0]
+        if big:
+            out += [(clap, i, 0.46, 0.03, (0.42,), True) for i in (4, 12)]
+        if big or dh_mode == "afro":
+            out += [(conga, i, 0.95, -0.36, (f, v if big else v * 0.6, f == 330), False) for i, f, v in perc]
+        if not big:
+            out += [(rim, i, 0.9, 0.3, (0.12,), False) for i in (4, 12)]
     elif ST == "techno":
         out += [(kick_hard, i, 0.96, 0, (1.0,), True) for i in g[loop(b) % 2]]
         out += [(hat, i, 1, 0.22, (0.135, True), False) for i in (2, 6, 10, 14)]
@@ -1777,7 +1785,7 @@ if not SF:
 elif ST in ("fighter", "powermetal", "rocksteady", "rumba", "lofi"):
     drums.x = room(drums.x, 0.07, 0.24)
 
-drums.x += 0.46 * sg.sosfilt(sos_hp(3600, 1), drums.x, axis=0)
+drums.x += (0.2 if ST == "deephouse" else 0.46) * sg.sosfilt(sos_hp(3600, 1), drums.x, axis=0)
 
 # ---- lead --------------------------------------------------------------------------------------------------
 CELLS = {  # one bar's rhythm as (sixteenth, length)
@@ -1792,8 +1800,8 @@ CELLS = {  # one bar's rhythm as (sixteenth, length)
     "powermetal": [[(0, 2), (2, 2), (4, 2), (6, 2), (8, 8)], [(0, 4), (4, 4), (8, 4), (12, 4)], [(0, 6), (6, 2), (8, 8)],
                    [(0, 2), (2, 2), (4, 4), (8, 2), (10, 2), (12, 4)], [(0, 4), (4, 2), (6, 2), (8, 8)]],
     "fighter": [[(0, 3), (3, 3), (6, 2), (8, 4), (12, 4)], [(0, 2), (2, 1), (3, 3), (6, 2), (8, 6)], [(0, 3), (3, 3), (6, 4), (10, 2), (12, 4)]],
-    "deephouse": [[(0, 4), (6, 2), (10, 6)], [(2, 2), (4, 2), (8, 6)], [(0, 3), (3, 3), (6, 4), (10, 4)],
-                  [(0, 2), (3, 3), (8, 2), (10, 6)], [(0, 3), (3, 3), (8, 6)]],
+    "deephouse": [[(2, 2), (4, 2), (6, 5)], [(3, 1), (4, 2), (6, 2), (8, 5)], [(0, 3), (3, 3), (6, 6)], [(4, 2), (6, 2), (8, 2), (10, 4)],
+                  [(2, 1), (3, 3), (6, 2), (8, 2), (10, 4)]],
     "garage": [[(2, 2), (6, 3), (11, 2)], [(0, 3), (3, 3), (6, 2), (10, 3)], [(0, 2), (3, 2), (7, 2), (10, 4)]],
     "pop": [[(0, 3), (3, 3), (6, 2), (8, 2), (10, 4)], [(0, 2), (2, 2), (4, 2), (6, 4), (12, 2), (14, 2)], [(0, 3), (3, 3), (6, 4), (12, 4)],
             [(2, 2), (4, 2), (6, 2), (8, 3), (11, 5)], [(0, 2), (2, 2), (4, 3), (7, 3), (10, 4)]],
@@ -1806,11 +1814,14 @@ CELLS = {  # one bar's rhythm as (sixteenth, length)
 TAILS = [[(0, 4), (4, 8)], [(0, 2), (2, 2), (4, 8)], [(0, 3), (3, 3), (6, 7)], [(0, 2), (2, 2), (4, 2), (6, 7)], [(2, 2), (4, 2), (6, 7)]]
 # The notes a tune may use. Funk, pop and rocksteady hooks live on five: no semitones, so a riff can stay put while the
 # chords move under it.
-TUNE = {"funk": [0, 3, 5, 7, 10], "pop": [0, 2, 4, 7, 9], "rocksteady": [0, 2, 4, 7, 9]}.get(ST, SCALE[ST])
+TUNE = {"funk": [0, 3, 5, 7, 10], "pop": [0, 2, 4, 7, 9], "rocksteady": [0, 2, 4, 7, 9],
+        "deephouse": [0, 3, 5, 7, 10]}.get(ST, SCALE[ST])
 L = len(TUNE)
 LEAP = 3 if L == 7 else 2  # degrees that sound like a jump: a fourth or more
 LO, HI = (-2, 12) if L == 7 else (-2, 8)
 STEPS, ODDS = (0, 1, 2, 3, 4), (0.20, 0.50, 0.18, 0.07, 0.05) if L == 7 else (0.22, 0.56, 0.17, 0.05, 0)  # sizes of move
+if ST == "deephouse":  # a singer repeats notes and moves by step
+    ODDS = (0.36, 0.50, 0.12, 0.02, 0)
 
 
 def deg_midi(d):
@@ -1830,6 +1841,8 @@ def inflect(m, b, on):
         for step in (1, -1):
             if (m + step) % 12 in pcs and (m + step - key) % 12 not in SCALE[ST]:
                 return m + step
+    if ST == "deephouse" and m % 12 not in pcs:  # a held voice may not rub against a bare triad
+        return next((m + step for step in (1, -1) if (m + step) % 12 in pcs), m)
     return m
 
 
@@ -1883,7 +1896,8 @@ def awkwardness(notes, starts, middle):
                 cost += 0.3 * ln / len(starts)
     moves = np.diff(degs)
     sizes = np.abs(moves)
-    cost += 3.0 * np.sum(sizes > LEAP + 1) + 0.35 * np.sum(sizes == 0)
+    sung = ST == "deephouse"
+    cost += 3.0 * np.sum(sizes > LEAP + 1 - sung) + (0 if sung else 0.35) * np.sum(sizes == 0)
     cost += 1.5 * sum(abs(x) >= LEAP and (x * y > 0 or abs(y) >= LEAP) for x, y in zip(moves, moves[1:]))
     cost += 0.0 if 1 <= np.sum(sizes >= LEAP) <= 4 else 2.5                 # one leap to recognise it by, not a dozen
     cost += 1.2 * sum(x == y == z for x, y, z in zip(degs, degs[1:], degs[2:]))
@@ -2010,13 +2024,12 @@ BASS_FIGS = {  # (sixteenth, step, length) bass figures; each song draws distinc
         [(0, 0, 3), (3, 0, 1), (6, "3", 2), (8, 7, 3), (11, 7, 1), (14, 12, 2)],
         [(0, 0, 2), (2, "3", 2), (6, 7, 2), (8, 12, 2), (11, 7, 3), (14, "n", 2)],
     ],
-    "deephouse": [
-        [(2, 0, 2), (6, 0, 2), (10, 0, 2), (14, 12, 2)],
-        [(3, 0, 3), (6, 0, 2), (10, 7, 2), (14, "n", 2)],
-        [(2, 0, 3), (6, "3", 2), (10, 7, 3), (14, "n", 2)],
-        [(2, 0, 2), (5, 0, 2), (7, 7, 2), (10, 0, 3), (14, 12, 2)],
-        [(0, 0, 2), (3, 0, 2), (6, 7, 2), (10, 0, 2), (13, "3", 2), (15, "n", 1)],
-        [(2, 0, 2), (6, 12, 2), (9, 7, 2), (11, 0, 2), (14, "n", 2)],
+    "deephouse": [  # the root, off the beat, over and over: the kick owns the beat itself
+        [(2, 0, 3), (6, 0, 5), (14, 0, 2)],
+        [(3, 0, 2), (6, 0, 3), (9, 0, 2), (11, 0, 2), (14, 0, 2)],
+        [(2, 0, 2), (5, 0, 1), (6, 0, 3), (10, 0, 3), (14, 12, 2)],
+        [(2, 0, 4), (7, 0, 3), (10, 0, 3), (14, 0, 2)],
+        [(3, 0, 3), (6, 0, 4), (11, 7, 2), (14, 0, 2)],
     ],
     "funk": [
         [(0, 0, 3), (3, 0, 1), (6, 10, 1), (7, 12, 2), (10, 0, 2), (12, 7, 2), (14, "n", 2)],
@@ -2450,71 +2463,77 @@ elif ST == "powermetal":
     mix = drums.x * 0.84 + duck(bass_clean * 0.65 + rhythm * 0.78, kicks, 0.14, 0.06) + anthem
 
 elif ST == "deephouse":
-    # 2026 Deep House rotating all 3 sub-styles per seed:
-    # - groovy: rolling bass and syncopated Rhodes/organ stabs
-    # - melodic: wide analog pads and shimmering arpeggios
-    # - club: heavy sub, envelope-swept stabs and a two-note piano hook
-    ans_inst = str(keys_rng.choice(["rhodes", "kalimba"]))
-    voice = f"{dh_mode}-{ans_inst}"
-    groovy_shapes = [[(0, 3), (10, 2)], [(2, 2), (11, 2)], [(3, 2), (10, 3)], [(6, 2), (14, 2)]]
-    club_shapes = [[(3, 2)], [(2, 3)], [(6, 2)]]
-    stabs = {L: (groovy_shapes[int(keys_rng.integers(len(groovy_shapes)))] if dh_mode == "groovy"
-                 else club_shapes[int(keys_rng.integers(len(club_shapes)))] if dh_mode == "club"
-                 else [(0, 4), (6, 4), (12, 4)]) for L in "AB"}
-    figs = {L: figure("deephouse") for L in "AB"}
-    pad_bus, organ_bus, dub_bus, piano_bus, ans_bus = Bus(), Bus(), Bus(), Bus(), Bus()
-    prev_m, prev_v = None, None
+    # Vocal deep house: a pluck figure that never stops, an off-beat bass on the root, held triads and one wordless singer.
+    # "afro" plucks a kalimba and lets the congas talk; "melodic" plucks a saw. A verse is filtered and thin, a break loses
+    # the kick, and the hook drops with everything open.
+    voice = f"{dh_mode}-vox"
+    fig = figure("deephouse")
+    RIFFS = [(0, 3, 6, 8, 11, 14), (0, 3, 6, 9, 12, 14), (0, 3, 6, 10, 13), (3, 6, 9, 11, 14), (0, 3, 7, 10, 14)]
+    steps = RIFFS[int(keys_rng.integers(len(RIFFS)))]
+    turn = int(keys_rng.integers(1, 3))  # how many notes of the second bar answer the first
+
+    def riff_note(d, b, i):
+        return inflect(low(key, 55) + 12 * (d // L) + TUNE[d % L], b, i)
+
+    def draft_riff():
+        d, one = int(keys_rng.integers(0, 4)), []
+        for _ in steps:
+            one.append(d)
+            d = int(np.clip(d + keys_rng.choice([-2, -1, -1, 0, 1, 1, 2]), -1, 5))
+        two = one[:-turn] + [int(np.clip(x + keys_rng.choice([-1, 1, 2]), -1, 5)) for x in one[-turn:]]
+        return one, two
+
+    def riff_cost(pair):
+        cost = 2.0 * abs(len(set(pair[0])) - 3) + 0.4 * sum(a == b_ for a, b_ in zip(pair[0], pair[0][1:]))
+        for b_ in range(4):
+            r, q = PROG["A"][b_]
+            pcs = {(key + r + iv) % 12 for iv in (0, *VOICING[q])}
+            cost += sum((low(key, 55) + TUNE[d % L]) % 12 not in pcs for d in pair[b_ % 2]) / 4
+        return cost
+
+    riff = min((draft_riff() for _ in range(200)), key=riff_cost)
+    pad_bus, riff_bus, vox_bus, echo_bus, rise_bus = Bus(), Bus(), Bus(), Bus(), Bus()
+    prev_v, opening = None, []
     for b in range(bars):
         r, v = chord(b, 0)
-        nr, _ = chord(b + 1, 0)
-        prev_v = voice_lead(prev_v, r, v, 55, 76)
-        if dh_mode == "melodic":
-            play(pad_bus, "fx", pad([hz(m) for m in prev_v], bar * 0.97, 0.42, 2400), at(b, 0), prev_v[0], 0.84)
-        for i, ln in stabs[letter(b)]:
-            if dh_mode != "melodic" and loop(b) % 2 and 0 < b < home:
-                continue
-            cr, cv = chord(b, i)
-            sv = voice_lead(prev_v, cr, cv, 55, 76)
-            prev_v = sv
-            freqs = [hz(m) for m in sv]
-            if dh_mode == "groovy":
-                for k, m in enumerate(sv):
-                    play(keys, "keys", rhodes(hz(m), ln * s16, 0.155), at(b, i) + k * 0.007, m, 0.90, -0.26 + 0.14 * k,
-                         layer=club_layer([hz(m)], ln * s16, b), voices=len(sv))
-                if letter(b) == "B" and i == stabs[letter(b)][-1][0]:
-                    play(organ_bus, "keys", organ(freqs, ln * s16 * 0.88, 0.14, (1, 0.5, 0.6, 0.2)), at(b, i), sv[0], 0.72, 0.14)
-            elif dh_mode == "melodic":
-                arp_m = sv[(i // 3 + b) % len(sv)]
-                play(keys, "keys", rhodes(hz(arp_m), ln * s16 * 0.95, 0.14), at(b, i), arp_m, 0.88, -0.22 if i % 4 == 0 else 0.22)
-            else:
-                play(dub_bus, "keys", dub_chord(freqs, ln * s16 * 0.95, b, 2100, 0.34), at(b, i), sv[0], 0.94, -0.35)
-        for i, iv, ln in (figs[letter(b)] if b < bars - 1 else [(0, 0, 8)]):
-            cr, cv = chord(b, i)
-            m = bass_note(low(cr, 36), cv, low(nr, 36), iv)
-            dur = ln * s16 * 0.90
-            glide_f = hz(prev_m) if prev_m and abs(prev_m - m) <= 7 else None
-            if dh_mode in ("groovy", "club"):
-                play(bass, "bass", ebass(hz(m), dur, 0.54 if dh_mode == "groovy" else 0.46), at(b, i), m, 0.76,
-                     layer=sub(hz(m), dur, glide_f, 0.64 if dh_mode == "club" else 0.56))
-            else:
-                play(bass, "bass", sub(hz(m), dur, glide_f, 0.72), at(b, i), m, 0.88)
-            prev_m = m
+        st_ = stage(b)
+        prev_v = voice_lead(prev_v, r, v, 53, 70)
+        play(pad_bus, "fx", pad([hz(m) for m in prev_v], bar * 0.98, 0.40, 1900 if dh_mode == "melodic" else 1300), at(b, 0), prev_v[0], 0.9 if st_ == "break" else 0.7)
+        opening.append({"intro": 0.55, "verse": 0.2 + 0.12 * loop(b), "break": 0.15 + 0.2 * loop(b)}.get(st_, 1.0))
+        if b >= home:
+            m = low(r, 31)
+            play(bass, "bass", sub(hz(m), bar * 0.8, vel=0.7), at(b, 0), m, 0.85)
+            continue
+        for i, d in zip(steps, riff[b % 2 if st_ == "intro" else loop(b) % 2]):
+            m = riff_note(d, b, i)
+            play(riff_bus, "keys", house_pluck(hz(m), s16 * 1.7, 0.2), at(b, i), m, 0.95 if i % 8 == 0 else 0.82, -0.16 if i % 4 else 0.1)
+        if b == 0:
+            continue
+        for i, iv, ln in fig:
+            m = bass_note(low(r, 31), v, r, iv)
+            dur = ln * s16 * 0.9
+            play(bass, "bass", ebass(hz(m), dur, 0.46), at(b, i), m, 0.80, layer=sub(hz(m), dur, vel=0.80))
+        if b + 1 < home and loop(b) == 3 and stage(b + 1) in ("hook", "final"):
+            rise_bus.add(uplift(bar), at(b, 0), 1.0, 0.0)
     for b, on, ln, m, role in melody:
-        if role == "call":
-            cm = m - 12 if TOP > 84 else m
-            play(piano_bus, "lead", house_piano(hz(cm), min(ln, 3) * s16), at(b, on), cm, 1.0, -0.18)
-        else:
-            sig = kalimba(hz(m), ln * s16 * 0.9, 0.17) if ans_inst == "kalimba" else rhodes(hz(m), ln * s16 * 0.9, 0.135)
-            play(ans_bus, "lead", sig, at(b, on), m, 0.95, 0.22)
-    organ_clean = sg.sosfilt(sos_hp(185, 2), organ_bus.x, axis=0)
-    pads = widen(pad_bus.x, 3.4, 0.40, 0.42) if dh_mode == "melodic" else 0
-    stabs_mix = widen(keys.x + organ_clean + dub_bus.x, 2.4, 0.44, (0.28, 0.16, 0.42)[take])
-    chords = tape_delay(stabs_mix, s16 * 3, 0.44, 0.43, True, 240, 3300) * 1.42 + pads
-    piano_fx = tape_delay(piano_bus.x, s16 * 3, 0.40, 0.30, True, 300, 3500) * 1.15
-    ans_fx = tape_delay(ans_bus.x, s16 * 2, 0.32, 0.24, True, 280, 3800) * 1.02
-    air = reverb(chords + piano_fx + ans_fx, (1.55, 0.95, 2.55)[take], (0.20, 0.14, 0.32)[take], 5100)
-    mix = duck(air, kicks, (0.52, 0.64, 0.58)[take], beat * 0.38) \
-        + duck(bass.x, kicks, 0.55, 0.13) * (0.65, 0.70, 0.60)[take] + drums.x * 1.02
+        m -= 12 if TOP > 77 else 0
+        if role == "ans" and stage(b) == "final":  # the pluck doubles the singer through the last hook
+            play(echo_bus, "lead", house_pluck(hz(m), ln * s16 * 0.8, 0.16), at(b, on), m, 0.6, 0.3)
+        elif role == "call" or stage(b) == "break":  # in a verse the singer leaves the second half to the figure
+            play(vox_bus, "lead", vox(hz(m), ln * s16 * 0.94, 0.20), at(b, on), m, 1.0, 0.0)
+    knots = [at(b, 0) for b in range(bars)] + [N / SR]
+    level = np.interp(np.arange(N) / SR, knots, opening + opening[-1:])[:, None]
+    dark = sg.sosfilt(sos_lp(650), riff_bus.x, axis=0)
+    plucks = dark + level * (riff_bus.x - dark)
+    plucks = plucks + tape_delay(plucks + echo_bus.x, s16 * 3, 0.42, 0.34, True, 320, 4200) * 0.8
+    sung = sg.sosfilt(sos_hp(190), vox_bus.x, axis=0)
+    sung = widen(sung, 2.2, 0.35, 0.2) * 1.9 + tape_delay(sung, s16 * 6, 0.35, 0.22, True, 400, 3600)
+    pads = widen(sg.sosfilt(sos_hp(180), pad_bus.x, axis=0), 3.4, 0.40, 0.42) * (0.62 + 0.3 * level)
+    bed = duck(reverb(pads + plucks, (2.0, 1.4, 2.8)[take], (0.24, 0.18, 0.32)[take], 5200), kicks, (0.78, 0.84, 0.72)[take], beat * 0.30) * 0.62
+    sung *= 1.25 * rms(bed) / (rms(sung) + 1e-9)
+    top = duck(reverb(sung, 2.2, 0.26, 5600), kicks, 0.25, beat * 0.25)
+    low_end = duck(bass.x, kicks, 0.92, beat * 0.22) * (0.50, 0.54, 0.47)[take]
+    mix = bed + top + low_end + drums.x * 1.12 + rise_bus.x
 
 elif ST in ("pop", "funk", "arcade"):
     # Hook-first songs: a bass riff, a chopped rhythm part, section chords and one clear lead over them. The verse keeps the

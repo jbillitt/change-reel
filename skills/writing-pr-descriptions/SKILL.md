@@ -248,7 +248,7 @@ Also use `rect` [x,y,width,height,colour,radius] and `poly` [points,colour]. Lay
 | `garage` | Soft future garage | A big re-route |
 | `rocksteady` | One-drop drums, melodic bass, guitar skank | A relaxed tidy-up, a dependency bump |
 | `rumba` | Congolese rumba: one sweet lead guitar over light picking, clave and congas | A cheerful user-facing win |
-| `deephouse` | Four on the floor, minor ninths, a vocal-chop or Rhodes lead | A steady pipeline or infrastructure change |
+| `deephouse` | Vocal deep house: off-beat bass, a kalimba or saw pluck figure, a wordless singer, a break and a drop | A steady pipeline or infrastructure change |
 | `techno` | A hard kick over a rumble, acid line or dub stabs | Automation, CI, a background job |
 | `powermetal` | Double kick, power chords, twin-guitar lead | A big migration |
 | `fighter` | An arcade fight: galloping kick, riff, square-wave arpeggios | A showdown between two paths, a long-running bug beaten |
@@ -257,7 +257,7 @@ Each piece has verses, a hook, a break that leaves the hook out, and a last hook
 
 The piece is played on recorded instruments from the GeneralUser GS SoundFont that set-up fetches; the parts that are synthesisers by nature (subs, pads, vocal chops, the acid line) stay synthesised. Without the SoundFont, or with `"synth": true`, everything is synthesised; the notes are the same either way. A MusicGen prompt string still works, but it takes minutes, sounds generic and loops after 30 s.
 
-**Music takes.** Leave `take` out by default: the seed picks a performance for the whole reel. To compare the same tune, keep `seed` fixed and set `"music": { "style": "deephouse", "seed": "x#9", "take": "open" }`. For deep house, `warm` brings out rolling bass and chord attacks, `tight` is darker and drier with more kick and bass, and `open` gives the lead and chords wider, longer tails. All styles support these takes, including with `"synth": true`. The take changes the playing and mix, not the notes, tempo or cuts.
+**Music takes.** Leave `take` out by default: the seed picks a performance for the whole reel. To compare the same tune, keep `seed` fixed and set `"music": { "style": "deephouse", "seed": "x#9", "take": "open" }`. For deep house, `tight` is drier and pumps harder, and `open` has a brighter pluck and longer tails; `warm` sits between them. All styles support these takes, including with `"synth": true`. The take changes the playing and mix, not the notes, tempo or cuts.
 
 **The script:**
 - Every line must be true to the diff. Quote real code; invent jokes, never facts. Do not claim a hop, endpoint or version you have not seen in the diff.

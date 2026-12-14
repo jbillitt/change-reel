@@ -62,6 +62,19 @@ class MusicTest(unittest.TestCase):
                 notes = score["voice_lead"](None, root, quality)
                 self.assertNotIn(13, {hi - lo for lo in notes for hi in notes}, (root, quality))
 
+    def test_deep_house_holds_the_verse_back_and_drops_the_hook(self):
+        score = render("deephouse", "warm", 45)
+        self.assertEqual(score["PROG"]["A"], score["PROG"]["B"])
+        hits = {"verse": [], "break": [], "final": []}
+        for b in range(1, score["home"]):
+            if score["stage"](b) in hits:
+                start = score["at"](b, 0) - 0.02
+                inside = [e["kind"] for e in score["events"] if e["part"] == "drums" and start <= e["t"] < start + score["bar"]]
+                hits[score["stage"](b)].append((inside.count("kick"), inside.count("clap")))
+        self.assertTrue(all(clap <= 3 for _, clap in hits["verse"]))
+        self.assertTrue(any(kick == 0 for kick, _ in hits["break"]))
+        self.assertTrue(all(kick >= 3 for kick, _ in hits["final"]))
+
     def test_rumba_and_funk_leave_room(self):
         for style, most in (("rumba", 4), ("funk", 3.5)):
             score = render(style, "warm", 45)
