@@ -34,7 +34,7 @@ const CODE_BLOCKS = {
 export const TRANSITIONS = ['cut', 'push', 'push-up', 'blur', 'zoom', 'iris', 'wipe', 'blinds', 'light-leak', 'dip', 'glitch'];
 // Procedural beds in music_procedural.py.
 export const MUSIC_STYLES = ['jazz', 'lofi', 'garage', 'fighter', 'rocksteady', 'rumba', 'powermetal', 'deephouse', 'techno',
-  'pop', 'funk', 'arcade', 'ceilidh'];
+  'pop', 'funk', 'arcade'];
 const MUSIC_TAKES = ['warm', 'tight', 'open'];
 
 // The same seed always picks the same look, so a PR's reel keeps its style across rebuilds.

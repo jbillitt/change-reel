@@ -38,7 +38,6 @@ STYLE_TIMBRES = {
     "pop": ("crystal", "celesta", "vibraphone"),
     "funk": ("rhodes_tine", "vibraphone", "kalimba"),
     "arcade": ("fm_bell", "crystal", "celesta"),
-    "ceilidh": ("kalimba", "celesta", "vibraphone"),
 }
 TIMBRES = STYLE_TIMBRES.get(A.style, ("celesta", "vibraphone", "rhodes_tine", "kalimba", "crystal", "fm_bell"))
 TIMBRE = str(rng.choice(TIMBRES))
@@ -160,7 +159,7 @@ chimes = CHIME_SETS[int(rng.integers(len(CHIME_SETS)))] if (A.seed or A.style) e
 pings = PING_SETS[int(rng.integers(len(PING_SETS)))] if (A.seed or A.style) else PING_SETS[0]
 tempo = {"lofi": 78, "rocksteady": 78, "jazz": 108, "rumba": 118, "deephouse": 122,
          "garage": 132, "techno": 130, "powermetal": 170, "fighter": 146,
-         "pop": 113, "funk": 109, "arcade": 147, "ceilidh": 110}.get(A.style, 120)
+         "pop": 113, "funk": 109, "arcade": 147}.get(A.style, 120)
 arp_step = float(np.clip(60 / tempo / 8, 0.045, 0.078) * rng.uniform(0.94, 1.06))
 chime_step = 2.3 * arp_step
 lift = {"jazz": 0.35, "garage": 0.24, "lofi": 0.20, "rocksteady": 0.14}.get(A.style, 0.06)

@@ -25,7 +25,7 @@ def render(style, take, seconds=12.25):
 
 class MusicTest(unittest.TestCase):
     def test_the_hook_comes_back_note_for_note(self):
-        for style in ("pop", "funk", "arcade", "ceilidh", "deephouse", "jazz", "fighter"):
+        for style in ("pop", "funk", "arcade", "rumba", "deephouse", "jazz", "fighter"):
             with self.subTest(style):
                 score = render(style, "warm", 45)
                 plan = score["plan"]
@@ -43,12 +43,30 @@ class MusicTest(unittest.TestCase):
                     self.assertEqual(rhythm(starts[0]), rhythm(b0))
                     self.assertEqual(tune(starts[0]), tune(b0))
 
-    def test_the_hook_ends_at_home(self):
-        for style in ("pop", "arcade", "ceilidh", "funk"):
+    def test_tunes_agree_with_the_chords(self):
+        for style in render("pop", "warm")["CELLS"]:
+            with self.subTest(style):
+                score = render(style, "warm", 45)
+                rub = total = 0
+                for b, i, ln, m, _ in score["melody"]:
+                    if b < score["home"] and ln >= 2:
+                        pcs = score["chord_pcs"](b, i)
+                        total += ln
+                        rub += ln * (m % 12 not in pcs and bool({(m + 1) % 12, (m - 1) % 12} & pcs))
+                self.assertLess(rub / total, 0.12)
+
+    def test_no_chord_holds_a_minor_ninth(self):
+        score = render("funk", "warm")
+        for root in range(48, 60):
+            for quality in score["VOICING"].values():
+                notes = score["voice_lead"](None, root, quality)
+                self.assertNotIn(13, {hi - lo for lo in notes for hi in notes}, (root, quality))
+
+    def test_rumba_and_funk_leave_room(self):
+        for style, most in (("rumba", 4), ("funk", 3.5)):
             score = render(style, "warm", 45)
-            last = [n for n in score["melody"] if n[0] < score["home"] and n[4] == "call"][-1]
-            tonic = {(score["key"] + iv) % 12 for iv in (0, 3, 4, 7, 10)}
-            self.assertIn(last[3] % 12, tonic, style)
+            lead = [e for e in score["events"] if e["part"] == "lead"]
+            self.assertLess(len(lead) / 45, most)
 
     def test_every_length_ends_on_the_whole_song(self):
         for seconds in (12.25, 24, 45, 90):

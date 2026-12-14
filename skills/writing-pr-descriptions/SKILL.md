@@ -243,18 +243,17 @@ Also use `rect` [x,y,width,height,colour,radius] and `poly` [points,colour]. Lay
 | `pop` | Four-chord pop, synth or piano hook, claps in the chorus | A user-facing feature, a launch |
 | `funk` | Slap or disco bass, clavinet chops, horn stabs | A satisfying fix, a clean-up that pays off |
 | `arcade` | A game theme: bright lead, arpeggios, driving drums | A performance win, a game-like demo, a humour reel |
-| `ceilidh` | A Scottish reel: fiddle, flute or accordion over a bodhran | Many small parts working together, a cheerful story |
 | `jazz` | Soft corporate jazz | A calm feature or walkthrough |
 | `lofi` | Slow, dusty beats | A small fix or refactor |
 | `garage` | Soft future garage | A big re-route |
 | `rocksteady` | One-drop drums, melodic bass, guitar skank | A relaxed tidy-up, a dependency bump |
-| `rumba` | Congolese rumba, then a fast sebene guitar | A cheerful user-facing win |
+| `rumba` | Congolese rumba: one sweet lead guitar over light picking, clave and congas | A cheerful user-facing win |
 | `deephouse` | Four on the floor, minor ninths, a vocal-chop or Rhodes lead | A steady pipeline or infrastructure change |
 | `techno` | A hard kick over a rumble, acid line or dub stabs | Automation, CI, a background job |
 | `powermetal` | Double kick, power chords, twin-guitar lead | A big migration |
 | `fighter` | An arcade fight: galloping kick, riff, square-wave arpeggios | A showdown between two paths, a long-running bug beaten |
 
-Each piece has verses, a hook, a break that leaves the hook out, and a last hook with every part playing. The hook is the best of 500 drafts, scored for a singable range, few leaps, notes that fit the chords and a clear ending, and it comes back note for note. The tempo bends a little so the last hook ends as the reel does. The seed (default: the `pr` value, or the title) picks the key, tempo, chords, form, groove, lead instruments and hook, so every PR gets its own piece. If a tune does not suit, change `seed` and listen again. Cuts land in time: a scene cut gets a cymbal on the nearest beat when one falls inside the cut's sync window, otherwise a soft swell rises into it. Optional `bpm` (60-180).
+Each piece has verses, a hook, a break that leaves the hook out, and a last hook with every part playing. The hook is the best of 1,500 drafts, scored for a singable range, few leaps, notes that fit the chords and a clear ending, and it comes back note for note. The tempo bends a little so the last hook ends as the reel does. The seed (default: the `pr` value, or the title) picks the key, tempo, chords, form, groove, lead instruments and hook, so every PR gets its own piece. If a tune does not suit, change `seed` and listen again. Cuts land in time: a scene cut gets a cymbal on the nearest beat when one falls inside the cut's sync window, otherwise a soft swell rises into it. Optional `bpm` (60-180).
 
 The piece is played on recorded instruments from the GeneralUser GS SoundFont that set-up fetches; the parts that are synthesisers by nature (subs, pads, vocal chops, the acid line) stay synthesised. Without the SoundFont, or with `"synth": true`, everything is synthesised; the notes are the same either way. A MusicGen prompt string still works, but it takes minutes, sounds generic and loops after 30 s.
 

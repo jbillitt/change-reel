@@ -4,7 +4,7 @@
 # Usage: python music_procedural.py <style> <seconds> <out.wav> [--seed S] [--cues 1.7:0.6,9.2] [--bpm N]
 #        [--soundfont font.sf2] [--synth] [--take warm|tight|open] [--events score.json] [--analysis levels.json]
 # Styles: jazz, lofi, garage, fighter, rocksteady, rumba (Congolese), powermetal, deephouse, techno, pop, funk, arcade
-# (a game theme), ceilidh (a Scottish reel).
+# (a game theme).
 # The seed picks key, tempo, progressions, groove, fills, form, lead voice and the hook, so each PR gets its own piece.
 # A piece is a short song: verses, a hook that returns note for note, a break, and a last hook with everything playing.
 # The tempo bends a little so the song ends on a whole phrase. Bar 0 is the pickup; tune, chord loop, fills and sections
@@ -25,7 +25,7 @@ from scipy.ndimage import maximum_filter1d, uniform_filter1d
 
 SR = 44100
 STYLES = ["jazz", "lofi", "garage", "fighter", "rocksteady", "rumba", "powermetal", "deephouse", "techno",
-          "pop", "funk", "arcade", "ceilidh"]
+          "pop", "funk", "arcade"]
 TAKES = ("warm", "tight", "open")
 ap = argparse.ArgumentParser()
 ap.add_argument("style", choices=STYLES)
@@ -568,7 +568,7 @@ def comp_chop(freqs, dur, vel=0.2):
 
 
 def comp_stab(freqs, dur, vel=0.2):
-    """Held or punched section chords: brass, strings or accordion."""
+    """Held or punched section chords: brass, strings or organ."""
     return organ(freqs, dur, vel, (1, 0.55, 0.4, 0.25))
 
 
@@ -612,7 +612,6 @@ LEADS = {
     "pop": [((0, 80), (0, 12)), ((0, 12), (0, 80)), ((0, 81), (0, 11)), ((0, 4), (0, 78))],
     "funk": [((0, 61), (0, 4)), ((0, 65), (0, 61)), ((0, 81), (0, 61)), ((0, 66), (0, 4))],
     "arcade": [((0, 80), (0, 9)), ((0, 81), (0, 80)), ((0, 80), (0, 61))],
-    "ceilidh": [((0, 40), (0, 73)), ((0, 73), (0, 40)), ((0, 21), (0, 40)), ((0, 40), (0, 21))],
 }
 LEADS = LEADS.get(A.style, [((0, 80), (0, 12))])
 LEAD_A, LEAD_B = LEADS[seed[5] % len(LEADS)]
@@ -691,7 +690,6 @@ VOICES = {
     "pop": song_voices((33, 38, 39)[take], (0, 1, 0)[take], (50, 48, 89)[take]),
     "funk": song_voices((36, 33, 37)[take], (7, 28, 7)[take], 61, (0, 4)),
     "arcade": song_voices((38, 34, 39)[take], (80, 28, 81)[take], (62, 61, 48)[take]),
-    "ceilidh": song_voices(32, (25, 24, 25)[take], (21, 21, 48)[take]),
 }[A.style]
 
 # Drum kits in bank 120: never use kit 24 (Simmons 1980s electronic toms/snare) or kit 25 keys 41-50 / 62-64
@@ -699,7 +697,7 @@ VOICES = {
 KIT = {
     "jazz": (40, 32, 32), "lofi": (0, 8, 8), "garage": (26, 25, 26), "fighter": (16, 26, 16),
     "rocksteady": (0, 0, 8), "rumba": (0, 1, 8), "powermetal": (16, 16, 8), "deephouse": (26, 25, 26),
-    "techno": (25, 26, 26), "pop": (0, 16, 8), "funk": (0, 0, 8), "arcade": (16, 26, 16), "ceilidh": (0, 8, 8),
+    "techno": (25, 26, 26), "pop": (0, 16, 8), "funk": (0, 0, 8), "arcade": (16, 26, 16),
 }[A.style][take]
 KIT_BANK, BRUSH_KIT, PERC_KIT = 120, 40, (8 if KIT == 8 else 0)
 ELEC_KIT = KIT in (25, 26)
@@ -988,8 +986,9 @@ def balance(x):
         return 10 * np.log10(1e-15 + p[(f >= lo) & (f < hi)].sum())
 
     low_mid = energy(90, 250)
-    presence = low_mid - energy(1000, 4000) - 7.5
-    air = low_mid - energy(4000, 12000) - 10.0
+    dark = 8.0 if ST == "lofi" else 0.0
+    presence = low_mid - energy(1000, 4000) - 7.5 - dark
+    air = low_mid - energy(4000, 12000) - 10.0 - dark
     cut = np.clip(min(presence, air) * 0.48, -1, 3)
     bells = [(165, 0.92, -cut), (2050, 0.58, np.clip(presence - cut, -3, 5.5)),
              (7400, 0.83, np.clip(air - cut, -3, 5))]
@@ -1062,6 +1061,7 @@ VOICING = {  # rootless and close voicings above the Low-Interval Limit: the har
     "maj9": [4, 7, 11, 14], "m9": [3, 7, 10, 14], "13": [4, 10, 14, 21], "7#9": [4, 10, 15, 19],
     "m11": [3, 10, 14, 17], "add9": [2, 4, 7, 12], "6/9": [4, 9, 14, 19], "sus4": [5, 7, 10, 14],
     "5": [7, 12], "maj": [4, 7, 12], "min": [3, 7, 12], "7": [4, 7, 10, 12], "m7": [3, 7, 10, 12],
+    "funk9": [4, 10, 14], "funkm9": [3, 10, 14],  # three notes leave the fifth to the bass
 }
 # Progressions grounded in the Circle of Fifths, ii-V-I turnarounds, backdoor cadences and modal rock/club cycles.
 PROGRESSIONS = {
@@ -1163,13 +1163,13 @@ PROGRESSIONS = {
         [(5, "maj"), (7, "maj"), (4, "min"), (9, "min")],     # IV - V - iii - vi (Royal Road)
         [(5, "maj"), (0, "maj"), (7, "maj"), (9, "min")],     # IV - I - V - vi
     ],
-    "funk": [
-        [(0, "m7"), (0, "m7"), (5, "7"), (5, "7")],           # i7 - IV7 Dorian vamp
-        [(0, "m7"), (5, "7"), (0, "m7"), (5, "7")],           # the same, turning each bar
-        [(0, "m7"), (3, "maj"), (5, "7"), (0, "m7")],         # i7 - bIII - IV7 - i7
-        [(5, "m7"), (10, "7"), (3, "maj"), (0, "m7")],        # iv7 - bVII7 - bIII - i7 (disco circle of fifths)
-        [(3, "maj"), (10, "maj"), (5, "7"), (0, "m7")],       # bIII - bVII - IV7 - i7
-        [(10, "maj"), (5, "7"), (0, "m7"), (0, "m7")],        # bVII - IV7 - i7
+    "funk": [  # vamps in one key: the groove moves and the harmony hardly does
+        [(0, "funkm9"), (0, "funkm9"), (5, "funk9"), (5, "funk9")],     # i - IV, the Dorian vamp
+        [(0, "funkm9"), (5, "funk9"), (0, "funkm9"), (5, "funk9")],     # the same, turning each bar
+        [(0, "funkm9"), (0, "funkm9"), (0, "funkm9"), (5, "funk9")],    # one chord and a lift
+        [(5, "funk9"), (5, "funk9"), (0, "funkm9"), (0, "funkm9")],     # IV - i
+        [(3, "maj"), (5, "funk9"), (0, "funkm9"), (0, "funkm9")],       # bIII - IV - i
+        [(10, "maj"), (5, "funk9"), (0, "funkm9"), (0, "funkm9")],      # bVII - IV - i
     ],
     "arcade": [
         [(0, "maj"), (7, "maj"), (9, "min"), (5, "maj")],     # I - V - vi - IV
@@ -1179,35 +1179,28 @@ PROGRESSIONS = {
         [(5, "maj"), (7, "maj"), (4, "min"), (9, "min")],     # IV - V - iii - vi
         [(8, "maj"), (10, "maj"), (0, "maj"), (0, "maj")],    # bVI - bVII - I, the level-clear cadence
     ],
-    "ceilidh": [
-        [(0, "min"), (0, "min"), (10, "maj"), (0, "min")],    # i - i - bVII - i, the Dorian reel
-        [(0, "min"), (10, "maj"), (0, "min"), (7, "min")],    # i - bVII - i - v
-        [(0, "min"), (5, "maj"), (10, "maj"), (0, "min")],    # i - IV - bVII - i
-        [(3, "maj"), (10, "maj"), (0, "min"), (10, "maj")],   # bIII - bVII - i - bVII
-        [(10, "maj"), (3, "maj"), (10, "maj"), (0, "min")],   # bVII - bIII - bVII - i
-    ],
 }
 TONIC = {"jazz": (0, "6/9"), "lofi": (0, "maj9"), "garage": (0, "m9"), "fighter": (0, "5"), "rocksteady": (0, "maj"),
          "rumba": (0, "maj"), "powermetal": (0, "min"), "deephouse": (0, "m9"), "techno": (0, "m11"),
-         "pop": (0, "maj"), "funk": (0, "m7"), "arcade": (0, "maj"), "ceilidh": (0, "min")}
+         "pop": (0, "maj"), "funk": (0, "funkm9"), "arcade": (0, "maj")}
 DOM_Q = {"jazz": "13", "lofi": "7#9", "garage": "7#9", "fighter": "5", "rocksteady": "7",
          "rumba": "7", "powermetal": "maj", "deephouse": "m11", "techno": "m11",
-         "pop": "maj", "funk": "7#9", "arcade": "maj", "ceilidh": "maj"}
+         "pop": "maj", "funk": "funk9", "arcade": "maj"}
 MAJOR, MINOR, DORIAN = [0, 2, 4, 5, 7, 9, 11], [0, 2, 3, 5, 7, 8, 10], [0, 2, 3, 5, 7, 9, 10]
 SCALE = {"jazz": MAJOR, "lofi": MAJOR, "garage": MINOR, "fighter": MINOR, "rocksteady": MAJOR, "rumba": MAJOR,
          "powermetal": MINOR, "deephouse": MINOR, "techno": [0, 1, 3, 5, 7, 8, 10],
-         "pop": MAJOR, "funk": DORIAN, "arcade": MAJOR, "ceilidh": DORIAN}
+         "pop": MAJOR, "funk": DORIAN, "arcade": MAJOR}
 ST = A.style
 key = int(spec_rng.choice({"jazz": [53, 58, 51, 55, 50, 56, 48], "lofi": [53, 55, 50, 52, 57, 48, 51],
                            "garage": [50, 52, 53, 45, 47, 48, 55], "fighter": [40, 38, 41, 43, 45, 42],
                            "rocksteady": [53, 55, 57, 58, 50, 52, 48], "rumba": [52, 55, 57, 50, 53, 48],
                            "powermetal": [40, 38, 42, 43, 45, 39], "deephouse": [48, 50, 52, 53, 55, 46],
                            "techno": [45, 43, 41, 46, 48, 40], "pop": [48, 50, 52, 53, 55, 57],
-                           "funk": [50, 52, 53, 55, 48, 57], "arcade": [48, 50, 52, 53, 55], "ceilidh": [50, 52, 55, 57]}[ST]))
+                           "funk": [50, 52, 53, 55, 48, 57], "arcade": [48, 50, 52, 53, 55]}[ST]))
 TEMPO_RANGE = {"jazz": (98, 118), "lofi": (70, 86), "garage": (128, 136), "fighter": (138, 154),
                "rocksteady": (72, 84), "rumba": (112, 125), "powermetal": (160, 180),
                "deephouse": (119, 125), "techno": (127, 134), "pop": (104, 122), "funk": (102, 116),
-               "arcade": (136, 158), "ceilidh": (104, 116)}[ST]
+               "arcade": (136, 158)}[ST]
 bpm = A.bpm or float(spec_rng.uniform(*TEMPO_RANGE))
 if not A.bpm:
     # Bend the tempo, within the style's range, so the last hook ends on a whole phrase as the fade starts.
@@ -1268,7 +1261,7 @@ funk_mode = str(spec_rng.choice(["funk", "disco"])) if ST == "funk" else ""
 SWING = {"jazz": (0.68, 0.74), "lofi": (0.12, 0.19), "garage": (0.10, 0.16), "fighter": (0, 0),
          "rocksteady": (0.11, 0.18), "rumba": (0.03, 0.07), "powermetal": (0, 0),
          "deephouse": (0.05, 0.11), "techno": (0.0, 0.04), "pop": (0.0, 0.05), "funk": (0.08, 0.16),
-         "arcade": (0, 0), "ceilidh": (0.06, 0.12)}[ST]
+         "arcade": (0, 0)}[ST]
 SWING = spec_rng.uniform(*SWING) if SWING[1] else 0
 
 
@@ -1299,7 +1292,7 @@ def chord(b, i=0):
         root, q = TONIC[ST]
         return key + root, VOICING[q]
     root, q = PROG[letter(b)][loop(b)]
-    if TURNAROUND and i >= 8 and section_end(b) and ST not in ("fighter", "ceilidh"):
+    if TURNAROUND and i >= 8 and section_end(b) and ST not in ("fighter", "funk"):
         nr_abs, _ = chord(b + 1, 0)
         dom = (nr_abs - key + 7) % 12
         if dom != root:
@@ -1324,7 +1317,11 @@ def voice_lead(prev, root, intervals, floor=53, ceiling=77):
             continue
         if cand[-1] - cand[0] > 19:
             continue
+        if any(hi - lo == 13 for lo, hi in itertools.combinations(cand, 2)):  # a minor ninth: the harshest interval in a chord
+            continue
         cands.append(cand)
+    if not cands and ceiling - floor < 34:
+        return voice_lead(prev, root, intervals, floor - 3, ceiling + 4)
     if not cands:
         base = sorted(floor + (pc - floor) % 12 for pc in pcs)
         for k in range(1, len(base)):
@@ -1526,11 +1523,6 @@ elif ST == "arcade":
     FILLS = pick([[(snare_big, 8, 0.8, 0.3), (snare_big, 10, 0.8, 0.36), (snare_big, 12, 0.85, 0.42), (snare_big, 13, 0.85, 0.46),
                    (snare_big, 14, 0.9, 0.5), (snare_big, 15, 0.9, 0.55)],
                   [(tom, 12, 0.8, 220, 0.55), (tom, 13, 0.8, 180, 0.55), (tom, 14, 0.8, 140, 0.6), (tom, 15, 0.8, 110, 0.6)]], 2)
-elif ST == "ceilidh":
-    KICKS = ((0, 8), (0, 8)), ((0, 4, 8, 12), (0, 4, 8, 12))
-    BODHRAN = pick([(0, 2, 3, 4, 6, 8, 10, 11, 12, 14), (0, 3, 4, 6, 8, 11, 12, 14, 15), (0, 2, 4, 6, 7, 8, 10, 12, 14, 15)])
-    FILLS = pick([[(conga, 12 + k, 1, 200 if k % 2 else 260, 0.3 + 0.05 * k) for k in range(4)],
-                  [(snare, 12, 0.7, 0.24), (snare, 13, 0.7, 0.2), (snare, 14, 0.75, 0.32), (snare, 15, 0.8, 0.38)]], 2)
 else:
     KICKS = pick([(0, 4, 6, 8, 12, 14), (0, 4, 6, 8, 10, 12, 14), (0, 4, 6, 8, 12), (0, 4, 8, 12, 14)], 2)
     ghosts = pick([(10,), (14,), (6, 14), ()])
@@ -1638,7 +1630,7 @@ def pickup_bar0():
         hit(kick_hard, at(0, 14), 0.80, 0, 0.88)
     else:
         for i in range(0, 12, 4):
-            hit(hat if ST != "ceilidh" else rim, at(0, i), 0.85, 0.22, 0.13)
+            hit(hat, at(0, i), 0.85, 0.22, 0.13)
         for fn, i, g, *a in FILLS[0]:
             hit(fn, at(0, i), g * 0.85, 0.05, *a)
 
@@ -1761,12 +1753,6 @@ def groove(b):
         out += [(snare_big, i, 0.78, 0.05, (0.62,), True) for i in (4, 12)]
         out += [(hat, i, 1, 0.22, (0.15 if i % 4 == 2 else 0.10, big and i % 4 == 2), False) for i in range(0, 16, 2)]
         out += [(hat, i, 0.9, 0.22, (0.05,), False) for i in range(1, 16, 2)] if big else []
-    elif ST == "ceilidh":
-        big = letter(b) == "B"
-        out += [(kick, i, 0.62, 0, (0.8, 0.6), True) for i in g[loop(b) % 2]]
-        out += [(conga, i, 1, -0.2, (200 if i % 8 == 0 else 260, 0.34 if i % 4 == 0 else 0.17), False) for i in BODHRAN]
-        out += [(shaker, i, 1, 0.32, (0.14 if i % 4 == 2 else 0.06,), False) for i in range(0, 16, 1 if big else 2)]
-        out += [(clap, i, 0.34, 0.12, (0.38,), True) for i in (4, 12)] if big else []
     else:
         out += [(soft_ride, i, 1, 0.30, (0.12 if i % 8 == 0 else 0.09 if i % 4 == 0 else 0.065,), False) for i in g]
         out += [(brush, i, 1, -0.20, (0.28,), True) for i in (4, 12)] if subdiv == "brush" else [(rim, 12, 1, -0.20, (0.24,), True)]
@@ -1801,8 +1787,8 @@ CELLS = {  # one bar's rhythm as (sixteenth, length)
              [(0, 6), (8, 4), (12, 4)], [(0, 2), (2, 2), (4, 4), (10, 6)], [(2, 4), (8, 2), (10, 6)]],
     "rocksteady": [[(2, 2), (4, 4), (8, 6)], [(0, 6), (6, 2), (8, 4), (12, 4)], [(4, 2), (6, 2), (8, 2), (10, 6)],
                    [(0, 3), (3, 3), (6, 8)], [(0, 2), (2, 2), (6, 2), (8, 6)]],
-    "rumba": [[(0, 4), (4, 2), (6, 2), (8, 6)], [(2, 2), (4, 2), (6, 2), (8, 4), (12, 4)], [(0, 6), (6, 2), (8, 2), (10, 6)],
-              [(0, 2), (2, 2), (4, 4), (10, 2), (12, 4)], [(0, 3), (3, 3), (6, 4), (10, 2), (12, 4)]],
+    "rumba": [[(0, 4), (4, 2), (6, 6)], [(2, 2), (4, 2), (6, 6)], [(0, 6), (6, 2), (8, 6)], [(0, 3), (3, 3), (6, 6)],
+              [(0, 2), (2, 2), (4, 6)]],
     "powermetal": [[(0, 2), (2, 2), (4, 2), (6, 2), (8, 8)], [(0, 4), (4, 4), (8, 4), (12, 4)], [(0, 6), (6, 2), (8, 8)],
                    [(0, 2), (2, 2), (4, 4), (8, 2), (10, 2), (12, 4)], [(0, 4), (4, 2), (6, 2), (8, 8)]],
     "fighter": [[(0, 3), (3, 3), (6, 2), (8, 4), (12, 4)], [(0, 2), (2, 1), (3, 3), (6, 2), (8, 6)], [(0, 3), (3, 3), (6, 4), (10, 2), (12, 4)]],
@@ -1815,21 +1801,20 @@ CELLS = {  # one bar's rhythm as (sixteenth, length)
              [(0, 3), (3, 2), (6, 1), (7, 4)], [(0, 2), (2, 1), (3, 3), (6, 2), (11, 2), (14, 2)]],
     "arcade": [[(0, 2), (2, 2), (4, 2), (6, 2), (8, 4), (12, 4)], [(0, 3), (3, 3), (6, 2), (8, 3), (11, 3), (14, 2)],
                [(0, 2), (2, 2), (4, 4), (8, 2), (10, 2), (12, 4)], [(0, 4), (4, 1), (5, 1), (6, 2), (8, 4), (12, 2), (14, 2)]],
-    "ceilidh": [[(0, 2), (2, 1), (3, 1), (4, 2), (6, 2), (8, 2), (10, 1), (11, 1), (12, 2), (14, 2)],
-                [(0, 2), (2, 2), (4, 1), (5, 1), (6, 2), (8, 2), (10, 2), (12, 1), (13, 1), (14, 2)],
-                [(0, 3), (3, 1), (4, 2), (6, 2), (8, 3), (11, 1), (12, 2), (14, 2)],
-                [(0, 2), (2, 2), (4, 2), (6, 1), (7, 1), (8, 4), (12, 2), (14, 2)]],
 }
 # How the second bar of each pair answers. Both land on a long note, which is the breath in the phrase.
 TAILS = [[(0, 4), (4, 8)], [(0, 2), (2, 2), (4, 8)], [(0, 3), (3, 3), (6, 7)], [(0, 2), (2, 2), (4, 2), (6, 7)], [(2, 2), (4, 2), (6, 7)]]
-if ST == "ceilidh":
-    TAILS = [[(0, 2), (2, 1), (3, 1), (4, 2), (6, 2), (8, 4), (12, 3)], [(0, 2), (2, 2), (4, 2), (6, 2), (8, 6)]]
-LO, HI = -2, 12
-STEPS, ODDS = (0, 1, 2, 3, 4), (0.20, 0.50, 0.18, 0.07, 0.05)  # sizes of move, in scale degrees
+# The notes a tune may use. Funk, pop and rocksteady hooks live on five: no semitones, so a riff can stay put while the
+# chords move under it.
+TUNE = {"funk": [0, 3, 5, 7, 10], "pop": [0, 2, 4, 7, 9], "rocksteady": [0, 2, 4, 7, 9]}.get(ST, SCALE[ST])
+L = len(TUNE)
+LEAP = 3 if L == 7 else 2  # degrees that sound like a jump: a fourth or more
+LO, HI = (-2, 12) if L == 7 else (-2, 8)
+STEPS, ODDS = (0, 1, 2, 3, 4), (0.20, 0.50, 0.18, 0.07, 0.05) if L == 7 else (0.22, 0.56, 0.17, 0.05, 0)  # sizes of move
 
 
 def deg_midi(d):
-    return key + 12 + 12 * (d // 7) + SCALE[ST][d % 7]
+    return key + 12 + 12 * (d // L) + TUNE[d % L]
 
 
 @functools.lru_cache(None)
@@ -1841,7 +1826,7 @@ def chord_pcs(b, on):
 def inflect(m, b, on):
     """Bend a scale note a semitone on to a borrowed chord's own note, such as the leading tone over a major V."""
     pcs = chord_pcs(b, on)
-    if m % 12 not in pcs:
+    if m % 12 not in pcs and L == 7:
         for step in (1, -1):
             if (m + step) % 12 in pcs and (m + step - key) % 12 not in SCALE[ST]:
                 return m + step
@@ -1852,8 +1837,8 @@ def wander(d, n):
     """n scale degrees on from d: mostly steps, with every leap answered by a step back the other way."""
     out, prev = [], 0
     for _ in range(n):
-        if abs(prev) >= 3:
-            move = -int(np.sign(prev)) * int(lead_rng.integers(1, 3))
+        if abs(prev) >= LEAP:
+            move = -int(np.sign(prev)) * int(lead_rng.integers(1, LEAP))
         else:
             move = int(lead_rng.choice(STEPS, p=ODDS)) * (1 if lead_rng.random() < (0.62 if prev > 0 else 0.42) else -1)
         if not LO <= d + move <= HI:
@@ -1863,17 +1848,18 @@ def wander(d, n):
     return out
 
 
-def draft(cell, closed):
+def draft(cell, closed, land):
     """One four-bar phrase as (bar, sixteenth, length, degree): a b a c. The motif comes back in bar 3, as heard or moved
-    by a step or two, and c is b turned towards a cadence."""
+    by a step or two, and c is b turned towards a cadence on a note of the last chord, land."""
     tail = TAILS[int(lead_rng.integers(len(TAILS)))]
-    d0 = int(lead_rng.integers(1, 8))
+    d0 = int(lead_rng.integers(1, L + 1))
     a = [d0] + wander(d0, len(cell) - 1)
     b = wander(a[-1], len(tail))
-    shift = int(lead_rng.choice([0, 0, 0, -1, 1, 2]))
+    shift = 0 if ST == "funk" else int(lead_rng.choice([0, 0, 0, -1, 1, 2]))
     c = wander(a[-1] + shift, len(tail))
-    octave = 7 * round(c[-1] / 7)
-    ends = [octave] if closed else [octave + 4 - 7 * (octave + 4 - c[-1] > 3), octave + 1]
+    octave, fifth = L * round(c[-1] / L), TUNE.index(7)
+    ends = [octave] if closed else [octave + fifth - L * (octave + fifth - c[-1] > L // 2), octave + 1]
+    ends = [d for d in ends if deg_midi(d) % 12 in land] or [d for d in range(LO, HI + 1) if deg_midi(d) % 12 in land] or ends
     c[-1] = min(ends, key=lambda d: abs(d - c[-1]))
     c[-2] = c[-1] + int(lead_rng.choice([1, 1, -1, 2]))
     return [(k, on, ln, d) for k, (rhythm, degs) in enumerate(((cell, a), (tail, b), (cell, [d + shift for d in a]), (tail, c)))
@@ -1892,14 +1878,16 @@ def awkwardness(notes, starts, middle):
             pcs, pc = chord_pcs(s0 + k, on), inflect(deg_midi(d), s0 + k, on) % 12
             if pc not in pcs:
                 rub = (pc + 1) % 12 in pcs or (pc - 1) % 12 in pcs
-                cost += (0.45 * ln * (1 + rub) if strong else 0.12 * ln) / len(starts)
+                cost += (0.5 if strong else 0.15) * ln * (1 + 2 * rub) / len(starts)
+            elif (pc - 1) % 12 in pcs:  # the root over a major seventh: right on paper, sour over the comping
+                cost += 0.3 * ln / len(starts)
     moves = np.diff(degs)
     sizes = np.abs(moves)
-    cost += 3.0 * np.sum(sizes > 4) + 0.35 * np.sum(sizes == 0)
-    cost += 1.5 * sum(abs(x) >= 3 and (x * y > 0 or abs(y) > 2) for x, y in zip(moves, moves[1:]))
-    cost += 0.0 if 1 <= np.sum(sizes >= 3) <= 4 else 2.5                 # one leap to recognise it by, not a dozen
+    cost += 3.0 * np.sum(sizes > LEAP + 1) + 0.35 * np.sum(sizes == 0)
+    cost += 1.5 * sum(abs(x) >= LEAP and (x * y > 0 or abs(y) >= LEAP) for x, y in zip(moves, moves[1:]))
+    cost += 0.0 if 1 <= np.sum(sizes >= LEAP) <= 4 else 2.5                 # one leap to recognise it by, not a dozen
     cost += 1.2 * sum(x == y == z for x, y, z in zip(degs, degs[1:], degs[2:]))
-    cost += 0.5 * abs(max(degs) - min(degs) - 7)                            # about an octave: wide enough to be a tune
+    cost += 0.5 * abs(max(degs) - min(degs) - L)                            # about an octave: wide enough to be a tune
     cost += 0.8 * max(0, degs.count(max(degs)) - 2)                         # a peak only works if it is rare
     turns = np.mean(np.sign(moves[1:]) * np.sign(moves[:-1]) < 0)
     cost += 4.0 * max(0.0, turns - 0.5)                                     # zigzags are not a line
@@ -1909,7 +1897,8 @@ def awkwardness(notes, starts, middle):
 
 def write_phrase(cell, starts, closed, middle):
     """Draft many phrases and keep the most singable. One random draw is a lottery; the best of many is a tune."""
-    drafts = [draft(cell, closed) for _ in range(500)]
+    land = chord_pcs(starts[0] + 3, 4)
+    drafts = [draft(cell, closed, land) for _ in range(1500)]
     return min(drafts, key=lambda x: awkwardness(x, starts, middle) + 0.6 * lead_rng.random())
 
 
@@ -1926,7 +1915,7 @@ def compose_melody():
     def lay(b, on, ln, d, role):
         out.append((b, on, ln, inflect(deg_midi(d), b, on), role))
 
-    hook = write_phrase(cell, starts["B"] or [1], True, 5)
+    hook = write_phrase(cell, starts["B"] or [1], True, 5 * L / 7)
     pickup = bool(lead_rng.random() < 0.6) and hook[0][1] == 0
     for b0 in starts["B"]:
         for k, on, ln, d in hook:
@@ -1948,12 +1937,13 @@ def compose_melody():
                     lay(b + k - 2, on, ln, d, "call")
     if starts["A"]:
         thin = [n for j, n in enumerate(cell) if len(cell) < 4 or j != len(cell) - 2]
-        verse = write_phrase(thin if lead_rng.random() < 0.6 else cells[int(lead_rng.integers(len(cells)))], starts["A"], False, 2)
+        verse = write_phrase(thin if lead_rng.random() < 0.6 else cells[int(lead_rng.integers(len(cells)))], starts["A"], False, 2 * L / 7)
         for b0 in starts["A"]:
             for k, on, ln, d in verse:
                 lay(b0 + k, on, ln, d, "call" if k < 2 else "ans")
     top = max((m for *_, m, _ in out), default=0)
-    out += [(b, on, ln, m + (12 if top <= 79 else -12), "ans") for b, on, ln, m, role in out if stage(b) == "final"]
+    if ST not in ("rumba", "powermetal"):  # their leads already play in harmony
+        out += [(b, on, ln, m + (12 if top <= 79 else -12), "ans") for b, on, ln, m, role in out if stage(b) == "final"]
     return sorted(out, key=lambda n: (n[0], n[1]))
 
 
@@ -2048,11 +2038,6 @@ BASS_FIGS = {  # (sixteenth, step, length) bass figures; each song draws distinc
         [(0, 0, 2), (2, 0, 2), (4, 12, 2), (6, 0, 2), (8, 0, 2), (10, 7, 2), (12, 12, 2), (14, 7, 2)],
         [(0, 0, 3), (3, 0, 1), (4, 0, 2), (6, 12, 2), (8, 0, 3), (11, 0, 1), (12, 7, 2), (14, 12, 2)],
         [(0, 0, 2), (2, 12, 2), (4, 0, 2), (6, 12, 2), (8, 7, 2), (10, 12, 2), (12, "3", 2), (14, "n", 2)],
-    ],
-    "ceilidh": [
-        [(0, 0, 3), (4, 7, 3), (8, 0, 3), (12, 7, 3)],
-        [(0, 0, 3), (4, 7, 3), (8, 12, 3), (12, 7, 2), (14, "n", 2)],
-        [(0, 0, 3), (4, "3", 3), (8, 7, 3), (12, 7, 2), (14, "n", 2)],
     ],
     "dub_techno": [
         [(2, 0, 3), (6, 0, 2), (10, 0, 3), (14, 7, 2)],
@@ -2230,7 +2215,7 @@ elif ST == "garage":
     piano_fx = tape_delay(piano_bus.x, s16 * 3, 0.38, 0.28, True, 320, 3400) * 1.18
     ans_fx = tape_delay(ans_bus.x, s16 * 2, 0.32, 0.24, True, 300, 3800) * 1.05
     air = reverb(pads + piano_fx + ans_fx, 2.3, 0.30, 5200) + rain[:, None]
-    mix = duck(air, kicks, 0.42, 0.20) + duck(bass.x, kicks, 0.32, 0.14) * 0.74 + drums.x * 0.82
+    mix = duck(air, kicks, 0.42, 0.20) + duck(bass.x, kicks, 0.32, 0.14) * 0.74 + drums.x * 1.10
 
 elif ST == "fighter":
     # Arcade fighter: cold-open power hit + synth pickup, tight palm-muted rhythm chugs + open power accents through
@@ -2272,7 +2257,7 @@ elif ST == "fighter":
                      at(b, i), c_root, 0.84, -0.38 if (i // 2) % 2 == 0 else 0.38)
         if b < home:
             is_call = loop(b) % 2 == 0
-            if (not is_call) or letter(b) == "B":
+            if not is_call or stage(b) == "break":  # the arpeggio answers the tune and never talks over it
                 arp = shape[letter(b)][::-1] if loop(b) == 3 else shape[letter(b)]
                 arp_gain = 0.5 if letter(b) == "B" else 0.62
                 for i in range(16):
@@ -2347,18 +2332,18 @@ elif ST == "rocksteady":
     organ_clean = sg.sosfilt(sos_hp(185, 2), organ_bus.x, axis=0)
     lead_dub = tape_delay(mel_bus.x + ans_bus.x, s16 * 3, 0.28, 0.18, True, 280, 2600)
     skank = widen(keys.x + organ_clean * 0.85, 2.2, 0.42, 0.20)
-    top_mix = limit(drums.x, 5.5) * 0.86 + skank * 0.96 + lead_dub * 1.12
+    top_mix = limit(drums.x, 5.5) * 1.10 + skank * 0.96 + lead_dub * 1.12
     mix = reverb(top_mix, 1.18, 0.16, 4400) + bass.x * 0.86
 
 elif ST == "rumba":
-    # Congolese rumba / soukous: interlocking accompagnement & mi-solo guitars from Bar 0 over clave & tumbao congas,
-    # A-section chant Call in sweet parallel sixths answered by nimble single-note guitar, erupting into B-section sebene.
+    # Congolese rumba: one sweet guitar sings over a light picked accompaniment, clave and congas. The hook adds a sixth
+    # below its held notes, and a short sebene figure fills only the holes between its phrases.
     voice = "chant-and-sebene"
     figs = {"A": figure("rumba"), "B": figure("sebene")}
     arp = [int(x) for x in keys_rng.permutation(4)]
-    # Sebene riffs as dancers know them: a rocking figure round one high note, in threes against the four.
-    riffs = [(3, 1, 2, 3, 1, 2, 3, 2), (4, 3, 1, 4, 3, 1, 4, 3), (2, 3, 4, 2, 3, 4, 3, 2), (5, 3, 4, 3, 5, 3, 4, 3)]
-    sebene_a, sebene_b = (riffs[int(x)] for x in keys_rng.choice(len(riffs), 2, replace=False))
+    # Sebene riffs: a rocking figure round one high note.
+    riffs = [(3, 1, 2, 3), (4, 3, 1, 4), (2, 3, 4, 2), (5, 3, 4, 3)]
+    sebene = riffs[int(keys_rng.integers(len(riffs)))]
     chant_bus, misolo_bus = Bus(), Bus()
     prev_v = None
     for b in range(bars):
@@ -2378,39 +2363,29 @@ elif ST == "rumba":
             m = bass_note(low(cr, 36), cv, low(nr, 36), iv)
             play(bass, "bass", ebass(hz(m), ln * s16 * 0.92, 0.74), at(b, i), m, 0.92)
         if letter(b) == "A" or b >= home:
-            for k, i in enumerate(range(0, 16, 2)):
+            for k, i in enumerate((0, 3, 6, 10)):
                 cr, cv = chord(b, i)
                 tv = voice_lead(prev_v, cr, cv, 57, 76)
                 prev_v = tv
                 tones = list(tv) + ([tv[0] + 12] if len(tv) < 4 else [])
                 m = tones[arp[k % 4] % len(tones)]
                 play(keys, "keys", guitar(hz(m), s16 * 1.8, 0.115, 1.15), at(b, i), m, 0.92, -0.38)
-            if b < home:
-                for k, i in enumerate((3, 6, 11, 14)):
-                    m = prev_v[(k + 1) % len(prev_v)]
-                    play(fx, "fx", guitar(hz(m), s16 * 1.4, 0.095, 1.08), at(b, i), m, 0.82, 0.36)
         else:
             six = [low(r, 64) + o + iv for o in (0, 12) for iv in (0, v[0], 7)]
-            ost = sebene_b if loop(b) == 2 else sebene_a  # Rule of Three variation on bar 3 of phrase
-            for i in range(16):
-                idx_s = ost[i % 8] if i < 8 or loop(b) % 2 == 0 else ost[(7 - i) % 8]
-                m = six[idx_s % len(six)]
-                if m > 84:
-                    m -= 12
-                play(chant_bus, "lead", guitar(hz(m), s16 * 0.90, 0.165 if i % 4 in (0, 3) else 0.12, 1.35),
-                     at(b, i), m, 0.50, 0.32 if (i // 4) % 2 == 0 else 0.18)
-            for k, i in enumerate((0, 3, 6, 8, 11, 14)):
+            if loop(b) == 3:
+                for k, i in enumerate((8, 10, 12, 14)):
+                    m = six[sebene[k] % len(six)]
+                    m -= 12 if m > 84 else 0
+                    play(misolo_bus, "lead", guitar(hz(m), s16 * 1.6, 0.12, 1.3), at(b, i), m, 0.62, -0.28)
+            for k, i in enumerate((0, 6, 10)):
                 m = prev_v[k % len(prev_v)]
                 play(keys, "keys", guitar(hz(m), s16 * 1.45, 0.11, 1.12), at(b, i), m, 0.90, -0.38)
     for b, on, ln, m, role in melody:
-        if True:
-            if role == "call":
-                play(chant_bus, "lead", guitar(hz(m), ln * s16 * 0.94, 0.155, 1.28), at(b, on), m, 1.0, 0.26)
-                h = sixth_below(m)
-                play(chant_bus, "lead", guitar(hz(h), ln * s16 * 0.94, 0.115, 1.18), at(b, on) + 0.004, h, 0.88, -0.06)
-            else:
-                play(misolo_bus, "lead", guitar(hz(m), ln * s16 * 0.92, 0.15, 1.25), at(b, on), m, 0.98, -0.22)
-    rhy_gtr = keys.x * 1.12 + fx.x * 0.95
+        play(chant_bus, "lead", guitar(hz(m), ln * s16 * 0.94, 0.155, 1.28), at(b, on), m, 1.0, 0.2 if role == "call" else -0.1)
+        if letter(b) == "B" and stage(b) != "break" and (ln >= 4 or stage(b) == "final"):
+            h = sixth_below(m)
+            play(chant_bus, "lead", guitar(hz(h), ln * s16 * 0.94, 0.105, 1.18), at(b, on) + 0.004, h, 0.72, -0.06)
+    rhy_gtr = keys.x * 0.95
     lead_gtr_mix = chant_bus.x * 1.18 + tape_delay(misolo_bus.x, s16 * 3, 0.28, 0.18, True, 320, 3800) * 1.15
     mix = drums.x * 0.78 + bass.x * 0.82 + reverb(rhy_gtr + lead_gtr_mix, 1.22, 0.17, 5400)
 
@@ -2455,15 +2430,17 @@ elif ST == "powermetal":
                          at(b, i), c_root, 0.85, -0.38 if (i // 2) % 2 == 0 else 0.38)
     for b, on, ln, m, role in melody:
         hi_m = m + 12 if TOP + 12 <= 91 else m
+        twin = ln >= 4 or stage(b) == "final"
         use_keys = (voice == "twin-vs-keys" and role == "ans") or (voice == "trade" and letter(b) == "B" and role == "ans")
         if use_keys:
             play(syn_lead, "lead", pulse(hz(hi_m), ln * s16 * 0.90, 0.22), at(b, on), hi_m, 0.98, 0.22)
             h_low = sixth_below(hi_m)
-            play(syn_lead, "lead", pulse(hz(h_low), ln * s16 * 0.90, 0.14), at(b, on) + 0.004, h_low, 0.78, -0.18)
+            if twin:
+                play(syn_lead, "lead", pulse(hz(h_low), ln * s16 * 0.90, 0.14), at(b, on) + 0.004, h_low, 0.78, -0.18)
         else:
             play(gtr_lead, "lead", lead_gtr(hz(hi_m), ln * s16 * 0.94, 0.21), at(b, on), hi_m, 1.0, -0.26)
             h = third_up(hi_m)
-            if h <= 89:
+            if twin and h <= 89:
                 play(gtr_lead, "lead", lead_gtr(hz(h), ln * s16 * 0.94, 0.15), at(b, on) + 0.005, h, 0.88, 0.26)
     rhythm = widen(cab_sim(gtr_rhy.x), 2.8, 0.48, 0.48)
     solo = tape_delay(cab_sim(gtr_lead.x), s16 * 3, 0.30, 0.20, True, 340, 3300)
@@ -2537,20 +2514,19 @@ elif ST == "deephouse":
     ans_fx = tape_delay(ans_bus.x, s16 * 2, 0.32, 0.24, True, 280, 3800) * 1.02
     air = reverb(chords + piano_fx + ans_fx, (1.55, 0.95, 2.55)[take], (0.20, 0.14, 0.32)[take], 5100)
     mix = duck(air, kicks, (0.52, 0.64, 0.58)[take], beat * 0.38) \
-        + duck(bass.x, kicks, 0.55, 0.13) * (0.65, 0.70, 0.60)[take] + drums.x * 0.82
+        + duck(bass.x, kicks, 0.55, 0.13) * (0.65, 0.70, 0.60)[take] + drums.x * 1.02
 
-elif ST in ("pop", "funk", "arcade", "ceilidh"):
+elif ST in ("pop", "funk", "arcade"):
     # Hook-first songs: a bass riff, a chopped rhythm part, section chords and one clear lead over them. The verse keeps the
-    # rhythm part alone; the hook adds the section (brass, strings or accordion) and, in pop and arcade, an arpeggio.
+    # rhythm part alone; the hook adds the section (brass or strings) and, in pop and arcade, an arpeggio.
     voice = f"{LEAD_A[1]}-{LEAD_B[1]}"
     figs = {L: figure("disco" if funk_mode == "disco" else ST) for L in "AB"}
     CHOPS = {"pop": [[(0, 3), (3, 3), (6, 2), (8, 3), (11, 3), (14, 2)], [(2, 2), (6, 2), (10, 2), (14, 2)]],
              "funk": [[(2, 1), (3, 1), (6, 1), (10, 1), (11, 1), (14, 1)], [(0, 1), (3, 1), (6, 1), (7, 1), (10, 1), (13, 1), (14, 1)],
                       [(4, 1), (7, 1), (10, 1), (12, 1), (15, 1)]],
-             "arcade": [[(2, 1), (6, 1), (10, 1), (14, 1)], [(0, 2), (3, 2), (6, 2), (10, 2), (14, 1)]],
-             "ceilidh": [[(0, 2), (2, 1), (4, 2), (6, 1), (8, 2), (10, 1), (12, 2), (14, 1)], [(2, 2), (4, 1), (6, 2), (10, 2), (12, 1), (14, 2)]]}[ST]
+             "arcade": [[(2, 1), (6, 1), (10, 1), (14, 1)], [(0, 2), (3, 2), (6, 2), (10, 2), (14, 1)]]}[ST]
     STABS = {"pop": [[(0, 15)]], "funk": [[(3, 1), (6, 2)], [(0, 1), (3, 2)], [(10, 1), (12, 1), (14, 2)]],
-             "arcade": [[(0, 3), (3, 3), (6, 9)], [(0, 6), (6, 9)]], "ceilidh": [[(0, 8), (8, 7)]]}[ST]
+             "arcade": [[(0, 3), (3, 3), (6, 9)], [(0, 6), (6, 9)]]}[ST]
     chop = {L: CHOPS[int(keys_rng.integers(len(CHOPS)))] for L in "AB"}
     stab = STABS[int(keys_rng.integers(len(STABS)))]
     arp = [(0, 1, 2, 3, 2, 1, 2, 3), (0, 2, 1, 3, 2, 3, 1, 2), (3, 2, 1, 0, 1, 2, 3, 2)][int(keys_rng.integers(3))]
@@ -2569,6 +2545,7 @@ elif ST in ("pop", "funk", "arcade", "ceilidh"):
         for i, ln in ([(0, 14)] if out_ else chop[letter(b)]):
             cr, cv = chord(b, i)
             sv = voice_lead(prev_v, cr, cv, 55, 74)
+            sv = sv if ST == "funk" else [m for m in sv if (m - cr) % 12][:3]  # the bass has the root
             play(keys, "keys", comp_chop([hz(m) for m in sv], ln * s16 * 0.85, 0.22), at(b, i), sv[0], 0.95 if i % 4 else 0.82, -0.3)
         full = letter(b) == "B" and b > 0
         if out_ or (full and (ST != "funk" or loop(b) % 2)):
@@ -2576,12 +2553,12 @@ elif ST in ("pop", "funk", "arcade", "ceilidh"):
                 cr, cv = chord(b, i)
                 sv = voice_lead(prev_v, cr, cv, 55, 76)
                 play(stab_bus, "keys", comp_stab([hz(m) for m in sv], ln * s16 * 0.9, 0.16 if ST == "funk" else 0.10), at(b, i), sv[0], 0.95, 0.28)
-        if ST in ("pop", "arcade") and not out_ and (full or b == 0):
-            for i in range(16):
+        if ST in ("pop", "arcade") and not out_ and (b == 0 or full and loop(b) % 2):
+            for i in range(0, 16, 2):
                 cr, cv = chord(b, i)
                 tones = voice_lead(prev_v, cr, cv, 60, 79)
-                m = tones[arp[i % 8] % len(tones)] + 12
-                play(arp_bus, "fx", pluck(hz(m), s16 * 0.9, 0.08), at(b, i), m, 0.9 if i % 4 == 0 else 0.68, 0.45 if i % 2 else -0.45)
+                m = tones[arp[i // 2] % len(tones)] + 12
+                play(arp_bus, "fx", pluck(hz(m), s16 * 1.8, 0.08), at(b, i), m, 0.85 if i % 4 == 0 else 0.65, 0.45 if i % 4 else -0.45)
         if ST == "funk" and not full:
             for k, m in enumerate(prev_v):
                 play(arp_bus, "fx", rhodes(hz(m), bar * 0.5, 0.07), at(b, 0) + 0.006 * k, m, 0.85, 0.2, voices=len(prev_v))
@@ -2592,10 +2569,10 @@ elif ST in ("pop", "funk", "arcade", "ceilidh"):
             play(lead, "lead", hook_lead(hz(m), ln * s16 * short, 0.20), at(b, on), m, 1.05, 0.04)
         else:
             play(ans_bus, "lead", hook_answer(hz(m), ln * s16 * short, 0.17), at(b, on), m, 0.8 if stage(b) == "final" else 1.0, 0.22)
-    wet = {"pop": 0.18, "funk": 0.10, "arcade": 0.15, "ceilidh": 0.16}[ST]
+    wet = {"pop": 0.18, "funk": 0.10, "arcade": 0.15}[ST]
     tune = tape_delay(lead.x, s16 * 3, 0.26, 0.14, True, 320, 3800) * 1.25 + tape_delay(ans_bus.x, s16 * 2, 0.3, 0.2, True, 320, 4200)
     back = keys.x * 0.72 + widen(stab_bus.x, 2.8, 0.4, 0.3) * 0.72 + arp_bus.x * 0.8
-    mix = drums.x * 0.86 + duck(bass.x, kicks, 0.28, 0.07) * 0.82 + reverb(duck(back, kicks, 0.2, 0.09) + tune, 1.2, wet, 5800)
+    mix = drums.x * (0.76 if ST == "funk" else 0.86) + duck(bass.x, kicks, 0.28, 0.07) * 0.82 + reverb(duck(back, kicks, 0.2, 0.09) + tune, 1.2, wet, 5800)
 
 else:
     # Berlin / Basic Channel Dub Techno & Warehouse Acid Techno:
@@ -2686,7 +2663,7 @@ else:
         stereo = spread(bite, 0.013, 0.64)
         space += 1.75 * (stereo - stereo.mean(axis=1, keepdims=True)) + bite * 0.56
         space += tape_delay(lead.x, s16 * 2, 0.34, 0.24, True, 400, 4500) * 0.68
-    mix = drums.x * 0.82 + rumble + duck((bass.x + acid_bus.x) * 0.78, kicks, 0.42, 0.12) + space * 1.12
+    mix = drums.x * 0.98 + rumble + duck((bass.x + acid_bus.x) * 0.78, kicks, 0.42, 0.12) + space * 1.12
 
 # Catch transients before setting the integrated level; don't clip or saturate the whole mix.
 mix = limit(balance(mix), 4.5, 0.03)
