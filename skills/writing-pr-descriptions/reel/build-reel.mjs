@@ -2,12 +2,12 @@
 // Usage: node build-reel.mjs <reel.json> <out.mp4> [--silent]
 import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { CODE_BLOCKS, fillCodeBlock, renameBlock } from './bake-code.mjs';
-import { CACHE, CB_PY, HF_SRC, LOCKDOWN, QWEN_PY, VENV_PY, findChrome, hasHfSource, hasNaturalVoices, hasQwenVoices } from './setup.mjs';
+import { CACHE, CB_PY, LOCKDOWN, SOUNDFONT, VENV_PY, hasNaturalVoices, hasPhononVoices } from './setup.mjs';
+import { prepare, render } from './native-film.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const args = process.argv.slice(2);
@@ -21,14 +21,21 @@ const ROLES = ['neutral', 'changed', 'added', 'removed', 'flag'];
 // Serious looks, picked by seed. The humour pack is opt-in only, via tone: 'humour'.
 export const LOOKS = ['studio', 'blueprint', 'paper', 'iso', 'riso', 'terminal', 'ink', 'dusk', 'notebook', 'whiteboard', 'infographic', 'diorama'];
 // Asked for by name only, never picked by seed.
-
-export const HUMOUR = ['sportscast', 'nature-doc', 'heist', 'auction', 'wrestling', 'bakeoff', 'awards', 'mecha', 'trailer'];
+const NAMED_ONLY = ['gnome95'];
+// The seed picks any of these but traffic-news, which needs its own ticker text.
+export const HUMOUR = ['sportscast', 'nature-doc', 'heist', 'auction', 'wrestling', 'bakeoff', 'awards', 'mecha', 'trailer', 'traffic-news'];
 const TONES = ['default', 'humour'];
-// Run by stage.html between any two scenes; a scene's `transition` is how it arrives.
+// How many code states each native code block reads: [min, max].
+const CODE_BLOCKS = {
+  'code-diff': [2, 2], 'code-morph': [2, 8], 'code-typing': [1, 1], 'code-highlight': [1, 1], 'code-scroll': [1, 1],
+  'code-3d-extrude': [1, 1], 'code-particle-assemble': [1, 1], 'code-shader-dissolve': [1, 1],
+};
+// The native compositor uses the arriving scene's transition.
 export const TRANSITIONS = ['cut', 'push', 'push-up', 'blur', 'zoom', 'iris', 'wipe', 'blinds', 'light-leak', 'dip', 'glitch'];
-const W = 1920, H = 1080;
 // Procedural beds in music_procedural.py.
-export const MUSIC_STYLES = ['jazz', 'lofi', 'garage', 'fighter', 'rocksteady', 'rumba', 'powermetal', 'deephouse', 'techno'];
+export const MUSIC_STYLES = ['jazz', 'lofi', 'garage', 'fighter', 'rocksteady', 'rumba', 'powermetal', 'deephouse', 'techno',
+  'pop', 'funk', 'arcade'];
+const MUSIC_TAKES = ['warm', 'tight', 'open'];
 
 // The same seed always picks the same look, so a PR's reel keeps its style across rebuilds.
 export function pickLook(spec) {
@@ -46,13 +53,15 @@ export function validate(spec) {
   need(str(spec.title), 'title', 'required string');
   for (const k of ['hook', 'pr']) need(spec[k] === undefined || str(spec[k]), k, 'must be a non-empty string');
   need(spec.music === undefined || str(spec.music) || (spec.music && MUSIC_STYLES.includes(spec.music.style)
-    && (spec.music.bpm === undefined || (typeof spec.music.bpm === 'number' && spec.music.bpm >= 60 && spec.music.bpm <= 180))),
-    'music', `must be a MusicGen prompt, or { "style": one of ${MUSIC_STYLES.join(', ')}, "seed"?, "bpm"? }`);
-  need(spec.look === undefined || LOOKS.includes(spec.look), 'look', 'must be one of ' + LOOKS.join(', '));
+    && (spec.music.bpm === undefined || (typeof spec.music.bpm === 'number' && spec.music.bpm >= 60 && spec.music.bpm <= 180))
+    && (spec.music.take === undefined || MUSIC_TAKES.includes(spec.music.take))
+    && (spec.music.synth === undefined || typeof spec.music.synth === 'boolean')),
+    'music', `must be a MusicGen prompt, or { "style": one of ${MUSIC_STYLES.join(', ')}, "seed"?, "bpm"?, "take"?: ${MUSIC_TAKES.join('|')}, "synth"? }`);
+  need(spec.look === undefined || LOOKS.includes(spec.look) || NAMED_ONLY.includes(spec.look), 'look', 'must be one of ' + LOOKS.concat(NAMED_ONLY).join(', '));
   if (spec.humour !== undefined) {
     need(spec.tone === 'humour', 'humour', 'only allowed with tone: humour');
-    need(spec.humour.genre === undefined || spec.humour.genre === 'none' || HUMOUR.includes(spec.humour.genre), 'humour.genre', 'must be one of ' + HUMOUR.join(', ') + ', or use humour.overlay');
-    need(spec.humour.overlay === undefined || str(spec.humour.overlay), 'humour.overlay', 'must be a path to an overlay .js file');
+    need(spec.humour.genre === undefined || spec.humour.genre === 'none' || HUMOUR.includes(spec.humour.genre), 'humour.genre', 'must be one of ' + HUMOUR.join(', '));
+    need(spec.humour.overlay === undefined, 'humour.overlay', 'script overlays ended in 2.0: use humour.genre');
   }
   need(spec.tone === undefined || TONES.includes(spec.tone), 'tone', 'must be default or humour');
   need(spec.seed === undefined || ['string', 'number'].includes(typeof spec.seed), 'seed', 'must be a string or number');
@@ -70,7 +79,8 @@ export function validate(spec) {
     if (s.type === 'frame') {
       need(typeof s.id === 'string' && /^[a-z][a-z0-9-]{0,40}$/.test(s.id) && !frameIds.has(s.id), `${p}.id`, 'required, unique, lower-case letters, digits and hyphens');
       frameIds.add(s.id);
-      need(str(s.src) || (Array.isArray(s.blocks) && s.blocks.length > 0), `${p}`, 'a frame needs src (its composition) or blocks, or both');
+      need(s.src === undefined, `${p}.src`, 'HTML frames ended in 2.0: draw it with layers, a world or code blocks, or a native scene');
+      need(str(s.native) || s.world?.objects?.length || s.layers?.length || s.blocks?.length, p, 'a frame needs native, world, layers or blocks');
       const lines = s.lines || [];
       need(Array.isArray(lines), `${p}.lines`, 'must be an array');
       lines.forEach((l, j) => need(str(l.say), `${p}.lines[${j}].say`, 'required string'));
@@ -79,10 +89,9 @@ export function validate(spec) {
       const point = (v) => v === undefined || (Array.isArray(v) && v.length === 2 && Number.isInteger(v[0]) && v[0] >= 0 && v[0] < Math.max(1, lines.length) && v[1] >= 0 && v[1] <= 1);
       (s.blocks || []).forEach((b, k) => {
         const bp = `${p}.blocks[${k}]`;
-        need(typeof b.block === 'string' && /^[a-z0-9-]+$/.test(b.block), `${bp}.block`, 'required: a registry block name, such as code-diff');
-        need(b.src === undefined || str(b.src), `${bp}.src`, 'must be a path to an edited copy of the block');
+        need(b.block in CODE_BLOCKS && b.src === undefined, `${bp}.block`, 'must be one of ' + Object.keys(CODE_BLOCKS).join(', ') + ' (HTML blocks ended in 2.0)');
         const range = CODE_BLOCKS[b.block];
-        if (range && !b.src) {
+        if (range) {
           need(Array.isArray(b.states) && b.states.length >= range[0] && b.states.length <= range[1] && b.states.every(str),
             `${bp}.states`, `${b.block} needs ${range[0] === range[1] ? range[0] : range.join('-')} code state(s), the real code before and after`);
           need(str(b.lang), `${bp}.lang`, 'required: the language, such as ts, js, cs or python');
@@ -117,7 +126,7 @@ export function validate(spec) {
       need(VOICES.includes(s.voice), `${p}.voice`, 'must be one of ' + VOICES.join(', '));
       lines.forEach((l, j) => need(str(l.write), `${p}.lines[${j}].write`, 'required string'));
     }
-    if (s.type === 'custom') need(str(s.name) && str(s.src), `${p}`, 'a custom scene needs name and src (a .js file that sets window.REEL_SCENES[name])');
+    if (s.type === 'custom') need(s.name === 'bus-diversion' && s.src === undefined, `${p}`, 'the only custom scene is name: bus-diversion; draw others as frames (script scenes ended in 2.0)');
     if (s.type === 'story' || s.type === 'custom') need(VOICES.includes(s.voice), `${p}.voice`, 'must be one of ' + VOICES.join(', '));
     if (s.type === 'concept') {
       need(['points', 'gate', 'fill', 'translate', 'stack', 'basket', 'pan', 'carousel', 'counter'].includes(s.kind), `${p}.kind`, 'must be points, gate, fill, translate, stack, basket, pan, carousel or counter');
@@ -158,20 +167,6 @@ export function validate(spec) {
     }
   });
   return errs;
-}
-
-// A frame or block must not load anything from the network: builds are local only.
-function offline(html, name) {
-  const hit = /(?:\b(?:src|href)\s*=\s*["']\s*|url\(\s*["']?\s*|@import\s+["'])((?:https?:)?\/\/[^"')\s]+)/i.exec(html);
-  if (hit) throw new Error(`${name} loads ${hit[1]} from the network. Reels build offline: inline it, or use a file beside reel.json.`);
-}
-
-// Swap a registry block's CDN scripts and web fonts for local copies (gsap and three ship in node_modules).
-function vendor(html) {
-  return html
-    .replace(/<script src="https:\/\/cdn\.jsdelivr\.net\/npm\/gsap@[^"]+"><\/script>/g, '')
-    .replace(/<script src="https:\/\/cdn\.jsdelivr\.net\/npm\/three@[^"]+"><\/script>/g, '')
-    .replace(/<link\b[^>]*fonts\.(?:googleapis|gstatic)\.com[^>]*>/g, '');
 }
 
 // When the voice says each word of a line: from Whisper's timings when the voice engine gave them
@@ -221,16 +216,18 @@ export function sayHeteronyms(text) {
   }).join('');
 }
 
-// F.cue(line, word, end) inside a frame: seconds from the frame's start when that word (its text, or its index) is
-// spoken; end: true gives when it finishes. With no word, the line's start (or end).
-const CUE = `F.cue = function (line, word, end) {
-  var l = F.lines[line]; if (!l) throw new Error('cue: no line ' + line);
-  if (word == null) return end ? l.start + l.len : l.start;
-  var norm = function (s) { return String(s).toLowerCase().replace(/[^a-z0-9-]/g, ''); };
-  var i = typeof word === 'number' ? word : l.words.findIndex(function (w) { return norm(w.w).indexOf(norm(word)) === 0; });
-  if (i < 0 || i >= l.words.length) throw new Error('cue: no word ' + word + ' in line ' + line);
-  return end ? l.words[i].end : l.words[i].start;
-};`;
+// An opt-in voice server on this machine with an OpenAI-style speech endpoint.
+async function speakHttp(jobs) {
+  const url = new URL(process.env.REEL_TTS_URL || 'http://127.0.0.1:3900/v1/audio/speech');
+  if (!['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname)) throw new Error('REEL_TTS_URL must point at this machine (127.0.0.1, localhost or [::1])');
+  const voices = JSON.parse(process.env.REEL_TTS_VOICES || '{}');
+  for (const j of jobs) {
+    const res = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ model: process.env.REEL_TTS_MODEL || 'tts-1', voice: voices[j.voice] || j.voice, input: j.text, response_format: 'wav' }) });
+    if (!res.ok) throw new Error(`voice server: ${res.status} ${(await res.text()).slice(0, 200)}`);
+    writeFileSync(j.out, Buffer.from(await res.arrayBuffer()));
+  }
+}
 
 // Effects that fill the room. At most one in 6 s, and max(2, total / 15) in a reel.
 export const BIG = new Set(['sparkle', 'chime', 'notification', 'riser', 'impact-bass', 'impact-bass-1', 'impact-bass-2', 'whoosh-cinematic']);
@@ -276,52 +273,26 @@ function sfxLevel(file) {
 }
 export const sfxGain = (vol, level) => Math.min(SFX_MAX_GAIN, vol * 10 ** ((SFX_REF - level) / 20));
 
-// Bundle a three entry into an IIFE once per three version and entry content (r160+ ship no UMD build).
-async function bundleThree(entry) {
-  const src = join(here, entry), version = JSON.parse(readFileSync(join(here, 'node_modules', 'three', 'package.json'), 'utf8')).version;
-  const out = join(CACHE, 'lib', `${entry.replace(/\.js$/, '')}-${version}-${createHash('sha1').update(readFileSync(src)).digest('hex').slice(0, 8)}.global.js`);
-  if (!existsSync(out)) {
-    const { build } = await import('esbuild');
-    await build({ entryPoints: [src], bundle: true, format: 'iife', minify: true, legalComments: 'eof', outfile: out, absWorkingDir: here, logLevel: 'error' });
-  }
-  return out;
-}
-
-// An opt-in voice server on this machine with an OpenAI-style speech endpoint.
-async function speakHttp(jobs) {
-  const url = new URL(process.env.REEL_TTS_URL || 'http://127.0.0.1:3900/v1/audio/speech');
-  if (!['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname)) throw new Error('REEL_TTS_URL must point at this machine (127.0.0.1, localhost or [::1])');
-  const voices = JSON.parse(process.env.REEL_TTS_VOICES || '{}');
-  for (const j of jobs) {
-    const res = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ model: process.env.REEL_TTS_MODEL || 'tts-1', voice: voices[j.voice] || j.voice, input: j.text, response_format: 'wav' }) });
-    if (!res.ok) throw new Error(`voice server: ${res.status} ${(await res.text()).slice(0, 200)}`);
-    writeFileSync(j.out, Buffer.from(await res.arrayBuffer()));
-  }
-}
-
 async function main() {
   if (!specPath || !outPath) throw new Error('Usage: node build-reel.mjs <reel.json> <out.mp4> [--silent]');
   const spec = JSON.parse(readFileSync(specPath, 'utf8'));
   const errs = validate(spec);
   if (errs.length) { console.error('reel.json is not valid:\n  ' + errs.join('\n  ')); process.exit(1); }
 
-  const chrome = findChrome();
-  if (!chrome) throw new Error('No Chrome found. Run: node setup.mjs --check');
-  const env = { ...process.env, ...LOCKDOWN, HYPERFRAMES_BROWSER_PATH: chrome };
+  prepare();
+  const env = { ...process.env, ...LOCKDOWN };
   // Hosted services must never see PR content: drop any keys that would switch them on.
   for (const k of ['GEMINI_API_KEY', 'GOOGLE_API_KEY', 'HEYGEN_API_KEY', 'HYPERFRAMES_API_KEY', 'ELEVENLABS_API_KEY', 'OPENAI_API_KEY']) delete env[k];
   const mods = join(here, 'node_modules');
   // No shell anywhere: arguments come from reel.json, so they must never reach cmd.exe or sh.
   const run = (cmd, a, cwd) => execFileSync(cmd, a, { cwd, env, encoding: 'utf8' });
-  const hyperframes = (a, cwd) => run(process.execPath, [join(mods, 'hyperframes', 'bin', 'hyperframes.mjs'), ...a], cwd);
   const duration = (f) => parseFloat(run('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', f]));
 
   const proj = mkdtempSync(join(tmpdir(), 'pr-reel-'));
   try {
     mkdirSync(join(proj, 'audio'), { recursive: true });
 
-    let musicIn = null;
+    let musicIn = null, bed = null;
 
     // Voice every line in one batch (one model load), then lay scenes end to end on the clock.
     const GAP = 0.15, INTRO = 0.4, OUTRO_PAD = 0.2;
@@ -329,25 +300,29 @@ async function main() {
       : scene.type === 'user' ? scene.persona.voice : scene.voice;
     const lines = spec.scenes.flatMap((s) => (s.lines || []).map((l) => ({ s, l })));
     lines.forEach((x, i) => { x.wav = join(proj, 'audio', `line${i}.wav`); });
-    if (!silent) {
-      // The cloning engines take their timbre from a reference clip. Each is a Kokoro voice reading REF, so no real person is cloned.
+    if (!silent && lines.length) {
+      // Chatterbox takes its timbre from a reference clip: a Kokoro voice reading REF, so no real person is cloned.
       const REF = 'This change moves one request to a new service. The old path stays in place behind the flag. Reviewers should check the error messages, and confirm that crop still works the same way as before.';
       const jobs = lines.map((x) => ({ text: x.l.speak || sayHeteronyms(x.l.say), voice: voiceOf(x.s, x.l), out: x.wav, ref_text: REF }));
       writeFileSync(join(proj, 'tts.json'), JSON.stringify(jobs));
-      // Qwen3-TTS when installed, then Chatterbox, then Kokoro; REEL_TTS=qwen|chatterbox|kokoro|http picks one.
-      const engine = process.env.REEL_TTS || (hasQwenVoices() ? 'qwen' : hasNaturalVoices() ? 'chatterbox' : 'kokoro');
-      if (engine === 'qwen' && !hasQwenVoices()) throw new Error('REEL_TTS=qwen, but Qwen3-TTS is not installed. Run: node setup.mjs --qwen-voices');
+      // Phonon when set up, then Chatterbox and Kokoro; REEL_TTS=phonon|chatterbox|kokoro|http picks one.
+      const engine = process.env.REEL_TTS || (hasPhononVoices() ? 'phonon' : hasNaturalVoices() ? 'chatterbox' : 'kokoro');
+      if (!process.env.REEL_TTS && engine !== 'phonon') console.warn(`reel: the Phonon voices are not set up, so this build uses ${engine}. Run: node setup.mjs`);
+      if (!['phonon', 'chatterbox', 'kokoro', 'http'].includes(engine)) throw new Error(`REEL_TTS=${engine} is not a voice engine. Use phonon, chatterbox, kokoro or http.`);
+      if (engine === 'phonon' && !hasPhononVoices()) throw new Error('REEL_TTS=phonon, but the Phonon voices are not set up. Run: node setup.mjs');
       if (engine === 'chatterbox' && !hasNaturalVoices()) throw new Error('REEL_TTS=chatterbox, but it is not installed. Run: node setup.mjs --natural-voices');
       if (engine === 'http') await speakHttp(jobs);
-      else if (engine === 'qwen' || engine === 'chatterbox') {
-        const refs = join(CACHE, 'voices');
-        mkdirSync(refs, { recursive: true });
-        const missing = [...new Set(lines.map((x) => voiceOf(x.s, x.l)))].filter((v) => !existsSync(join(refs, v + '.wav')));
-        if (missing.length) {
-          writeFileSync(join(proj, 'refs.json'), JSON.stringify(missing.map((v) => ({ text: REF, voice: v, out: join(refs, v + '.wav'), speed: 1.0 }))));
-          run(VENV_PY, [join(here, 'tts_batch.py'), 'refs.json'], proj);
+      else if (['phonon', 'chatterbox'].includes(engine)) {
+        if (engine !== 'phonon') {
+          const refs = join(CACHE, 'voices');
+          mkdirSync(refs, { recursive: true });
+          const missing = [...new Set(lines.map((x) => voiceOf(x.s, x.l)))].filter((v) => !existsSync(join(refs, v + '.wav')));
+          if (missing.length) {
+            writeFileSync(join(proj, 'refs.json'), JSON.stringify(missing.map((v) => ({ text: REF, voice: v, out: join(refs, v + '.wav'), speed: 1.0 }))));
+            run(VENV_PY, [join(here, 'tts_batch.py'), 'refs.json'], proj);
+          }
         }
-        const said = engine === 'qwen' ? run(QWEN_PY, [join(here, 'tts_qwen.py'), 'tts.json'], proj)
+        const said = engine === 'phonon' ? run(VENV_PY, [join(here, 'tts_phonon.py'), 'tts.json'], proj)
           : run(CB_PY, [join(here, 'tts_chatterbox.py'), 'tts.json'], proj);
         for (const l of said.split('\n')) if (l.includes('closest of')) console.warn('reel: check pronunciation: (closest' + l.split('(closest')[1]);
       } else run(VENV_PY, [join(here, 'tts_batch.py'), 'tts.json'], proj);
@@ -401,8 +376,7 @@ async function main() {
       `[${i}:a]aresample=44100,aformat=channel_layouts=stereo,adelay=${Math.round(c.start * 1000)}:all=1[v${i}]`).join(';')
       + `;${clips.map((_, i) => `[v${i}]`).join('')}amix=inputs=${clips.length}:normalize=0,apad,atrim=0:${total}[out]`, voiceWav);
 
-    // Tonal effects follow the bed's key; with no procedural bed, any key fits.
-    let tonal = { key: 60, third: 4 };
+    const musicSeed = String(spec.music?.seed ?? spec.seed ?? spec.pr ?? spec.title);
     if (!silent && spec.music) {
       const dir = join(CACHE, 'music');
       mkdirSync(dir, { recursive: true });
@@ -411,33 +385,37 @@ async function main() {
         // Each cut carries its transition length: a dissolve widens the window a cymbal can land in.
         const cuts = spec.scenes.slice(1).map((s) => `${s.start.toFixed(2)}:${s.tin}`).concat(OPEN ? [`${OPEN.toFixed(2)}:${spec.scenes[0].tin}`] : []);
         musicIn = join(proj, 'audio', 'bed.wav');
+        const bedInfo = join(proj, 'audio', 'bed.json');
         run(VENV_PY, [join(here, 'music_procedural.py'), spec.music.style, String(total), musicIn,
-          '--seed', String(spec.music.seed ?? spec.seed ?? spec.pr ?? spec.title), '--cues', cuts.join(','),
-          '--events', join(proj, 'audio', 'bed.json'), ...(spec.music.bpm ? ['--bpm', String(spec.music.bpm)] : [])], proj);
-        const bed = JSON.parse(readFileSync(join(proj, 'audio', 'bed.json'), 'utf8'));
-        tonal = { key: bed.key, third: bed.third };
+          '--seed', musicSeed, '--cues', cuts.join(','),
+          '--events', bedInfo, ...(spec.music.bpm ? ['--bpm', String(spec.music.bpm)] : []),
+          ...(spec.music.take ? ['--take', spec.music.take] : []),
+          // Played on recorded instruments when set-up fetched them; the script synthesises if it cannot load them.
+          ...(existsSync(SOUNDFONT) && !spec.music.synth ? ['--soundfont', SOUNDFONT] : [])], proj);
+        bed = JSON.parse(readFileSync(bedInfo, 'utf8'));
       } else {
-        // MusicGen beds take minutes on CPU, so each is cached by prompt and length (in 10 s steps, so it never loops).
-        const secs = Math.ceil(total / 10) * 10;
+        // MusicGen beds take minutes on CPU, so each is cached by prompt and length (in 10 s steps). The model
+        // fails past 30 s, so a longer reel loops its bed.
+        const secs = Math.min(30, Math.ceil(total / 10) * 10);
         musicIn = join(dir, createHash('sha1').update(spec.music + ':' + secs).digest('hex').slice(0, 12) + '.wav');
         if (!existsSync(musicIn)) run(VENV_PY, [join(here, 'music.py'), spec.music, String(secs), musicIn], dir);
       }
     }
 
-    let music = '';
     if (musicIn) {
       // Loop and fade the bed, then duck it under the voice with a sidechain compressor.
       const fade = `afade=t=in:d=0.8,afade=t=out:st=${Math.max(0, total - 2)}:d=2`;
       ffmpeg(['-stream_loop', '-1', '-i', musicIn, ...(voiceWav ? ['-i', voiceWav] : [])], voiceWav
         ? `[0:a]aresample=44100,atrim=0:${total},${fade}[bed];[1:a]aresample=44100[vo];[bed][vo]sidechaincompress=threshold=0.015:ratio=9:attack=25:release=420[out]`
         : `[0:a]aresample=44100,atrim=0:${total},${fade}[out]`, 'audio/music.wav');
-      music = `<audio data-start="0" data-duration="${total}" data-track-index="9" data-volume="0.3" src="audio/music.wav"></audio>`;
     }
 
     // Sound effects: in-key bells written for this reel, else the HyperFrames bundle (Pixabay licence).
     const sfxDir = join(mods, 'hyperframes', 'dist', 'skills', 'media-use', 'audio', 'assets', 'sfx');
     const tonalDir = join(proj, 'audio', 'tonal');
-    if (!silent) run(VENV_PY, [join(here, 'sfx_tonal.py'), tonalDir, '--key', String(tonal.key), '--third', String(tonal.third)], proj);
+    // With no procedural bed any key fits, so they default to C major.
+    if (!silent) run(VENV_PY, [join(here, 'sfx_tonal.py'), tonalDir, '--seed', musicSeed,
+      ...(bed ? ['--key', String(bed.key), '--third', String(bed.third), '--style', spec.music.style] : [])], proj);
     const sfxPath = (name) => [join(tonalDir, name + '.wav'), join(sfxDir, name + '.mp3')].find((f) => existsSync(f));
     // A cue that plays again takes its next variant (name, name-1, name-2), so repeats never sound copied.
     const variants = (name) => [name, `${name}-1`, `${name}-2`, `${name}-3`].map(sfxPath).filter(Boolean);
@@ -493,7 +471,6 @@ async function main() {
       const v = variants(c.name), file = v[(played[c.name] = (played[c.name] ?? -1) + 1) % v.length];
       return { ...c, file, gain: sfxGain(c.vol, sfxLevel(file)) };
     });
-    let sfxTag = '';
     if (kept.length) {
       const n = kept.length;
       ffmpeg([...kept.flatMap((c) => ['-i', c.file]), ...(voiceWav ? ['-i', voiceWav] : [])], [
@@ -503,111 +480,12 @@ async function main() {
         // level=0: alimiter otherwise lifts its output back to full scale.
         `[duck]alimiter=limit=0.5:level=0,apad,atrim=0:${total}[out]`,
       ].join(';'), 'audio/sfx.wav');
-      sfxTag = `<audio data-start="0" data-duration="${total}" data-track-index="3" data-volume="1" src="audio/sfx.wav"></audio>`;
     }
 
-    const audio = clips.map((c, i) =>
-      `<audio data-start="${c.start.toFixed(2)}" data-duration="${c.len.toFixed(2)}" data-track-index="${1 + (i % 2)}" data-volume="1" src="${c.src}"></audio>`
-    ).concat(sfxTag).join('\n') + '\n' + music;
-
-    // Fonts ship as files from local npm packages, so the reel looks the same on every OS.
-    mkdirSync(join(proj, 'fonts'), { recursive: true });
-    copyFileSync(join(mods, '@fontsource-variable', 'archivo', 'files', 'archivo-latin-wdth-normal.woff2'), join(proj, 'fonts', 'archivo-wdth.woff2'));
-    copyFileSync(join(mods, '@fontsource', 'jetbrains-mono', 'files', 'jetbrains-mono-latin-500-normal.woff2'), join(proj, 'fonts', 'jetbrains-mono-500.woff2'));
-    copyFileSync(join(mods, '@fontsource', 'caveat', 'files', 'caveat-latin-600-normal.woff2'), join(proj, 'fonts', 'caveat-600.woff2'));
-    copyFileSync(join(mods, 'gsap', 'dist', 'gsap.min.js'), join(proj, 'gsap.min.js'));
-    copyFileSync(join(here, 'art.js'), join(proj, 'art.js'));
     const look = pickLook(spec);
-    copyFileSync(join(here, 'looks', look + '.js'), join(proj, 'look.js'));
-    // Humour is an overlay on top of the look: a bundled genre, or one written for this reel.
-    let overlayTag = '';
-    if (spec.tone === 'humour') {
-      // One comic frame per reel: the one the script asked for, or one picked by seed.
-      const h = spec.humour || {};
-      const seed = createHash('sha1').update('humour:' + String(spec.seed ?? spec.pr ?? spec.title)).digest().readUInt32BE(0);
-      const genre = h.genre || HUMOUR[seed % HUMOUR.length];
-      // genre 'none': the joke lives in the script and the device alone.
-      if (genre !== 'none') {
-        const src = h.overlay ? resolve(dirname(resolve(specPath)), h.overlay) : join(here, 'looks', 'humour', genre + '.js');
-        copyFileSync(src, join(proj, 'overlay.js'));
-        overlayTag = '<script src="overlay.js"></script>';
-      }
-    }
-    // Frame scenes: each is a HyperFrames sub-composition, plus any registry blocks, mounted in #fw-<n> over the
-    // scene's window. A frame reads its own timings from window.__REEL[id], in seconds from its own start.
-    const specDir = dirname(resolve(specPath)), frameData = {}, mounts = [], libs = new Set();
-    let track = 20;
-    const mount = (id, start, dur, box) => `<div class="m" id="m-${id}" data-composition-id="${id}" data-composition-src="compositions/${id}.html"`
-      + ` data-start="${start.toFixed(3)}" data-duration="${dur.toFixed(3)}" data-track-index="${track++}" data-width="${W}" data-height="${H}"`
-      + (box ? ` style="transform:translate(${box[0]}px,${box[1]}px) scale(${(box[2] / W).toFixed(4)});transform-origin:0 0"` : '') + '></div>';
-    if (spec.scenes.some((s) => s.type === 'frame')) mkdirSync(join(proj, 'compositions'), { recursive: true });
-    for (const [i, sc] of spec.scenes.entries()) {
-      if (sc.type !== 'frame') continue;
-      const local = (x) => +(x - sc.vstart).toFixed(3), dur = sc.vend - sc.vstart;
-      const L = sc.lines || [], when = (p, dflt) => {
-        if (!p) return dflt;
-        const l = L[p[0]];
-        return l ? l.start + l.len * p[1] : sc.start + (sc.end - sc.start) * p[1];
-      };
-      frameData[sc.id] = { duration: +dur.toFixed(3), end: local(sc.end), width: W, height: H, transitionIn: sc.tin || 0,
-        lines: L.map((l) => ({ say: l.say, start: local(l.start), len: +l.len.toFixed(3), words: l.words.map((w) => ({ w: w.w, start: local(w.start), end: local(w.end) })) })) };
-      const inner = [];
-      if (sc.src) {
-        const html = readFileSync(resolve(specDir, sc.src), 'utf8');
-        if (!/<template[\s>]/.test(html)) throw new Error(`${sc.src}: a frame is a sub-composition, so everything goes inside <template>`);
-        if (!html.includes(`data-composition-id="${sc.id}"`)) throw new Error(`${sc.src}: its root needs data-composition-id="${sc.id}" (the scene id)`);
-        offline(html, sc.src);
-        if (html.includes('THREE_MODERN')) libs.add('three-modern');
-        // The timings go inside the frame itself: a sub-composition gets copies of host data, not its functions.
-        const data = JSON.stringify(frameData[sc.id]).replace(/</g, '\\u003c');
-        const boot = `<script>(function () { var R = window.__REEL = window.__REEL || {}, F = R[${JSON.stringify(sc.id)}] = ${data};\n${CUE}\n})();</script>`;
-        writeFileSync(join(proj, 'compositions', sc.id + '.html'), html.replace(/<template[^>]*>/, (t) => t + '\n' + boot));
-        inner.push(mount(sc.id, sc.vstart, dur));
-      }
-      for (const [k, b] of (sc.blocks || []).entries()) {
-        const uid = `${sc.id}-${b.block}-${k}`, t0 = when(b.at, sc.vstart), t1 = when(b.until, sc.vend);
-        const from = b.src ? resolve(specDir, b.src) : join(HF_SRC, 'registry', 'blocks', b.block, b.block + '.html');
-        if (!b.src && !hasHfSource()) throw new Error('Registry blocks need the HyperFrames references. Run: node setup.mjs');
-        if (!existsSync(from)) throw new Error(`no block named ${b.block} (looked in ${from})`);
-        let html = readFileSync(from, 'utf8');
-        if (/three(?:\.min)?\.js/.test(html)) libs.add('three');
-        html = vendor(html);
-        if (b.states) html = await fillCodeBlock(html, { ...b, id: uid, duration: +(t1 - t0).toFixed(2) });
-        html = renameBlock(html, b.block, uid);
-        offline(html, b.src || b.block);
-        writeFileSync(join(proj, 'compositions', uid + '.html'), html);
-        inner.push(mount(uid, t0, t1 - t0, b.box));
-      }
-      mounts.push(`<div class="fw" id="fw-${i}">${inner.join('')}</div>`);
-    }
-    // Registry blocks get window.THREE (the r147 look); lit 3D frames get window.THREE_MODERN. Separate bundles, so
-    // the r147 patches never reach a modern frame.
-    let libTags = '';
-    for (const [lib, entry] of [['three', 'three-global.js'], ['three-modern', 'three-modern.js']]) {
-      if (!libs.has(lib)) continue;
-      copyFileSync(await bundleThree(entry), join(proj, lib + '.js'));
-      libTags += `<script src="${lib}.js"></script>`;
-    }
-    if (libs.has('three-modern')) { copyFileSync(join(here, 'lit.js'), join(proj, 'lit.js')); libTags += '<script src="lit.js"></script>'; }
-
-    const html = readFileSync(join(here, 'stage.html'), 'utf8')
-      .replace('{{FRAMES}}', () => mounts.join('\n'))
-      .replace('{{LIBS}}', () => libTags)
-      .replaceAll('{{TOTAL}}', String(total))
-      .replace('{{AUDIO}}', audio)
-      .replace('{{OVERLAY}}', overlayTag)
-      .replace('{{CUSTOM}}', spec.scenes.filter((x) => x.type === 'custom').map((x, i) => {
-        copyFileSync(resolve(dirname(resolve(specPath)), x.src), join(proj, 'custom-' + i + '.js'));
-        return '<script src="custom-' + i + '.js"></script>';
-      }).join('\n'))
-      .replace('{{SPEC}}', () => JSON.stringify(spec).replace(/</g, '\\u003c'))
-      // Snapshots are the check pass: mark overlaps, off-frame and early text on the PNGs themselves.
-      .replace('{{LINT}}', () => snapAt && process.env.REEL_LINT !== '0' ? (copyFileSync(join(here, 'lint.js'), join(proj, 'lint.js')), '<script src="lint.js"></script>') : '');
-    writeFileSync(join(proj, 'index.html'), html);
-
-    if (snapAt) hyperframes(['snapshot', '--at', snapAt, '--no-end', '--describe', 'false', '-o', resolve(outPath), '.'], proj);
-    // 30 fps at 1920x1080: frames carry real camera and type motion now.
-    else hyperframes(['render', '--fps', process.env.REEL_FPS || '30', '-o', resolve(outPath)], proj);
+    // Finished stems, all from t = 0: the renderer only sums and limits them.
+    const stems = [voiceWav && { src: voiceWav }, kept.length && { src: 'audio/sfx.wav' }, musicIn && { src: 'audio/music.wav', volume: 0.3 }].filter(Boolean);
+    render({ spec, bed, look, genres: HUMOUR.filter((g) => g !== 'traffic-news'), proj, out: resolve(outPath), total, clips: stems, snapAt, run, env });
     console.log(`reel: ${total}s, ${n} lines, look ${look} -> ${outPath}`);
     // Log the world and design, so pick-scenario.mjs deals something else next time. Snapshots are drafts, not logged.
     if (!snapAt && spec.scenario) {

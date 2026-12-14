@@ -1,0 +1,26 @@
+{
+  "title": "Effects under the voice",
+  "pr": "change-reel, sound effects",
+  "hook": "Effects that sit under the voice.",
+  "coldOpen": false,
+  "chapters": false,
+  "look": "dusk",
+  "scenario": { "world": "handbell-table", "telling": "time-lapse", "design": "lit 3D" },
+  "music": { "style": "rocksteady" },
+  "scenes": [
+    {
+      "type": "frame", "id": "bells", "native": "bells", "voice": "bm_george",
+      "lines": [
+        { "say": "Reel sound effects came in at very different levels, so a sparkle or a bass hit could drown the voice.",
+          "sfx": [{ "name": "ping", "word": "sparkle", "offset": 0.1 }, { "name": "pop", "word": "bass", "offset": 0.1 }] },
+        { "say": "Now the build measures each effect once, sets one level, and ducks it under the voice.",
+          "sfx": [{ "name": "click-soft", "word": "level", "offset": 0.1 }] },
+        { "say": "Sparkle, chime and ping now play in the music's key, with three versions so repeats sound different.",
+          "sfx": [{ "name": "chime", "word": "key", "offset": 0.1 }] },
+        { "say": "The table pulls back: every bell now rings at one height.",
+          "sfx": [{ "name": "whoosh-short", "at": 0.02 }] }
+      ]
+    },
+    { "type": "card", "transition": "dip", "text": "Quieter cues, in key.", "sub": "One level. Three variations.", "start_here": "reel/native-world.mjs" }
+  ]
+}

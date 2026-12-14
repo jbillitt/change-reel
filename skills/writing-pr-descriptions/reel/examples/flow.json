@@ -2,7 +2,7 @@
   "title": "Resize moves to rust-resizer",
   "hook": "Resize moves to rust-resizer.",
   "look": "ink",
-  "music": "modern cinematic tech explainer, warm synth arpeggio, soft punchy drums, airy pads, uplifting and confident, 110 bpm",
+  "music": { "style": "garage" },
   "scenes": [
     {
       "type": "flow",

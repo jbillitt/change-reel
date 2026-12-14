@@ -2,7 +2,7 @@
   "title": "Resize changes stations",
   "hook": "Resize changes stations.",
   "look": "infographic",
-  "music": "modern cinematic tech explainer, warm synth arpeggio, soft punchy drums, airy pads, uplifting and confident, 110 bpm",
+  "music": { "style": "funk" },
   "scenes": [
     {
       "type": "concept",

@@ -2,7 +2,7 @@
   "title": "Two roads for resize",
   "hook": "Two roads for resize.",
   "look": "notebook",
-  "music": "playful curious explainer music, light pizzicato strings, soft marimba and warm synth pad, gentle groove, 100 bpm",
+  "music": { "style": "rumba" },
   "scenes": [
     {
       "type": "story",

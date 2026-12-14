@@ -167,6 +167,7 @@ export const GENRES = [
   { id: 'breaking-news', frame: 'Breaking news with a ticker' },
   { id: 'red-string', frame: 'A conspiracy board with red string' },
   { id: 'arcade', frame: 'A retro arcade high-score table' },
+  { id: 'gnome95', frame: '90s garden gnomes in Windows 95', look: 'gnome95' },
 ];
 
 export const LOOKS = ['studio', 'blueprint', 'paper', 'iso', 'riso', 'terminal', 'ink', 'dusk', 'notebook', 'whiteboard', 'infographic', 'diorama'];

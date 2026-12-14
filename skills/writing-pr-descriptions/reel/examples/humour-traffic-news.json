@@ -2,7 +2,7 @@
   "title": "Traffic and travel: resizes diverted",
   "tone": "humour",
   "humour": {
-    "overlay": "./overlays/traffic-news.js",
+    "genre": "traffic-news",
     "ticker": [
       "RESIZES DIVERTED VIA RUST-RESIZER WHILE THE FLAG IS ON",
       "CROPS: NO CHANGE",
@@ -11,12 +11,11 @@
   },
   "hook": "Diversion in place for resizes.",
   "look": "paper",
-  "music": "playful curious explainer music, light pizzicato strings, soft marimba and warm synth pad, gentle groove, 100 bpm",
+  "music": { "style": "funk" },
   "scenes": [
     {
       "type": "custom",
       "name": "bus-diversion",
-      "src": "./scenes/bus-diversion.js",
       "heading": "The morning run",
       "humour": "Diversion on the resize route",
       "narrator": "Traffic desk",

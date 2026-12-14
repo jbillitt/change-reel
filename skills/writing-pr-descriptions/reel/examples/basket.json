@@ -2,7 +2,7 @@
   "title": "What a resize now carries",
   "hook": "Same resize. New contents.",
   "look": "infographic",
-  "music": "playful curious explainer music, light pizzicato strings, soft marimba and warm synth pad, gentle groove, 100 bpm",
+  "music": { "style": "pop" },
   "scenes": [
     {
       "type": "concept",
