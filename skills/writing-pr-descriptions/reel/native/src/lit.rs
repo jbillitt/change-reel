@@ -232,6 +232,9 @@ pub struct Renderer {
     glass: Stage,
     accumulate: Stage,
     display: Stage,
+    /// The bloom pyramid: half, quarter ... resolution levels, and the passes that fill them in order.
+    levels: Vec<TextureView>,
+    bloom: Vec<Glow>,
     vertices: Buffer,
     camera: Buffer,
     objects: Buffer,
@@ -509,6 +512,62 @@ impl Renderer {
                 },
             ],
         );
+        let smooth = device.create_sampler(&SamplerDescriptor {
+            min_filter: FilterMode::Linear,
+            mag_filter: FilterMode::Linear,
+            ..Default::default()
+        });
+        // Six levels: the deepest is 1/64 of the frame, wide enough for a soft halo around a lamp.
+        let levels: Vec<TextureView> = (1..=6)
+            .map(|k| {
+                view(texture(
+                    Extent3d { width: (width >> k).max(1), height: (height >> k).max(1), ..size },
+                    HDR,
+                    1,
+                    TextureUsages::TEXTURE_BINDING,
+                ))
+            })
+            .collect();
+        let reads = |pipeline: &RenderPipeline, source: &TextureView, with_camera: bool| {
+            let mut entries = vec![
+                BindGroupEntry { binding: 4, resource: BindingResource::TextureView(source) },
+                BindGroupEntry { binding: 5, resource: BindingResource::Sampler(&smooth) },
+            ];
+            if with_camera {
+                entries.push(scene[1].clone());
+            }
+            device.create_bind_group(&BindGroupDescriptor { label: None, layout: &pipeline.get_bind_group_layout(0), entries: &entries })
+        };
+        // Pipelines only: each bloom pass binds its own level, so groups are made per pass below.
+        let screen = |fs: &str, blend| {
+            device.create_render_pipeline(&RenderPipelineDescriptor {
+                label: Some(fs),
+                layout: None,
+                vertex: VertexState { module: &shader, entry_point: "screen", buffers: &[], compilation_options: Default::default() },
+                primitive: PrimitiveState::default(),
+                depth_stencil: None,
+                multisample: MultisampleState::default(),
+                fragment: Some(FragmentState {
+                    module: &shader,
+                    entry_point: fs,
+                    targets: &[Some(ColorTargetState { format: HDR, blend, write_mask: ColorWrites::ALL })],
+                    compilation_options: Default::default(),
+                }),
+                multiview: None,
+            })
+        };
+        let pipes = Arc::new([
+            screen("bloom_bright", None),
+            screen("bloom_down", None),
+            screen("bloom_up", Some(BlendState { color: add, alpha: add })),
+        ]);
+        let mut bloom = vec![Glow { pipes: pipes.clone(), kind: 0, group: reads(&pipes[0], &exposure, true), level: 0, load: false }];
+        for k in 1..levels.len() {
+            bloom.push(Glow { pipes: pipes.clone(), kind: 1, group: reads(&pipes[1], &levels[k - 1], false), level: k, load: false });
+        }
+        for k in (0..levels.len() - 1).rev() {
+            bloom.push(Glow { pipes: pipes.clone(), kind: 2, group: reads(&pipes[2], &levels[k + 1], false), level: k, load: true });
+        }
         let display = stage(
             "screen",
             Some("display"),
@@ -523,6 +582,8 @@ impl Renderer {
                     binding: 4,
                     resource: BindingResource::TextureView(&exposure),
                 },
+                BindGroupEntry { binding: 5, resource: BindingResource::Sampler(&smooth) },
+                BindGroupEntry { binding: 6, resource: BindingResource::TextureView(&levels[0]) },
             ],
         );
 
@@ -566,6 +627,8 @@ impl Renderer {
             glass,
             accumulate,
             display,
+            levels,
+            bloom,
             vertices,
             camera,
             objects,
@@ -652,6 +715,12 @@ impl Renderer {
             };
             Self::fullscreen(&mut encoder, &self.accumulate, &self.exposure, load);
             if index + 1 == samples.len() {
+                if sample.light.bloom > 0.0 {
+                    for glow in &self.bloom {
+                        let load = if glow.load { LoadOp::Load } else { LoadOp::Clear(Color::BLACK) };
+                        Self::pass(&mut encoder, &glow.pipes[glow.kind], &glow.group, &self.levels[glow.level], load);
+                    }
+                }
                 Self::fullscreen(
                     &mut encoder,
                     &self.display,
@@ -755,6 +824,29 @@ impl Renderer {
         stage.bind(&mut pass);
         pass.draw(0..3, 0..1);
     }
+
+    fn pass(encoder: &mut CommandEncoder, pipeline: &RenderPipeline, group: &BindGroup, view: &TextureView, load: LoadOp<Color>) {
+        let mut pass = encoder.begin_render_pass(&RenderPassDescriptor {
+            color_attachments: &[Some(RenderPassColorAttachment {
+                view,
+                resolve_target: None,
+                ops: Operations { load, store: StoreOp::Store },
+            })],
+            ..Default::default()
+        });
+        pass.set_pipeline(pipeline);
+        pass.set_bind_group(0, group, &[]);
+        pass.draw(0..3, 0..1);
+    }
+}
+
+/// One bloom pass: bright (0), down (1) or up (2, added onto its level).
+struct Glow {
+    pipes: Arc<[RenderPipeline; 3]>,
+    kind: usize,
+    group: BindGroup,
+    level: usize,
+    load: bool,
 }
 
 /// A frame on its way back from the GPU. Waiting needs no lock on the renderer.

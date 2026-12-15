@@ -35,6 +35,8 @@ struct Camera {
 @group(0) @binding(2) var shadows: texture_depth_2d;
 @group(0) @binding(3) var pcf: sampler_comparison;
 @group(0) @binding(4) var image: texture_2d<f32>;
+@group(0) @binding(5) var bilinear: sampler;
+@group(0) @binding(6) var glow: texture_2d<f32>;
 
 // Orthographic key projection around a fixed centre keeps texels stable as the camera moves.
 fn light_clip(p: vec3f) -> vec3f {
@@ -270,10 +272,6 @@ fn palette(l: f32) -> vec3f {
     return mix(camera.mid.rgb, camera.light.rgb, smoothstep(0.5, 1.0, l));
 }
 
-fn bright(p: vec2i, size: vec2i) -> vec3f {
-    let c = textureLoad(image, clamp(p, vec2i(0), size - 1), 0).rgb * camera.key_color.w;
-    return max(c - vec3f(0.9), vec3f(0.0));
-}
 
 @fragment
 fn display(@builtin(position) pos: vec4f) -> @location(0) vec4f {
@@ -283,16 +281,8 @@ fn display(@builtin(position) pos: vec4f) -> @location(0) vec4f {
     let falloff = 1.0 - camera.grade.w * dot(uv, uv);
     var x = textureLoad(image, vec2i(pos.xy), 0).rgb * camera.key_color.w;
     if camera.centre.w > 0.0 {
-        // Three rings of taps: a cheap halo around anything brighter than white.
-        var glow = vec3f(0.0);
-        for (var ring = 1; ring <= 3; ring++) {
-            let r = f32(ring * ring) * 7.0;
-            for (var k = 0; k < 10; k++) {
-                let a = f32(k) * 0.6283 + f32(ring) * 0.9;
-                glow += bright(vec2i(pos.xy + vec2f(cos(a), sin(a)) * r), size) / f32(ring);
-            }
-        }
-        x += glow * camera.centre.w * 0.06;
+        // The bloom pyramid's sum: every level is a smooth blur, the deep ones a wide halo.
+        x += textureSampleLevel(glow, bilinear, pos.xy / vec2f(size), 0.0).rgb * camera.centre.w * 0.2;
     }
     if camera.ink.w > 0.0 {
         // Tilt-shift: a box blur that grows towards the top and bottom of the frame.
@@ -362,4 +352,49 @@ fn display(@builtin(position) pos: vec4f) -> @location(0) vec4f {
     c = mix(vec3f(dot(c, vec3f(0.2126, 0.7152, 0.0722))), c, camera.grade.z);
     c += (hash(pos.xy * 0.73 + camera.film.y * 61.7) - 0.5) * camera.film.x;
     return vec4f(pow(saturate(c), vec3f(2.2)), 1.0);
+}
+
+// Bloom: a pyramid of half-size levels. The first level keeps only what is brighter than white; each level below is
+// a dual-filter downsample, then each is added back up with a tent filter. Smooth at every radius, and cheap.
+fn above_white(uv: vec2f) -> vec3f {
+    return max(textureSampleLevel(image, bilinear, uv, 0.0).rgb * camera.key_color.w - vec3f(0.9), vec3f(0.0));
+}
+
+@fragment
+fn bloom_bright(@builtin(position) pos: vec4f) -> @location(0) vec4f {
+    let size = vec2f(textureDimensions(image));
+    let uv = pos.xy * 2.0 / size;
+    let t = 1.0 / size;
+    var c = above_white(uv) * 4.0;
+    c += above_white(uv + vec2f(-t.x, -t.y)) + above_white(uv + vec2f(t.x, -t.y));
+    c += above_white(uv + vec2f(-t.x, t.y)) + above_white(uv + vec2f(t.x, t.y));
+    return vec4f(c / 8.0, 1.0);
+}
+
+@fragment
+fn bloom_down(@builtin(position) pos: vec4f) -> @location(0) vec4f {
+    let size = vec2f(textureDimensions(image));
+    let uv = pos.xy * 2.0 / size;
+    let t = 1.0 / size;
+    var c = textureSampleLevel(image, bilinear, uv, 0.0).rgb * 4.0;
+    c += textureSampleLevel(image, bilinear, uv + vec2f(-t.x, -t.y), 0.0).rgb;
+    c += textureSampleLevel(image, bilinear, uv + vec2f(t.x, -t.y), 0.0).rgb;
+    c += textureSampleLevel(image, bilinear, uv + vec2f(-t.x, t.y), 0.0).rgb;
+    c += textureSampleLevel(image, bilinear, uv + vec2f(t.x, t.y), 0.0).rgb;
+    return vec4f(c / 8.0, 1.0);
+}
+
+@fragment
+fn bloom_up(@builtin(position) pos: vec4f) -> @location(0) vec4f {
+    let size = vec2f(textureDimensions(image));
+    let uv = pos.xy / (size * 2.0);
+    let t = 1.0 / size;
+    var c = vec3f(0.0);
+    for (var y = -1; y <= 1; y++) {
+        for (var x = -1; x <= 1; x++) {
+            let w = f32((2 - abs(x)) * (2 - abs(y)));
+            c += textureSampleLevel(image, bilinear, uv + vec2f(f32(x), f32(y)) * t, 0.0).rgb * w;
+        }
+    }
+    return vec4f(c / 16.0, 1.0);
 }
