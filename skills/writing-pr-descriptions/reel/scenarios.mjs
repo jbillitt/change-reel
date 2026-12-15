@@ -174,27 +174,31 @@ export const GENRES = [
 
 export const LOOKS = ['studio', 'blueprint', 'paper', 'iso', 'riso', 'terminal', 'ink', 'dusk', 'notebook', 'whiteboard', 'infographic', 'diorama'];
 
-// Designs for frame scenes. A `look` design carries the built-in look into a 1920x1080 frame; set the reel's `look`
-// to the same id so captions match. A `preset` design is a HyperFrames frame preset: follow its FRAME.md exactly.
-export const DESIGNS = [
-  { id: 'play', source: 'play', brief: 'A cinematic play: a lit 3D set, a cast that acts, a shot list through real lenses and film titles. Write the frame as world.play; study reel/examples/films/ and the Cinematic plays section of SKILL.md.' },
-  { id: 'studio', source: 'look', fonts: 'Archivo (condensed, 800), JetBrains Mono', brief: 'Deep navy stage under soft coloured spotlights; rounded, softly shaded 3D props; a light surface the action sits on; generous depth and glow.' },
-  { id: 'blueprint', source: 'look', fonts: 'IBM Plex Mono, Archivo Narrow', brief: 'Prussian blue sheet with a fine white grid; white technical linework, dimension lines, callout leaders and a title block; parts drawn as plan and section.' },
-  { id: 'paper', source: 'look', fonts: 'Fraunces, Work Sans', brief: 'Layered cut paper in warm craft colours; every shape casts a short soft shadow; visible paper grain; pieces slide and stack like a paper theatre.' },
-  { id: 'iso', source: 'look', fonts: 'Sora, JetBrains Mono', brief: 'An isometric 30-degree world of bright flat-shaded blocks; three tones per material; tiny people and props; a clean pale floor.' },
-  { id: 'riso', source: 'look', fonts: 'Bricolage Grotesque, DM Mono', brief: 'Two-ink risograph: fluorescent pink and federal blue overprinting to purple; heavy grain; slight misregistration; halftone shading.' },
-  { id: 'terminal', source: 'look', fonts: 'JetBrains Mono', brief: 'Phosphor-green CRT on black: scanlines, bloom, a blinking cursor; parts drawn in box-drawing characters and ASCII art.' },
-  { id: 'ink', source: 'look', fonts: 'Kalam, EB Garamond', brief: 'Pen and ink on cream: confident contour lines, cross-hatching for shade, one red ink accent, hand-lettered labels.' },
-  { id: 'dusk', source: 'look', fonts: 'Newsreader, JetBrains Mono', brief: 'Near-black ground, thin bright strokes, one colour per idea held all reel; values visibly morph into each other; mathematical calm.' },
-  { id: 'notebook', source: 'look', fonts: 'Caveat, Patrick Hand', brief: 'A lined notebook page in blue biro: doodles, arrows, underlines, a sticky note and a coffee ring; things get drawn as they are said.' },
-  { id: 'whiteboard', source: 'look', fonts: 'Permanent Marker, Kalam', brief: 'A whiteboard in four marker colours: boxes drawn stroke by stroke, eraser smudges, a magnet holding a printout.' },
-  { id: 'infographic', source: 'look', fonts: 'Archivo Black, Archivo', brief: 'Bold flat shapes, oversized numbers, thick rules and pictograms; a strict grid; one accent colour that marks the change.' },
-  { id: 'diorama', source: 'look', fonts: 'Fraunces, Work Sans', brief: 'A miniature tabletop model seen at an angle: tilt-shift blur at top and bottom, warm lamp light, tiny handmade props and felt textures.' },
-  ...['biennale-yellow', 'blockframe', 'blue-professional', 'bold-poster', 'broadside', 'capsule', 'cartesian', 'cobalt-grid',
-    'code-editorial', 'coral', 'creative-mode', 'daisy-days', 'editorial-forest']
-    .map((id) => ({ id, source: 'preset', brief: `$HF/skills/hyperframes-creative/frame-presets/${id}/FRAME.md` })),
+// Every story scene is a play; the reel's look is how it is drawn. The renderer applies each look's grade, lines and
+// print (STYLES in native-sets.mjs); the brief says what to dress the set with so the picture commits to it.
+// The code and checklist panels take the same look's colours.
+export const LOOK_STYLES = [
+  { id: 'studio', brief: 'Plain film: lit as the mood says, nothing drawn over it. Spend the effort on light and lenses.' },
+  { id: 'blueprint', brief: 'Blue ink, white linework on every edge, a faint ruled grid. Dress with plain primitive props and white tag labels in capitals.' },
+  { id: 'paper', brief: 'Cut paper in warm craft colours: flat bands, brown ink lines, fibre grain. Favour wood, crates, parcels and soft daylight.' },
+  { id: 'iso', brief: 'Bright flat-shaded toy blocks with crisp outlines. Shoot high and wide (angle "high" or "top", long lenses) so it reads as a model.' },
+  { id: 'riso', brief: 'Two inks, blue and pink on cream, with a halftone screen and the dark ink printed off register. Keep shapes big and simple.' },
+  { id: 'terminal', brief: 'Phosphor green on black: glowing outlines, scanlines, bloom. Light it dark (night, noir or space moods) so the lines carry the picture.' },
+  { id: 'ink', brief: 'Pen and ink on cream: heavy contour lines, three flat tones, paper tooth. Use one strong colour accent in a title, not the set.' },
+  { id: 'dusk', brief: 'Near-black world drawn in thin bright blue lines, with bloom. One coloured accent per idea, held all reel.' },
+  { id: 'notebook', brief: 'Blue biro on a ruled page: outlines and two flat tones. Things appear as they are said (appear, pop).' },
+  { id: 'whiteboard', brief: 'Black marker outlines on white with saturated flat colour. Bright, even light (studio or office mood).' },
+  { id: 'infographic', brief: 'Bold flat colour, thick outlines, hard contrast. Lean on count, statement and tag titles with real numbers.' },
+  { id: 'diorama', brief: 'A tabletop model: tilt-shift blur at top and bottom, warm light, shallow focus. Shoot from above at an angle.' },
 ];
 
+// Moods that suit each set, so a dealt pair never puts a meadow under the space sky.
+export const SET_MOODS = {
+  stage: ['studio', 'dusk', 'noir'], office: ['office', 'dusk', 'night'], desert: ['noon', 'golden', 'dusk'],
+  savanna: ['golden', 'noon', 'dusk'], street: ['dusk', 'night', 'noir', 'noon'], space: ['space'], vault: ['heist', 'noir'],
+  castle: ['torch', 'dusk', 'night'], courtroom: ['interior', 'noir'], city: ['night', 'dusk', 'noir', 'golden'],
+  meadow: ['golden', 'noon', 'dusk'],
+};
 // Cinematic plays: a set and mood for each humour frame that can be staged in 3D, and the example film
 // to learn its grammar from. Frames left out (overlays drawn flat, pixel art, gnome95) are not dealt as plays.
 export const PLAYS = {

@@ -68,7 +68,7 @@ export function validate(spec) {
   need(spec.maxMB === undefined || (typeof spec.maxMB === 'number' && spec.maxMB > 0), 'maxMB', 'must be a positive number of megabytes (GitHub takes 10 on free plans, 100 on paid)');
   for (const k of ['coldOpen', 'chapters']) need(spec[k] === undefined || typeof spec[k] === 'boolean', k, 'must be true or false');
   if ((spec.scenes || []).some((s) => s.type === 'frame'))
-    need(spec.scenario && str(spec.scenario.world), 'scenario', 'a reel with frame scenes records its dealt world: "scenario": { "world", "telling", "design" } (node reel/pick-scenario.mjs)');
+    need(spec.scenario && str(spec.scenario.world), 'scenario', 'a reel with frame scenes records its dealt world: "scenario": { "world", "telling", "set" } (node reel/pick-scenario.mjs)');
   need(Array.isArray(spec.scenes) && spec.scenes.length > 0, 'scenes', 'required non-empty array');
   const frameIds = new Set();
   (spec.scenes || []).forEach((s, i) => {
@@ -84,6 +84,16 @@ export function validate(spec) {
       need(str(s.native) || s.world?.objects?.length || s.world?.play || s.layers?.length || s.blocks?.length, p, 'a frame needs native, world, layers or blocks');
       const lines = s.lines || [];
       need(Array.isArray(lines), `${p}.lines`, 'must be an array');
+      if (s.native === 'check') {
+        // The reviewer's checklist panel: each card drops on its word in the first line.
+        const said = (lines[0]?.say || '').toLowerCase().match(/[a-z0-9-]+/g) || [];
+        need(Array.isArray(s.checks) && s.checks.length >= 1 && s.checks.length <= 3, `${p}.checks`, 'a check panel needs 1-3 checks: [{ word, name, detail }]');
+        (Array.isArray(s.checks) ? s.checks : []).forEach((c, k) => {
+          need(str(c?.word) && said.includes(c.word.toLowerCase()), `${p}.checks[${k}].word`, 'must be a word spoken in lines[0]');
+          need(str(c?.name) && c.name.length <= 14, `${p}.checks[${k}].name`, 'required, at most 14 characters');
+          need(str(c?.detail) && c.detail.length <= 48, `${p}.checks[${k}].detail`, 'required, at most 48 characters (two lines on the card)');
+        });
+      }
       const actors = new Map((s.world?.play?.cast || []).map((c) => [c.id, c]));
       if (s.world?.play) {
         const play = s.world.play, ids = new Set();
@@ -506,12 +516,12 @@ async function main() {
     const stems = [voiceWav && { src: voiceWav }, kept.length && { src: 'audio/sfx.wav' }, musicIn && { src: 'audio/music.wav', volume: 0.3 }].filter(Boolean);
     render({ spec, bed, look, genres: HUMOUR.filter((g) => g !== 'traffic-news'), proj, out: resolve(outPath), total, clips: stems, snapAt, run, env });
     console.log(`reel: ${total}s, ${n} lines, look ${look} -> ${outPath}`);
-    // Log the world and design, so pick-scenario.mjs deals something else next time. Snapshots are drafts, not logged.
+    // Log the world, set and look, so pick-scenario.mjs deals something else next time. Snapshots are drafts, not logged.
     if (!snapAt && spec.scenario) {
       const hist = join(CACHE, 'history.json');
       let h = [];
       try { h = JSON.parse(readFileSync(hist, 'utf8')); } catch { h = []; }
-      h.push({ pr: spec.pr || spec.title, world: spec.scenario.world, telling: spec.scenario.telling, design: spec.scenario.design, at: new Date().toISOString() });
+      h.push({ pr: spec.pr || spec.title, world: spec.scenario.world, telling: spec.scenario.telling, set: spec.scenario.set, look: spec.look, at: new Date().toISOString() });
       writeFileSync(hist, JSON.stringify(h.slice(-50), null, 1));
     }
   } finally {
