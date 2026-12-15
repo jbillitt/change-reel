@@ -132,7 +132,7 @@ export function compose(spec, bed, fps, look, genres) {
     }
     plans.set(sc, shotPlan(sc, spec, direction + plans.size));
     if (sc.native === 'bells' || sc.world) {
-      const stage = world(sc, { duration: sc.vend - sc.vstart, beats: sc.beats, direction: direction++, fps });
+      const stage = world(sc, { duration: sc.vend - sc.vstart, beats: sc.beats, direction: direction++, fps, look });
       stages.set(sc, { ...stage, index: worlds.push(stage.meshes) - 1 });
     }
   }
@@ -186,6 +186,8 @@ export function compose(spec, bed, fps, look, genres) {
   } };
 }
 
+const BT709 = ['-color_range', 'tv', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709'];
+
 export function render({ spec, bed, look, genres, proj, out, total, clips, snapAt, run, env }) {
   const fps = Number(process.env.REEL_FPS || 30);
   if (!Number.isInteger(fps) || fps < 1 || fps > 120) throw Error('REEL_FPS must be 1-120');
@@ -199,7 +201,7 @@ export function render({ spec, bed, look, genres, proj, out, total, clips, snapA
   const draw = (encode = []) => {
     const input = join(proj, 'film.jsonl'), fd = openSync(input, 'w');
     try {
-      writeSync(fd, JSON.stringify({ fonts, worlds: film.worlds, encode, lint: !!snapAt && process.env.REEL_LINT !== '0' }) + '\n');
+      writeSync(fd, JSON.stringify({ fonts, worlds: film.worlds, encode, yuv: encode.length > 0, lint: !!snapAt && process.env.REEL_LINT !== '0' }) + '\n');
       for (const t of times) writeSync(fd, JSON.stringify(film.at(t)) + '\n');
     } finally { closeSync(fd); }
     const source = openSync(input, 'r');
@@ -213,7 +215,8 @@ export function render({ spec, bed, look, genres, proj, out, total, clips, snapA
     times.forEach((t, i) => copyFileSync(join(proj, `${String(i).padStart(4, '0')}.png`), join(out, `frame-${String(i).padStart(2, '0')}-at-${t}s.png`)));
     return;
   }
-  const args = ['-v', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'rgba', '-s', '1920x1080', '-r', String(fps), '-i', 'pipe:0'];
+  // The renderer sends BT.709 limited-range 4:2:0, already converted on its worker threads.
+  const args = ['-v', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'yuv420p', ...BT709, '-s', '1920x1080', '-r', String(fps), '-i', 'pipe:0'];
   const mix = [];
   for (const { src, start = 0, volume = 1 } of clips) {
     args.push('-i', src);
@@ -221,9 +224,31 @@ export function render({ spec, bed, look, genres, proj, out, total, clips, snapA
     mix.push(`[${i + 1}:a]aresample=44100,adelay=${Math.round(start * 1000)}:all=1,volume=${volume}[a${i}]`);
   }
   if (mix.length) args.push('-filter_complex', [...mix,
-    `${mix.map((_, i) => `[a${i}]`).join('')}amix=inputs=${mix.length}:normalize=0,alimiter=limit=0.96:level=false:latency=1,apad[a]`].join(';'),
-    '-map', '0:v', '-map', '[a]', '-c:a', 'aac', '-b:a', '192k', '-ac', '2');
-  args.push('-t', String(total), '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '16', '-movflags', '+faststart', 'film.mp4');
+    `${mix.map((_, i) => `[a${i}]`).join('')}amix=inputs=${mix.length}:normalize=0,alimiter=limit=0.96:level=false:latency=1,apad[a]`].join(';'));
+  const fit = sized(total, spec.maxMB);
+  // The fitted encode's first pass reads the same piped frames, on CPU the GPU-bound render leaves idle. It is the
+  // first output because FFmpeg names the pass log by global stream index, and pass 2 reads stream 0's.
+  if (fit) args.push('-map', '0:v', '-t', String(total), ...fit, '-pass', '1', '-an', '-f', 'null', '-');
+  // When the reel is fitted, the master is only an intermediate: fast and near-lossless.
+  args.push('-map', '0:v', ...(mix.length ? ['-map', '[a]', '-c:a', 'aac', '-b:a', '192k', '-ac', '2'] : []),
+    '-t', String(total), '-c:v', 'libx264', '-pix_fmt', 'yuv420p', ...BT709,
+    ...(fit ? ['-preset', 'veryfast', '-crf', '10'] : ['-crf', '16']), '-movflags', '+faststart', 'film.mp4');
   draw(['ffmpeg', ...args]);
-  copyFileSync(join(proj, 'film.mp4'), out);
+  if (fit) run('ffmpeg', ['-v', 'error', '-y', '-i', 'film.mp4', ...fit, '-pass', '2', '-c:a', 'aac', '-b:a', `${AUDIO_KBPS}k`,
+    '-movflags', '+faststart', out], proj);
+  else copyFileSync(join(proj, 'film.mp4'), out);
+}
+
+// GitHub takes videos up to 10 MB on free plans (100 MB on paid), so a reel ships as a two-pass encode sized to
+// the budget: its bits go where the motion is. REEL_MAX_MB or the reel's "maxMB" sets it; 1000 or more ships the master.
+const AUDIO_KBPS = 128;
+export function sized(total, maxMB) {
+  const mb = Number(process.env.REEL_MAX_MB || maxMB || 9.5);
+  if (!(mb > 0)) throw Error('REEL_MAX_MB must be a positive number of megabytes');
+  if (mb >= 1000) return null;
+  // 4% headroom for the container and rate-control overshoot.
+  const kbps = Math.floor(mb * 8 * 1024 * .96 / total - AUDIO_KBPS);
+  if (kbps < 300) throw Error(`a ${mb} MB budget leaves ${kbps} kb/s of video for ${total.toFixed(1)} s; raise REEL_MAX_MB`);
+  return ['-c:v', 'libx264', '-preset', 'medium', '-b:v', `${kbps}k`, '-maxrate', `${Math.round(kbps * 1.6)}k`,
+    '-bufsize', `${kbps * 2}k`, '-pix_fmt', 'yuv420p', ...BT709, '-x264-params', 'aq-mode=3', '-passlogfile', 'fit'];
 }

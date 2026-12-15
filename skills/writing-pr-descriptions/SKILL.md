@@ -321,6 +321,8 @@ gh pr edit "$PR" --body-file ./body.md --attach ./reel.mp4
 
 `gh` uploads the file and rewrites the reference, and GitHub shows a video player. `gh pr create ... --attach ./reel.mp4` works the same way for a new PR.
 
+GitHub refuses videos over 10 MB in repositories on free plans (100 MB on paid plans), so every reel ships as a two-pass encode sized to 9.5 MB: the first pass runs during the render, the second after it. For a paid-plan repository set `"maxMB"` in the reel (or `REEL_MAX_MB`) to spend more; 1000 or more keeps the unfitted master.
+
 ## 6. UI recording (with consent)
 
 A reel explains the mechanism. A UI recording shows the real change working. When the change has a visual element (anything a user sees looks or behaves differently), offer a recording as well. It can sit beside a reel, or stand alone for a purely visual change that gets no diagram.

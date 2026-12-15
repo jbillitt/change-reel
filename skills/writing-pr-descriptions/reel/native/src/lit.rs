@@ -1,4 +1,5 @@
-use std::{error::Error, ops::Range, sync::mpsc};
+use std::sync::{mpsc, Arc, Mutex};
+use std::{error::Error, ops::Range};
 use wgpu::{util::DeviceExt, *};
 
 type Result<T> = std::result::Result<T, Box<dyn Error>>;
@@ -65,6 +66,21 @@ pub struct Light {
     pub bars: f32,
     /// Up to four practical lights: position, range, then linear colour times intensity.
     pub lamps: Vec<[f32; 7]>,
+    /// A drawn look over the lit picture; all zero is plain film.
+    pub outline: f32,
+    pub cel: f32,
+    pub palette: f32,
+    pub paper: f32,
+    /// Display-space (sRGB) colours: the outline ink and the palette's dark, middle and light stops.
+    pub ink: [f32; 3],
+    pub shade: [f32; 3],
+    pub mid: [f32; 3],
+    pub highlight: [f32; 3],
+    pub tilt: f32,
+    pub scanlines: f32,
+    pub ruled: f32,
+    pub halftone: f32,
+    pub misregister: f32,
 }
 
 impl Default for Light {
@@ -95,11 +111,24 @@ impl Default for Light {
             seed: 0.0,
             bars: 0.0,
             lamps: vec![],
+            outline: 0.0,
+            cel: 0.0,
+            palette: 0.0,
+            paper: 0.0,
+            ink: [0.08, 0.08, 0.09],
+            shade: [0.0; 3],
+            mid: [0.5; 3],
+            highlight: [1.0; 3],
+            tilt: 0.0,
+            scanlines: 0.0,
+            ruled: 0.0,
+            halftone: 0.0,
+            misregister: 0.0,
         }
     }
 }
 
-const CAMERA_FLOATS: usize = 124;
+const CAMERA_FLOATS: usize = 140;
 
 fn invert(m: &[f32; 16]) -> [f32; 16] {
     let mut inv = [0.0f32; 16];
@@ -159,6 +188,12 @@ fn camera_block(sample: &Sample, weight: f32, size: Extent3d) -> [f32; CAMERA_FL
         put(84 + i * 8, [lamp[0], lamp[1], lamp[2]], lamp[3]);
         put(88 + i * 8, [lamp[4], lamp[5], lamp[6]], 0.0);
     }
+    put(116, [l.outline, l.cel, l.palette], l.paper);
+    put(120, l.ink, l.tilt);
+    put(124, l.shade, 0.0);
+    put(128, l.mid, 0.0);
+    put(132, l.highlight, 0.0);
+    put(136, [l.scanlines, l.ruled, l.halftone], l.misregister);
     c
 }
 
@@ -180,29 +215,32 @@ impl Stage {
 }
 
 pub struct Renderer {
-    device: Device,
+    device: Arc<Device>,
     queue: Queue,
     size: Extent3d,
     pitch: u32,
     output: Texture,
-    readback: Buffer,
+    /// Readback buffers not in flight: a frame takes one, and its worker returns it after copying out.
+    spare: Arc<Mutex<Vec<Buffer>>>,
+    bytes: u64,
     shadow: TextureView,
     color: TextureView,
     depth: TextureView,
     resolved: TextureView,
     exposure: TextureView,
-    shadows: Stage,
     sky: Stage,
-    opaque: Stage,
     glass: Stage,
     accumulate: Stage,
     display: Stage,
     vertices: Buffer,
     camera: Buffer,
     objects: Buffer,
+    /// Every sample's camera and objects, uploaded once per frame and copied in before each sample's passes.
+    upload: Buffer,
+    /// The solid draw lists never change: recorded once, replayed every pass (shadow, then main).
+    bundles: [RenderBundle; 2],
     data: Vec<[f32; 28]>,
     draws: Vec<Draw>,
-    solid: Vec<u32>,
     transparent: Vec<u32>,
     moving: Vec<usize>,
 }
@@ -321,7 +359,6 @@ impl Renderer {
             data.len() as u64 * 112,
             BufferUsages::STORAGE | BufferUsages::COPY_DST,
         );
-        let readback = buffer(bytes, BufferUsages::MAP_READ | BufferUsages::COPY_DST);
         let size = Extent3d {
             width,
             height,
@@ -489,39 +526,63 @@ impl Renderer {
             ],
         );
 
+        let bundle = |stage: &Stage, colors: &[Option<TextureFormat>], samples| {
+            let mut b = device.create_render_bundle_encoder(&RenderBundleEncoderDescriptor {
+                label: None,
+                color_formats: colors,
+                depth_stencil: Some(RenderBundleDepthStencil {
+                    format: DEPTH,
+                    depth_read_only: false,
+                    stencil_read_only: true,
+                }),
+                sample_count: samples,
+                multiview: None,
+            });
+            b.set_pipeline(&stage.pipeline);
+            b.set_bind_group(0, &stage.group, &[]);
+            b.set_vertex_buffer(0, vertices.slice(..));
+            for &i in &solid {
+                b.draw(draws[i as usize].vertices.clone(), i..i + 1);
+            }
+            b.finish(&RenderBundleDescriptor { label: None })
+        };
+        let bundles = [bundle(&shadows, &[], 1), bundle(&opaque, &[Some(HDR)], MSAA)];
+        let upload = buffer(4, BufferUsages::COPY_SRC | BufferUsages::COPY_DST);
+
         Ok(Self {
-            device,
+            device: Arc::new(device),
             queue,
             size,
             pitch,
             output,
-            readback,
+            spare: Arc::default(),
+            bytes,
             shadow,
             color,
             depth,
             resolved,
             exposure,
-            shadows,
             sky,
-            opaque,
             glass,
             accumulate,
             display,
             vertices,
             camera,
             objects,
+            upload,
+            bundles,
             data,
             draws,
-            solid,
             transparent,
             moving,
         })
     }
 
-    pub fn render(&mut self, samples: &[Sample], rgba: &mut [u8]) -> Result<()> {
-        let row = self.size.width as usize * 4;
-        if samples.is_empty() || rgba.len() != row * self.size.height as usize {
-            return Err("expected temporal samples and a full RGBA frame".into());
+    /// Queues a frame and returns at once. The queue runs frames in order, so the next frame can be
+    /// encoded while this one is still on the GPU; only the readback buffer is per frame.
+    pub fn submit(&mut self, samples: &[Sample]) -> Result<Pending> {
+        if samples.is_empty() {
+            return Err("expected temporal samples".into());
         }
         if samples
             .iter()
@@ -529,21 +590,45 @@ impl Renderer {
         {
             return Err("each sample requires a model per moving mesh and a glow per mesh".into());
         }
+        let pooled = self.spare.lock().map_err(|_| "readback pool poisoned")?.pop();
+        let readback = pooled.unwrap_or_else(|| {
+            self.device.create_buffer(&BufferDescriptor {
+                label: None,
+                size: self.bytes,
+                usage: BufferUsages::MAP_READ | BufferUsages::COPY_DST,
+                mapped_at_creation: false,
+            })
+        });
+        let camera_bytes = CAMERA_FLOATS as u64 * 4;
+        let stride = camera_bytes + self.data.len() as u64 * 112;
+        if self.upload.size() < stride * samples.len() as u64 {
+            self.upload = self.device.create_buffer(&BufferDescriptor {
+                label: None,
+                size: stride * samples.len() as u64,
+                usage: BufferUsages::COPY_SRC | BufferUsages::COPY_DST,
+                mapped_at_creation: false,
+            });
+        }
+        let mut upload: Vec<u8> = Vec::with_capacity((stride * samples.len() as u64) as usize);
+        // One encoder and one submit per frame: commands run in order, so each sample copies its own
+        // camera and objects in just before its passes.
+        let mut encoder = self.device.create_command_encoder(&Default::default());
         for (index, sample) in samples.iter().enumerate() {
             if sample.light.lamps.len() > 4 {
                 return Err("a sample takes at most four lamps".into());
             }
             let camera = camera_block(sample, 1.0 / samples.len() as f32, self.size);
-            self.queue
-                .write_buffer(&self.camera, 0, bytemuck::cast_slice(&camera));
+            upload.extend_from_slice(bytemuck::cast_slice(&camera));
             for (k, &i) in self.moving.iter().enumerate() {
                 self.data[i][..16].copy_from_slice(&sample.models[k]);
             }
             for (object, glow) in self.data.iter_mut().zip(&sample.glow) {
                 object[24] = *glow;
             }
-            self.queue
-                .write_buffer(&self.objects, 0, bytemuck::cast_slice(&self.data));
+            upload.extend_from_slice(bytemuck::cast_slice(&self.data));
+            let at = index as u64 * stride;
+            encoder.copy_buffer_to_buffer(&self.upload, at, &self.camera, 0, camera_bytes);
+            encoder.copy_buffer_to_buffer(&self.upload, at + camera_bytes, &self.objects, 0, stride - camera_bytes);
             // Projected w is view-space depth for a WebGL perspective camera.
             let depth = |i: &u32| {
                 let [x, y, z] = self.draws[*i as usize].center;
@@ -557,7 +642,6 @@ impl Renderer {
             };
             self.transparent
                 .sort_by(|a, b| depth(b).total_cmp(&depth(a)));
-            let mut encoder = self.device.create_command_encoder(&Default::default());
             let fog = linear(sample.light.horizon);
             self.geometry(&mut encoder, true, fog);
             self.geometry(&mut encoder, false, fog);
@@ -577,7 +661,7 @@ impl Renderer {
                 encoder.copy_texture_to_buffer(
                     self.output.as_image_copy(),
                     ImageCopyBuffer {
-                        buffer: &self.readback,
+                        buffer: &readback,
                         layout: ImageDataLayout {
                             offset: 0,
                             bytes_per_row: Some(self.pitch),
@@ -587,26 +671,23 @@ impl Renderer {
                     self.size,
                 );
             }
-            self.queue.submit(Some(encoder.finish()));
         }
-        let slice = self.readback.slice(..);
+        self.queue.write_buffer(&self.upload, 0, &upload);
+        let submitted = Some(self.queue.submit(Some(encoder.finish())));
         let (tx, rx) = mpsc::channel();
-        slice.map_async(MapMode::Read, move |result| {
+        readback.slice(..).map_async(MapMode::Read, move |result| {
             let _ = tx.send(result);
         });
-        self.device.poll(Maintain::Wait);
-        rx.recv()??;
-        {
-            let mapped = slice.get_mapped_range();
-            for (dst, src) in rgba
-                .chunks_exact_mut(row)
-                .zip(mapped.chunks_exact(self.pitch as usize))
-            {
-                dst.copy_from_slice(&src[..row]);
-            }
-        }
-        self.readback.unmap();
-        Ok(())
+        Ok(Pending {
+            device: self.device.clone(),
+            spare: self.spare.clone(),
+            buffer: Some(readback),
+            index: submitted.ok_or("no frame submitted")?,
+            mapped: rx,
+            row: self.size.width as usize * 4,
+            pitch: self.pitch as usize,
+            len: self.size.width as usize * self.size.height as usize * 4,
+        })
     }
 
     fn geometry(&self, encoder: &mut CommandEncoder, shadow: bool, fog: [f32; 3]) {
@@ -643,13 +724,10 @@ impl Renderer {
             self.sky.bind(&mut pass);
             pass.draw(0..3, 0..1);
         }
-        pass.set_vertex_buffer(0, self.vertices.slice(..));
-        let first = if shadow { &self.shadows } else { &self.opaque };
-        first.bind(&mut pass);
-        for &i in &self.solid {
-            pass.draw(self.draws[i as usize].vertices.clone(), i..i + 1);
-        }
+        pass.execute_bundles(std::iter::once(&self.bundles[usize::from(!shadow)]));
         if !shadow && !self.transparent.is_empty() {
+            // A bundle leaves the pass with no state bound.
+            pass.set_vertex_buffer(0, self.vertices.slice(..));
             self.glass.bind(&mut pass);
             for &i in &self.transparent {
                 pass.draw(self.draws[i as usize].vertices.clone(), i..i + 1);
@@ -676,5 +754,42 @@ impl Renderer {
         });
         stage.bind(&mut pass);
         pass.draw(0..3, 0..1);
+    }
+}
+
+/// A frame on its way back from the GPU. Waiting needs no lock on the renderer.
+pub struct Pending {
+    device: Arc<Device>,
+    spare: Arc<Mutex<Vec<Buffer>>>,
+    buffer: Option<Buffer>,
+    index: SubmissionIndex,
+    mapped: mpsc::Receiver<std::result::Result<(), BufferAsyncError>>,
+    row: usize,
+    pitch: usize,
+    len: usize,
+}
+
+impl Pending {
+    pub fn wait(mut self, rgba: &mut [u8]) -> Result<()> {
+        if rgba.len() != self.len {
+            return Err("expected a full RGBA frame".into());
+        }
+        // Only this frame's work: frames queued after it keep the GPU busy meanwhile.
+        self.device.poll(Maintain::WaitForSubmissionIndex(self.index.clone()));
+        self.mapped.recv()??;
+        let buffer = self.buffer.take().ok_or("frame already read")?;
+        {
+            let mapped = buffer.slice(..).get_mapped_range();
+            if self.row == self.pitch {
+                rgba.copy_from_slice(&mapped[..rgba.len()]);
+            } else {
+                for (dst, src) in rgba.chunks_exact_mut(self.row).zip(mapped.chunks_exact(self.pitch)) {
+                    dst.copy_from_slice(&src[..self.row]);
+                }
+            }
+        }
+        buffer.unmap();
+        self.spare.lock().map_err(|_| "readback pool poisoned")?.push(buffer);
+        Ok(())
     }
 }

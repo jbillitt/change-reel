@@ -22,6 +22,12 @@ struct Camera {
     film: vec4f,      // grain, seed, letterbox, lamp count
     screen: vec4f,
     lamps: array<vec4f, 8>,
+    style: vec4f,     // outline, cel bands, palette mix, paper texture
+    ink: vec4f,       // outline colour, w = tilt-shift blur
+    shade: vec4f,     // palette: dark stop
+    mid: vec4f,       // palette: middle stop
+    light: vec4f,     // palette: light stop
+    pattern: vec4f,   // scanlines, ruled lines, halftone, misregistration
 }
 
 @group(0) @binding(0) var<storage, read> objects: array<Object>;
@@ -234,6 +240,36 @@ fn accumulate(@builtin(position) pos: vec4f) -> @location(0) vec4f {
     return textureLoad(image, vec2i(pos.xy), 0) * camera.eye_weight.w;
 }
 
+fn tone(x: vec3f) -> vec3f {
+    let c = saturate((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14));
+    return pow(c, vec3f(1.0 / 2.2));
+}
+
+fn luma_at(p: vec2i, size: vec2i) -> f32 {
+    let x = textureLoad(image, clamp(p, vec2i(0), size - 1), 0).rgb * camera.key_color.w;
+    return dot(tone(x), vec3f(0.2126, 0.7152, 0.0722));
+}
+
+// Sobel on display luma: where the picture changes sharply, a drawn line goes.
+fn edge(p: vec2i, size: vec2i, r: i32) -> f32 {
+    let a = luma_at(p + vec2i(-r, -r), size);
+    let b = luma_at(p + vec2i(0, -r), size);
+    let c = luma_at(p + vec2i(r, -r), size);
+    let d = luma_at(p + vec2i(-r, 0), size);
+    let f = luma_at(p + vec2i(r, 0), size);
+    let g = luma_at(p + vec2i(-r, r), size);
+    let h = luma_at(p + vec2i(0, r), size);
+    let i = luma_at(p + vec2i(r, r), size);
+    let gx = (c + 2.0 * f + i) - (a + 2.0 * d + g);
+    let gy = (g + 2.0 * h + i) - (a + 2.0 * b + c);
+    return smoothstep(0.12, 0.42, length(vec2f(gx, gy)));
+}
+
+fn palette(l: f32) -> vec3f {
+    if l < 0.5 { return mix(camera.shade.rgb, camera.mid.rgb, smoothstep(0.0, 0.5, l)); }
+    return mix(camera.mid.rgb, camera.light.rgb, smoothstep(0.5, 1.0, l));
+}
+
 fn bright(p: vec2i, size: vec2i) -> vec3f {
     let c = textureLoad(image, clamp(p, vec2i(0), size - 1), 0).rgb * camera.key_color.w;
     return max(c - vec3f(0.9), vec3f(0.0));
@@ -258,10 +294,67 @@ fn display(@builtin(position) pos: vec4f) -> @location(0) vec4f {
         }
         x += glow * camera.centre.w * 0.06;
     }
+    if camera.ink.w > 0.0 {
+        // Tilt-shift: a box blur that grows towards the top and bottom of the frame.
+        let r = i32(camera.ink.w * 9.0 * smoothstep(0.12, 0.42, abs(uv.y)));
+        if r > 0 {
+            var sum = vec3f(0.0);
+            for (var k = -2; k <= 2; k++) {
+                for (var j = -2; j <= 2; j++) {
+                    sum += textureLoad(image, clamp(vec2i(pos.xy) + vec2i(j, k) * r, vec2i(0), size - 1), 0).rgb;
+                }
+            }
+            x = sum / 25.0 * camera.key_color.w;
+        }
+    }
     x *= falloff;
     // ACES filmic fit, then grade in display space.
-    var c = saturate((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14));
-    c = pow(c, vec3f(1.0 / 2.2));
+    var c = tone(x);
+    let p = vec2i(pos.xy);
+    let style = camera.style;
+    if style.y > 0.0 {
+        // Cel shading: hold the hue, step the brightness into flat bands.
+        let l = max(dot(c, vec3f(0.2126, 0.7152, 0.0722)), 0.001);
+        let banded = (floor(l * style.y) + 0.5) / style.y;
+        c = saturate(c * mix(1.0, banded / l, 0.85));
+    }
+    if style.z > 0.0 {
+        var l = dot(c, vec3f(0.2126, 0.7152, 0.0722));
+        if camera.pattern.z > 0.0 {
+            // Halftone: a 45-degree dot screen; dots grow as the ink gets darker.
+            let q = vec2f(pos.x + pos.y, pos.x - pos.y) * 0.7071 / 7.0;
+            let dist = length(fract(q) - 0.5);
+            let inkdot = 1.0 - smoothstep(0.0, 0.08, dist - sqrt(saturate(1.0 - l)) * 0.62);
+            l = mix(l, 1.0 - inkdot, camera.pattern.z);
+        }
+        var inked = palette(l);
+        if camera.pattern.w > 0.0 {
+            // Misregistration: the dark ink is printed a few pixels off.
+            let off = vec2i(i32(camera.pattern.w * 4.0), i32(camera.pattern.w * 2.0));
+            let l2 = luma_at(p + off, size);
+            inked = min(inked, mix(camera.shade.rgb, vec3f(1.0), smoothstep(0.15, 0.55, l2)) * 0.35 + inked * 0.65);
+        }
+        c = mix(c, inked, style.z);
+    }
+    if style.w > 0.0 {
+        // Paper: slow fibre blotches and fine tooth.
+        let fibre = noise(pos.xy * 0.035) * 0.6 + noise(pos.xy * 0.4) * 0.4;
+        c *= 1.0 - style.w * 0.12 * fibre;
+    }
+    if camera.pattern.y > 0.0 {
+        // Ruled lines, as on a notebook page: faint, on the light paper only.
+        let line = 1.0 - smoothstep(0.0, 1.2, abs(fract(pos.y / 38.0) * 38.0 - 19.0) - 0.4);
+        let l = dot(c, vec3f(0.2126, 0.7152, 0.0722));
+        c = mix(c, camera.ink.rgb, line * camera.pattern.y * 0.35 * smoothstep(0.55, 0.85, l));
+    }
+    if style.x > 0.0 {
+        let e = max(edge(p, size, 1), edge(p, size, 2) * 0.6);
+        c = mix(c, camera.ink.rgb, e * style.x);
+    }
+    if camera.pattern.x > 0.0 {
+        // CRT scanlines: every third row dimmer.
+        c *= 1.0 - camera.pattern.x * 0.55 * smoothstep(0.55, 0.95, fract(pos.y / 3.0));
+    }
     let luma = dot(c, vec3f(0.2126, 0.7152, 0.0722));
     let w = camera.grade.x;
     c += w * (vec3f(0.06, 0.02, -0.05) * smoothstep(0.35, 0.95, luma) + vec3f(-0.035, 0.0, 0.03) * (1.0 - smoothstep(0.05, 0.45, luma)));

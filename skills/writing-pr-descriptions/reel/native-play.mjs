@@ -2,7 +2,7 @@
 // Everything is a pure function of scene time, so the film seeks frame by frame.
 import { cueTime } from './direction.mjs';
 import { builder, character, dress, M, PROPS } from './native-cast.mjs';
-import { SETS, moodLight } from './native-sets.mjs';
+import { SETS, STYLES, moodLight } from './native-sets.mjs';
 import { multiply } from './motion.js';
 
 const { sin, cos, atan2, hypot, PI, max, min, abs, sqrt, floor, exp, tan } = Math;
@@ -34,7 +34,8 @@ const GAIT = { walk: [1.7, .5], run: [2.9, .95], waddle: [2.6, .3], hop: [2.2, .
 export const SIZES = { 'extreme-wide': [9, .45, 18], wide: [4.2, .5, 24], full: [1.3, .52, 35], medium: [.66, .72, 50], 'medium-close': [.44, .8, 65], close: [.28, .88, 85], 'extreme-close': [.11, .9, 100], insert: [1.7, .5, 65] };
 const ANGLES = { eye: [.06, 0], low: [-.26, 0], worm: [-.5, 0], high: [.48, 0], top: [1.3, 0], dutch: [.06, .2], 'dutch-low': [-.24, -.2], overhead: [1.5, 0] };
 const LIGHT_KEYS = ['key', 'key_color', 'rim', 'rim_color', 'ground', 'above', 'zenith', 'horizon', 'fog', 'sun', 'stars', 'studio', 'sky_reflect', 'exposure',
-  'bloom', 'warmth', 'contrast', 'saturation', 'vignette', 'grain'];
+  'bloom', 'warmth', 'contrast', 'saturation', 'vignette', 'grain', 'outline', 'cel', 'palette', 'paper', 'ink', 'shade', 'mid', 'highlight',
+  'tilt', 'scanlines', 'ruled', 'halftone', 'misregister'];
 
 export function play(sc, clock) {
   const P = sc.world.play;
@@ -47,6 +48,10 @@ export function play(sc, clock) {
   const aspect = P.aspect ?? set.aspect ?? 2.39;
   const bars = clamp((1 - (16 / 9) / aspect) / 2, 0, .3);
   const fps = clock.fps || 30, samples = P.samples ?? 4;
+  // The play takes the reel's look unless it names its own style.
+  const styleName = P.style ?? clock.look ?? 'studio';
+  if (!STYLES[styleName]) throw Error(`play.style: unknown "${styleName}"; use ${Object.keys(STYLES).join(', ')}`);
+  const { aperture: apertureScale = 1, ...style } = STYLES[styleName];
   if (![1, 2, 4, 8].includes(samples)) throw Error('play.samples must be 1, 2, 4 or 8');
 
   // ---------- entities ----------
@@ -417,7 +422,7 @@ export function play(sc, clock) {
     }
     return { eye, target, fov, roll, focus: hypot(...sub(focusAt, eye)), aperture: s.aperture ?? apertureFor(s), subj };
   }
-  const apertureFor = s => ({ 'extreme-close': .02, close: .03, 'medium-close': .03, medium: .028, full: .022, wide: .012, 'extreme-wide': .006, insert: .025 })[s.size || 'medium'] ?? .025;
+  const apertureFor = s => apertureScale * (({ 'extreme-close': .02, close: .03, 'medium-close': .03, medium: .028, full: .022, wide: .012, 'extreme-wide': .006, insert: .025 })[s.size || 'medium'] ?? .025);
   const shotAt = t => { let i = 0; while (i + 1 < shots.length && shots[i + 1].t0 <= t) i++; return i; };
   function rawPose(t) {
     const i = shotAt(t), s = shots[i];
@@ -455,6 +460,7 @@ export function play(sc, clock) {
 
   // ---------- light ----------
   const base = moodLight(P.mood || set.mood, P.sun && [P.sun.azimuth ?? P.sun[0], P.sun.elevation ?? P.sun[1]]);
+  Object.assign(base, Object.fromEntries(Object.entries(style).map(([k, v]) => [k, typeof v === 'string' ? hexRGB(v) : v])));
   Object.assign(base, Object.fromEntries(Object.entries(P.light || {}).map(([k, v]) => [k, typeof v === 'string' ? hexRGB(v) : v])));
   for (const l of lights) if (l.do === 'set') for (const [k, v] of Object.entries(l.light || {})) if (typeof v === 'string') l.light[k] = hexRGB(v);
   function lightAt(t, view) {

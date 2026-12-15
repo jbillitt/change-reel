@@ -5,7 +5,51 @@ use serde::Deserialize;
 use std::error::Error;
 use std::io::{self, BufRead, Write};
 use std::process::{Command, Stdio};
+use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
 use std::sync::{mpsc::sync_channel, Mutex};
+use std::time::Instant;
+
+// REEL_PROFILE=1 prints where the frame time went: waiting on the GPU lock, GPU work, 2D paint.
+static WAIT: AtomicU64 = AtomicU64::new(0);
+static GPU: AtomicU64 = AtomicU64::new(0);
+static PAINT2D: AtomicU64 = AtomicU64::new(0);
+static SUBMIT: AtomicU64 = AtomicU64::new(0);
+static WRITE: AtomicU64 = AtomicU64::new(0);
+static CONVERT: AtomicU64 = AtomicU64::new(0);
+
+/// RGBA to planar YUV 4:2:0, BT.709 limited range, in 16-bit fixed point. Chroma is the 2x2 mean.
+fn yuv420(rgba: &[u8], w: usize, h: usize) -> Vec<u8> {
+    let (cw, ch) = (w / 2, h / 2);
+    let mut out = vec![0u8; w * h + 2 * cw * ch];
+    let (luma, chroma) = out.split_at_mut(w * h);
+    let (us, vs) = chroma.split_at_mut(cw * ch);
+    let y = |r: i32, g: i32, b: i32| (16 + ((11966 * r + 40254 * g + 4064 * b + 32768) >> 16)) as u8;
+    for row in 0..ch {
+        let (top, bottom) = (&rgba[2 * row * w * 4..][..w * 4], &rgba[(2 * row + 1) * w * 4..][..w * 4]);
+        let (ytop, ybottom) = luma[2 * row * w..][..2 * w].split_at_mut(w);
+        for (x, (a, b)) in top.chunks_exact(8).zip(bottom.chunks_exact(8)).enumerate() {
+            let px = |p: &[u8], i: usize| (p[i] as i32, p[i + 1] as i32, p[i + 2] as i32);
+            let (p, q, s, t) = (px(a, 0), px(a, 4), px(b, 0), px(b, 4));
+            ytop[2 * x] = y(p.0, p.1, p.2);
+            ytop[2 * x + 1] = y(q.0, q.1, q.2);
+            ybottom[2 * x] = y(s.0, s.1, s.2);
+            ybottom[2 * x + 1] = y(t.0, t.1, t.2);
+            let (r, g, bl) = (p.0 + q.0 + s.0 + t.0, p.1 + q.1 + s.1 + t.1, p.2 + q.2 + s.2 + t.2);
+            let c = |v: i32| (128 + ((v + (1 << 17)) >> 18)).clamp(16, 240) as u8;
+            us[row * cw + x] = c(-6596 * r - 22189 * g + 28785 * bl);
+            vs[row * cw + x] = c(28785 * r - 26145 * g - 2639 * bl);
+        }
+    }
+    out
+}
+
+enum Done {
+    Png(Pixmap),
+    Raw(Vec<u8>),
+}
+fn add(c: &AtomicU64, t: Instant) {
+    c.fetch_add(t.elapsed().as_micros() as u64, Relaxed);
+}
 use std::{fs, path::Path, thread};
 use tiny_skia::*;
 use ttf_parser::{Face, GlyphId, OutlineBuilder, Tag};
@@ -21,6 +65,9 @@ struct Header {
     /// The encoder command, which reads raw RGBA frames from stdin. Empty writes PNG files instead.
     encode: Vec<String>,
     lint: bool,
+    /// Pipe planar YUV 4:2:0 (BT.709, limited range) instead of RGBA: 2.7x fewer bytes, and no swscale in FFmpeg.
+    #[serde(default)]
+    yuv: bool,
 }
 #[derive(Deserialize)]
 struct Frame {
@@ -147,15 +194,24 @@ fn paint_layer(
 ) -> Result<Pixmap> {
     let mut pix = Pixmap::new(W, H).unwrap();
     if let Some(id) = layer.world {
-        worlds
+        let t = Instant::now();
+        let mut world = worlds
             .get(id)
             .ok_or("unknown world")?
             .lock()
-            .map_err(|_| "the 3D renderer stopped")?
-            .render(&layer.samples, pix.data_mut())?;
+            .map_err(|_| "the 3D renderer stopped")?;
+        add(&WAIT, t);
+        let t = Instant::now();
+        // Hold the world only to queue the frame; the readback wait runs alongside other frames.
+        let pending = world.submit(&layer.samples)?;
+        drop(world);
+        add(&SUBMIT, t);
+        pending.wait(pix.data_mut())?;
+        add(&GPU, t);
     } else {
         pix.fill(color(&layer.bg)?);
     }
+    let t2d = Instant::now();
     let mut boxes: Vec<Rect> = vec![];
     let mut warnings = vec![];
     for op in layer.ops {
@@ -278,6 +334,7 @@ fn paint_layer(
         );
         eprintln!("snapshot: check text bounds at {},{}", rect.x(), rect.y());
     }
+    add(&PAINT2D, t2d);
     Ok(pix)
 }
 
@@ -421,6 +478,7 @@ fn main() -> Result<()> {
         .map(|meshes| Ok(Mutex::new(lit::Renderer::new(W, H, meshes)?)))
         .collect::<Result<Vec<_>>>()?;
     let frames = lines.collect::<io::Result<Vec<_>>>()?;
+    let encoding = !header.encode.is_empty();
     let paint = |line: &str| -> Result<Pixmap> {
         let frame: Frame = serde_json::from_str(line)?;
         let mut layers = frame.layers.into_iter();
@@ -453,7 +511,17 @@ fn main() -> Result<()> {
                 let (frames, paint) = (&frames, &paint);
                 scope.spawn(move || {
                     for line in frames.iter().skip(n).step_by(workers) {
-                        if send.send(paint(line).map_err(|e| e.to_string())).is_err() {
+                        let done = paint(line).map(|pix| match (encoding, header.yuv) {
+                            (false, _) => Done::Png(pix),
+                            (true, false) => Done::Raw(pix.take()),
+                            (true, true) => {
+                                let t = Instant::now();
+                                let raw = yuv420(pix.data(), W as usize, H as usize);
+                                add(&CONVERT, t);
+                                Done::Raw(raw)
+                            }
+                        });
+                        if send.send(done.map_err(|e| e.to_string())).is_err() {
                             break;
                         }
                     }
@@ -462,19 +530,62 @@ fn main() -> Result<()> {
             })
             .collect();
         for i in 0..frames.len() {
-            let pix = queues[i % workers].recv()??;
-            match &mut pipe {
-                Some(pipe) => pipe.write_all(pix.data())?,
-                None => pix.save_png(Path::new(&format!("{i:04}.png")))?,
+            match (queues[i % workers].recv()??, &mut pipe) {
+                (Done::Raw(bytes), Some(pipe)) => {
+                    let tw = Instant::now();
+                    pipe.write_all(&bytes)?;
+                    add(&WRITE, tw);
+                }
+                (Done::Png(pix), _) => pix.save_png(Path::new(&format!("{i:04}.png")))?,
+                (Done::Raw(_), None) => unreachable!("raw frames are only made for an encoder"),
             }
         }
         Ok(())
     })?;
     drop(pipe);
+    if std::env::var_os("REEL_PROFILE").is_some() {
+        let ms = |c: &AtomicU64| c.load(Relaxed) / 1000;
+        eprintln!("profile: lock wait {} ms, submit {} ms, gpu+readback {} ms, 2d {} ms, convert {} ms (summed over {} workers); pipe write {} ms", ms(&WAIT), ms(&SUBMIT), ms(&GPU), ms(&PAINT2D), ms(&CONVERT), workers, ms(&WRITE));
+    }
     match encoder.map(|mut e| e.wait()).transpose()? {
         Some(status) if !status.success() => {
             Err(format!("the encoder stopped with {status}").into())
         }
         _ => Ok(()),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::yuv420;
+
+    // Reference BT.709 limited-range values for 8-bit primaries.
+    #[test]
+    fn converts_primaries_to_bt709_limited_range() {
+        for (rgb, want) in [
+            ([255u8, 255, 255], [235u8, 128, 128]),
+            ([0, 0, 0], [16, 128, 128]),
+            ([255, 0, 0], [63, 102, 240]),
+            ([0, 255, 0], [173, 42, 26]),
+            ([0, 0, 255], [32, 240, 118]),
+        ] {
+            let rgba: Vec<u8> = (0..4).flat_map(|_| [rgb[0], rgb[1], rgb[2], 255]).collect();
+            let out = yuv420(&rgba, 2, 2);
+            assert_eq!(&out[..4], &[want[0]; 4], "luma of {rgb:?}");
+            for (got, want) in [(out[4], want[1]), (out[5], want[2])] {
+                assert!(got.abs_diff(want) <= 1, "chroma of {rgb:?}: got {got}, want {want}");
+            }
+        }
+    }
+
+    #[test]
+    fn chroma_is_the_mean_of_each_two_by_two_block() {
+        // Left block all white, right block all black: one chroma sample each, luma per pixel.
+        let px = |v: u8| [v, v, v, 255];
+        let row: Vec<u8> = [px(255), px(255), px(0), px(0)].concat();
+        let rgba = [row.clone(), row].concat();
+        let out = yuv420(&rgba, 4, 2);
+        assert_eq!(&out[..8], &[235, 235, 16, 16, 235, 235, 16, 16]);
+        assert_eq!(&out[8..], &[128, 128, 128, 128]);
     }
 }

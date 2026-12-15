@@ -180,3 +180,21 @@ export const SETS = {
     return { mood: 'golden', extent: 18 };
   }
 };
+
+// The reel's look, laid over a lit play: drawn lines, flat bands, an ink palette and print patterns.
+// Keys go to the renderer's grade (see lit.rs Light); colours are display-space hex. `aperture` scales depth of field.
+export const STYLES = {
+  studio: {},
+  gnome95: {},
+  blueprint: { palette: 1, shade: '#0a2550', mid: '#1c4a8a', highlight: '#3f72b8', outline: 1, ink: '#f2f7ff', ruled: .5, vignette: .3 },
+  paper: { cel: 3, paper: 1.1, outline: .8, ink: '#3a2618', warmth: .6, saturation: 1.2, contrast: .25 },
+  iso: { cel: 3, outline: .6, ink: '#2a2e3a', saturation: 1.4, contrast: .3, vignette: .1 },
+  riso: { palette: 1, shade: '#2340c8', mid: '#ff4fa3', highlight: '#f6f1e7', halftone: .65, misregister: .6, paper: .4 },
+  terminal: { palette: 1, shade: '#010402', mid: '#031a0b', highlight: '#0b4f22', scanlines: .7, bloom: 1.2, outline: 1, ink: '#7dffa0', vignette: 1.2 },
+  ink: { palette: .85, shade: '#24201c', mid: '#a69e8c', highlight: '#f5efe0', outline: 1, ink: '#16120f', cel: 3, paper: .6 },
+  dusk: { palette: .9, shade: '#030409', mid: '#0c1020', highlight: '#2a3658', outline: 1, ink: '#9cd0ff', bloom: .8, vignette: .8 },
+  notebook: { palette: .75, shade: '#22337a', mid: '#b9c3e3', highlight: '#f7f8fc', outline: .95, ink: '#1f3a9a', cel: 2, ruled: .9, paper: .35 },
+  whiteboard: { palette: .6, shade: '#2a2a2a', mid: '#e4e4e2', highlight: '#ffffff', outline: 1, ink: '#151515', cel: 2, saturation: 1.6, vignette: 0 },
+  infographic: { cel: 2, outline: 1, ink: '#111111', saturation: 1.6, contrast: .45, vignette: 0 },
+  diorama: { tilt: 1, warmth: .6, vignette: .9, bloom: .4, contrast: .1, aperture: 2.2 }
+};

@@ -65,6 +65,7 @@ export function validate(spec) {
   }
   need(spec.tone === undefined || TONES.includes(spec.tone), 'tone', 'must be default or humour');
   need(spec.seed === undefined || ['string', 'number'].includes(typeof spec.seed), 'seed', 'must be a string or number');
+  need(spec.maxMB === undefined || (typeof spec.maxMB === 'number' && spec.maxMB > 0), 'maxMB', 'must be a positive number of megabytes (GitHub takes 10 on free plans, 100 on paid)');
   for (const k of ['coldOpen', 'chapters']) need(spec[k] === undefined || typeof spec[k] === 'boolean', k, 'must be true or false');
   if ((spec.scenes || []).some((s) => s.type === 'frame'))
     need(spec.scenario && str(spec.scenario.world), 'scenario', 'a reel with frame scenes records its dealt world: "scenario": { "world", "telling", "design" } (node reel/pick-scenario.mjs)');
