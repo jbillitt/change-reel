@@ -1,0 +1,98 @@
+{
+  "title": "The vault job",
+  "pr": "prices: cache the price list for five minutes",
+  "hook": "One break-in, a thousand reads.",
+  "coldOpen": false,
+  "chapters": false,
+  "look": "studio",
+  "scenario": { "world": "heist", "telling": "caper", "design": "play" },
+  "music": { "style": "funk" },
+  "scenes": [
+    {
+      "type": "frame",
+      "id": "vault",
+      "voice": "bf_emma",
+      "hold": 1.2,
+      "world": {
+        "play": {
+          "set": "vault",
+          "cast": [
+            { "id": "boss", "kind": "robot", "at": [-2.6, 1.8], "face": 150, "outfit": "#2e3440", "voice": "am_adam" },
+            { "id": "sparky", "kind": "robot", "at": [2.2, 2.6], "face": -120, "outfit": "#d6a23a", "eyeColour": "#ff9a3c", "voice": "bf_isabella" }
+          ],
+          "props": [
+            { "id": "safe", "kind": "vault", "at": [0, -4.3] },
+            { "id": "laser1", "kind": "laser", "at": [0, -1.4], "width": 7, "lift": 0.5 },
+            { "id": "laser2", "kind": "laser", "at": [0, -2.2], "width": 7, "lift": 1.1 },
+            { "id": "upstairs", "kind": "crate", "at": [4.6, 3.2] },
+            { "id": "copy", "kind": "parcel", "at": [4.6, 0.8, 3.2], "colour": "#e6c27a", "hidden": true },
+            { "id": "requests", "kind": "envelope", "count": 36, "layout": "pile", "at": [6.2, 3.6], "base": 4, "item": 0.45,
+              "appear": { "at": { "line": 3, "word": "next" }, "until": { "line": 3, "end": true, "offset": 0.3 }, "curve": "exponential", "mode": "pop" } }
+          ],
+          "action": [
+            { "at": { "line": 0, "word": "request" }, "who": "boss", "do": "sneak", "to": [-0.6, -0.6] },
+            { "at": { "line": 0, "word": "vault" }, "who": "safe", "do": "spin", "turns": 2, "for": 1.2 },
+            { "at": { "line": 0, "word": "same" }, "who": "safe", "do": "open" },
+            { "at": { "line": 1, "word": "wheel" }, "who": "boss", "do": "turn", "face": 180 },
+            { "at": { "line": 1, "word": "every" }, "who": "boss", "do": "look", "target": "camera" },
+            { "at": { "line": 1, "word": "every" }, "who": "boss", "do": "sigh" },
+            { "at": { "line": 2 }, "who": "safe", "do": "close" },
+            { "at": { "line": 2 }, "who": "sparky", "do": "point", "target": "upstairs" },
+            { "at": { "line": 2, "word": "copy" }, "who": "boss", "do": "double-take", "target": "sparky" },
+            { "at": { "line": 3, "word": "did" }, "who": "copy", "do": "pop" },
+            { "at": { "line": 3, "word": "first" }, "who": "safe", "do": "open", "for": 0.6 },
+            { "at": { "line": 3, "word": "next" }, "who": "safe", "do": "close", "for": 0.4 },
+            { "at": { "line": 3, "word": "next" }, "who": "boss", "do": "walk", "to": [2.6, 1.6] },
+            { "at": { "line": 4 }, "who": "boss", "do": "turn", "face": "sparky" },
+            { "at": { "line": 4 }, "who": "boss", "do": "think", "for": 1.6 },
+            { "at": { "line": 5 }, "who": "sparky", "do": "turn", "face": "boss" },
+            { "at": { "line": 5, "word": "expires" }, "who": "copy", "do": "vanish" },
+            { "at": { "line": 5, "word": "break" }, "who": "safe", "do": "spin", "turns": 2, "for": 1 },
+            { "at": { "line": 5, "word": "again" }, "who": "safe", "do": "open" },
+            { "at": { "line": 5, "word": "again" }, "who": "sparky", "do": "shrug" },
+            { "at": { "line": 6, "word": "live" }, "who": "boss", "do": "nod" }
+          ],
+          "shots": [
+            { "at": 0, "on": "safe", "size": "wide", "lens": 24, "angle": "low", "move": "push" },
+            { "at": { "line": 0, "word": "crew" }, "on": "boss", "size": "full", "side": 150, "lens": 35, "move": "track" },
+            { "at": { "line": 1 }, "on": "boss", "size": "medium-close", "side": -15, "lens": 85 },
+            { "at": { "line": 1, "word": "lasers" }, "on": "laser1", "size": "insert", "side": 55, "lens": 65, "move": "drift" },
+            { "at": { "line": 1, "word": "every" }, "on": "boss", "size": "medium-close", "side": -10, "lens": 70, "move": "push" },
+            { "at": { "line": 2 }, "on": "sparky", "ots": "boss", "size": "medium", "lens": 50 },
+            { "at": { "line": 3 }, "on": "safe", "size": "full", "side": 25, "lens": 32, "move": "push" },
+            { "at": { "line": 3, "word": "next" }, "on": "upstairs", "size": "full", "side": -35, "lens": 40, "move": "pull", "aimY": 0.8 },
+            { "at": { "line": 4 }, "on": "boss", "size": "medium-close", "side": -25, "lens": 70 },
+            { "at": { "line": 5 }, "on": "sparky", "size": "medium", "side": -40, "lens": 50 },
+            { "at": { "line": 5, "word": "break" }, "on": "safe", "size": "wide", "lens": 28, "angle": "low", "move": "push" },
+            { "at": { "line": 6 }, "on": ["boss", "sparky"], "size": "full", "lens": 32, "from": [-2.5, 1.4, 6.5], "move": "drift" }
+          ],
+          "titles": [
+            { "kind": "location", "at": 0.3, "until": { "line": 0, "end": true }, "text": "THE VAULT. 02:14.", "sub": "primary database, eu-west" },
+            { "kind": "tag", "at": { "line": 0, "word": "same" }, "until": { "line": 0, "end": true }, "on": "safe", "text": "SELECT * FROM prices", "lift": -1.2 },
+            { "kind": "tag", "at": { "line": 3, "word": "did" }, "until": { "line": 3, "end": true, "offset": 0.3 }, "on": "copy", "text": "cache: prices", "lift": 0.4 },
+            { "kind": "count", "at": { "line": 3, "word": "next" }, "until": { "line": 4 }, "from": 1, "to": 1000, "for": 2, "sub": "reads from the copy", "x": 1830, "y": 150 },
+            { "kind": "tag", "at": { "line": 5, "word": "timer" }, "until": { "line": 5, "end": true, "offset": 0.4 }, "on": "upstairs", "text": "ttl: 300s", "lift": 0.6 },
+            { "kind": "statement", "at": { "line": 6 }, "until": { "line": 6, "end": true, "offset": 0.6 }, "text": ["Fewer break-ins.", "Prices up to 5 minutes stale."], "accent": ["fewer", "stale"], "size": 64 }
+          ],
+          "samples": 8
+        }
+      },
+      "lines": [
+        { "say": "Every request, the crew broke into the vault for the same price list." },
+        { "who": "boss", "say": "Wheel. Door. Lasers. Every single time.", "pause": 0.3 },
+        { "who": "sparky", "say": "What if we kept a copy upstairs?", "pause": 0.5 },
+        { "say": "So they did. The first request opens the vault. The next thousand read the copy.", "pause": 0.5 },
+        { "who": "boss", "say": "And when the prices change?", "pause": 0.3 },
+        { "who": "sparky", "say": "The copy expires on a timer. Then we break in again.", "pause": 0.4 },
+        { "say": "Fewer break-ins, for prices up to five minutes old. The crew could live with that.", "pause": 0.4 }
+      ]
+    },
+    {
+      "type": "card",
+      "transition": "dip",
+      "text": "Break in once. Read the copy.",
+      "sub": "A read-through cache with a five-minute expiry.",
+      "start_here": "prices/cache.ts"
+    }
+  ]
+}

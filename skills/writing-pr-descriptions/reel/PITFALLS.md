@@ -18,6 +18,11 @@ Mistakes that real reels made. Read this before you write a frame, and add to it
 - **An annotation lands on the wrong side.** Its 3D point is behind the camera. Keep anchors in front of it for the whole shot.
 - **Tags laid side by side run into each other.** They share one width. Size each tag to its own text.
 
+- **A play shot shows a wall, a streaked smear or plain paper.** A `side` angle swung the camera through a wall (the office has walls at x = -9 and z = -6). Place the eye with `from` when the subject stands near a wall.
+- **An actor who moves on a cut is not in the new shot.** A shot frames its subject when it starts, so an actor that jumps at the same instant is framed where they were. Move them during the previous shot, out of its view, and aim the new shot at a point: `"on": [x, y, z], "aimY": 0`.
+- **A long walk swallows a later move.** A walk lasts its distance over 1.35 m/s, and a move that starts while it runs is lost. Give the walk `"for"` so it ends before the next move.
+- **A crowd of props lands on the floor beside the furniture.** `layout` lays out at ground level. Place each prop on a surface with an `[x, y, z]` `at`.
+
 ## Layout
 
 - **Text sits under the captions.** Captions are drawn in the bottom 165 pixels. Keep content above them, or set `"captions": false` on the scene.
@@ -30,4 +35,6 @@ Mistakes that real reels made. Read this before you write a frame, and add to it
 - **A limiter makes the mix louder.** FFmpeg's `alimiter` lifts its output back to full scale unless `level=0`.
 - **A long FFmpeg filter graph breaks the Windows command line** (32,000 characters). The build moves any graph over 6,000 characters into a file.
 - **Reel files appear in the skill folder.** They were written beside the skill. Write them beside the PR body in a scratch folder; generated files belong in the build folder.
-- **The renderer gets slower after a change.** Raw frames are about 8 MB each. Never pass them through Node: the Rust binary feeds FFmpeg itself.
+- **The renderer gets slower after a change.** Raw frames are about 8 MB each. Never pass them through Node: the Rust binary feeds FFmpeg itself, as 4:2:0 converted on its workers. `REEL_PROFILE=1` prints where the frame time went.
+- **A reel is refused by GitHub.** Videos over 10 MB are refused on free plans. The build fits every reel to 9.5 MB; raise `maxMB` only for a paid-plan repository.
+- **A checklist panel shows another PR's checks.** Give `"native": "check"` its own `checks`; the build refuses one without.

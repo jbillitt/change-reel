@@ -1,0 +1,85 @@
+{
+  "title": "One seat left",
+  "pr": "booking: lock the seat while it is checked and booked",
+  "hook": "Two riders, one seat.",
+  "coldOpen": false,
+  "chapters": false,
+  "look": "studio",
+  "scenario": { "world": "western", "telling": "standoff", "design": "play" },
+  "music": { "style": "fighter" },
+  "scenes": [
+    {
+      "type": "frame",
+      "id": "standoff",
+      "voice": "am_michael",
+      "hold": 1.2,
+      "world": {
+        "play": {
+          "set": "desert",
+          "mood": "noon",
+          "cast": [
+            { "id": "cody", "kind": "cowboy", "at": [-4, 0.5], "face": 90, "voice": "am_adam", "hatColour": "#2a2420", "skin": "#c8946a" },
+            { "id": "jesse", "kind": "cowboy", "at": [4, 0.5], "face": -90, "voice": "bm_george", "outfit": "#6a7a5a", "hatColour": "#d8c8a8", "hair": "#b0703a" },
+            { "id": "sheriff", "kind": "cowboy", "at": [9, -3], "face": -90, "outfit": "#2a2a30", "hatColour": "#1a1a1e", "hold": "sign" }
+          ],
+          "props": [
+            { "id": "seat", "kind": "chair", "at": [0, -3.4], "colour": "#7a2a22" }
+          ],
+          "action": [
+            { "at": { "line": 1 }, "who": "cody", "do": "look", "target": "seat" },
+            { "at": { "line": 2 }, "who": "jesse", "do": "look", "target": "seat" },
+            { "at": { "line": 3, "word": "both" }, "who": "cody", "do": "run", "to": [-0.15, -3.3], "face": 0, "for": 0.9 },
+            { "at": { "line": 3, "word": "both" }, "who": "jesse", "do": "run", "to": [0.15, -3.3], "face": 0, "for": 0.9 },
+            { "at": { "line": 3, "word": "booked" }, "who": ["cody", "jesse"], "do": "sit" },
+            { "at": { "line": 3, "word": "neither" }, "who": "cody", "do": "double-take", "target": "jesse" },
+            { "at": { "line": 3, "word": "neither", "offset": 0.2 }, "who": "jesse", "do": "double-take", "target": "cody" },
+            { "at": { "line": 5 }, "who": "sheriff", "do": "walk", "to": [1.6, -3.4], "face": -90 },
+            { "at": { "line": 5, "word": "holds" }, "who": ["cody", "jesse"], "do": "stand" },
+            { "at": { "line": 5, "word": "holds", "offset": 0.4 }, "who": "jesse", "do": "walk", "to": [-1.8, -1.6] },
+            { "at": { "line": 5, "word": "books" }, "who": "cody", "do": "sit" },
+            { "at": { "line": 5, "word": "waits" }, "who": "jesse", "do": "look", "target": "camera" },
+            { "at": { "line": 6 }, "who": "jesse", "do": "bow" },
+            { "at": { "line": 7, "word": "polite" }, "who": "sheriff", "do": "nod" }
+          ],
+          "shots": [
+            { "at": 0, "on": ["cody", "jesse"], "size": "wide", "lens": 32, "angle": "low", "move": "push" },
+            { "at": { "line": 1 }, "on": "cody", "frame": 0.42, "aimY": 0.88, "lens": 135, "side": 0, "move": "push" },
+            { "at": { "line": 2 }, "on": "jesse", "frame": 0.42, "aimY": 0.88, "lens": 135, "side": 0, "move": "push" },
+            { "at": { "line": 3 }, "on": "seat", "size": "wide", "lens": 28, "angle": "low", "side": 0 },
+            { "at": { "line": 3, "word": "neither" }, "on": "seat", "frame": 2.4, "aimY": 1.0, "lens": 50, "side": 0, "move": "dolly-zoom" },
+            { "at": { "line": 4 }, "on": "seat", "size": "wide", "lens": 40, "side": 0, "move": "push" },
+            { "at": { "line": 5, "word": "lock" }, "on": "sheriff", "size": "full", "lens": 45, "angle": "low", "side": -20, "move": "track" },
+            { "at": { "line": 5, "word": "waits" }, "on": "jesse", "size": "medium-close", "lens": 70, "from": [-1.1, 1.6, 2.2] },
+            { "at": { "line": 7 }, "on": ["cody", "jesse", "sheriff"], "size": "extreme-wide", "lens": 28, "move": "crane-up" }
+          ],
+          "titles": [
+            { "kind": "location", "at": 0.3, "until": { "line": 0, "end": true }, "text": "DRY GULCH. 12:00.", "sub": "booking service" },
+            { "kind": "tag", "at": { "line": 0, "word": "seat" }, "until": { "line": 2, "end": true }, "on": "seat", "text": "seats_left = 1", "lift": 0.2 },
+            { "kind": "stamp", "at": { "line": 3, "word": "neither" }, "until": { "line": 3, "end": true, "offset": 0.4 }, "text": "Double booked", "y": 760 },
+            { "kind": "statement", "at": { "line": 4, "word": "check" }, "until": { "line": 4, "end": true, "offset": 0.4 }, "text": ["Check.", "Gap.", "Act."], "accent": ["gap"], "size": 88 },
+            { "kind": "tag", "at": { "line": 5, "word": "lock" }, "until": { "line": 6, "end": true }, "on": "sheriff", "text": "lock(seat)", "lift": 0.25 },
+            { "kind": "tag", "at": { "line": 7, "word": "booking" }, "until": { "line": 7, "end": true, "offset": 1 }, "on": "seat", "text": "bookings = 1", "lift": 0.3 }
+          ],
+          "samples": 8
+        }
+      },
+      "lines": [
+        { "say": "High noon. One seat left on the stagecoach." },
+        { "who": "cody", "say": "Seat's free.", "pause": 0.6 },
+        { "who": "jesse", "say": "Seat's free.", "pause": 0.4 },
+        { "say": "Both checked. Both booked. Neither saw the other.", "pause": 0.3 },
+        { "say": "That is a race condition: check, then act, with a gap in between.", "pause": 0.6 },
+        { "say": "The fix is a lock. Whoever holds it checks and books in one go. The other one waits.", "pause": 0.3 },
+        { "who": "jesse", "say": "After you.", "pause": 0.5 },
+        { "say": "One seat. One booking. A very polite town.", "pause": 0.4 }
+      ]
+    },
+    {
+      "type": "card",
+      "transition": "dip",
+      "text": "Check and book, under one lock.",
+      "sub": "No gap, no double booking.",
+      "start_here": "booking/reserve.ts"
+    }
+  ]
+}

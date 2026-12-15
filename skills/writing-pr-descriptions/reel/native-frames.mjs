@@ -17,16 +17,29 @@ function cue(sc, index, word, fraction) {
   return sc.start + (sc.end - sc.start) * (index + fraction) / count;
 }
 
-function wall(p, light, table) {
-  p.rect(0, 0, 1920, 1080, '#24170f');
-  for (let i = 14; i > 0; --i) p.circle(light, 220, 80 * i, '#d4884010');
+// Panel colours. The diorama keeps the sorting office's browns and felt; every other look draws its panels from its
+// own palette, so a cut from a play into the code or the checklist stays in the reel's world.
+const OFFICE = { wall: '#24170f', glow: '#d4884010', rail: '#996541', wood: '#68432e', table: felt, grain: '#24170f38', stitch: '#f2d79a80',
+  frame: '#5a3a24', cork: '#b88a57', fleck: '#5a3a2430', card: paper, ink, label: '#7a5a3c', rule: '#d9564a', pin: red, shine: '#ff8a7a',
+  stamp: felt, knob: '#c9b79a', title: paper, kicker: '#e8c79a', bad: red };
+function kit(p, look) {
+  if (!look || look === 'diorama') return OFFICE;
+  const { bg, ink, muted, accent, panel, good, bad } = p.theme;
+  return { wall: bg, glow: accent + '0a', rail: accent, wood: accent + '24', table: accent + '24', grain: muted + '2a', stitch: accent + '66',
+    frame: muted, cork: panel, fleck: muted + '1c', card: panel, ink, label: muted, rule: accent, pin: bad, shine: bad,
+    stamp: good, knob: muted, title: ink, kicker: accent, bad };
+}
+
+function wall(p, light, table, k = OFFICE) {
+  p.rect(0, 0, 1920, 1080, k.wall);
+  for (let i = 14; i > 0; --i) p.circle(light, 220, 80 * i, k.glow);
   if (!table) return;
   const wood = table > 500;
-  p.rect(0, table - 15, 1920, 16, '#996541');
-  p.rect(0, table, 1920, 1080 - table, wood ? '#68432e' : felt);
+  p.rect(0, table - 15, 1920, 16, k.rail);
+  p.rect(0, table, 1920, 1080 - table, wood ? k.wood : k.table);
   for (let i = -18; i <= 18; i++) {
-    if (wood) p.line(960 + i * 56, table, 960 + i * 104, 1080, 3, '#24170f38');
-    else p.rect(15 + i * 54 + 960, table + 18, 30, 3, '#f2d79a80');
+    if (wood) p.line(960 + i * 56, table, 960 + i * 104, 1080, 3, k.grain);
+    else p.rect(15 + i * 54 + 960, table + 18, 30, 3, k.stitch);
   }
   for (let i = 0; i < 6; i++) p.rect(0, table, 1920, 8 + 9 * i, '#0000000e');
 }
@@ -92,34 +105,43 @@ function bookend(p, sc, t, spec) {
   });
 }
 
-function check(p, sc, t) {
-  wall(p, 960, 330);
+function check(p, sc, t, look) {
+  const k = kit(p, look);
+  wall(p, 960, 330, k);
   const a = rise(t, sc.vstart + .05), title = rise(t, cue(sc, 0, 'review', .06) - .2);
-  p.group(76 + 20 * a, 84, 1, a, () => p.text('BEFORE YOU APPROVE', 0, 0, 26, '#e8c79a', bold));
-  p.group(96, 130 + 30 * (1 - title), 1, title, () => p.text('Three things to check', 0, 0, 94, paper, bold));
-  const tags = [
-    ['off', 'Flag off', 'Resizes take the old', 'address again'],
-    ['crop', 'Crop', 'Still posted to the BFF,', 'unchanged'],
-    ['errors', 'Errors', 'A failed resize still', 'shows a toast'],
-  ];
-  tags.forEach(([word, name, first, second], i) => {
-    const at = cue(sc, 0, word, [.28, .36, .7][i]), drop = rise(t, at - .2, .6);
-    p.group(110 + i * 600, 425 + [0, 20, -5][i] - 120 * (1 - drop), 1, drop, () => {
+  p.group(76 + 20 * a, 84, 1, a, () => p.text('BEFORE YOU APPROVE', 0, 0, 26, k.kicker, bold));
+  const checks = sc.checks;
+  p.group(96, 130 + 30 * (1 - title), 1, title, () => p.text(`${['One thing', 'Two things', 'Three things'][checks.length - 1]} to check`, 0, 0, 94, k.title, bold));
+  const left = (1920 - (checks.length * 600 - 100)) / 2;
+  checks.forEach(({ word, name, detail }, i) => {
+    const [first, second = ''] = wrap(detail, 24);
+    const at = cue(sc, 0, word.toLowerCase(), (i + 1) / (checks.length + 1)), drop = rise(t, at - .2, .6);
+    p.group(left + i * 600, 425 + [0, 20, -5][i] - 120 * (1 - drop), 1, drop, () => {
       p.rect(28, 19, 488, 364, '#00000040', 32);
-      p.poly([[40, 0], [500, 0], [500, 364], [40, 364], [0, 324], [0, 40]], paper);
-      p.circle(34, 182, 17, '#c9b79a');
-      p.circle(34, 182, 12, felt);
-      p.text(`0${i + 1}`, 72, 38, 25, '#7a5a3c', bold);
-      p.text(name, 72, 76, 62, ink, bold);
-      p.text(first, 72, 165, 31, ink);
-      p.text(second, 72, 204, 31, ink);
+      p.poly([[40, 0], [500, 0], [500, 364], [40, 364], [0, 324], [0, 40]], k.card);
+      p.circle(34, 182, 17, k.knob);
+      p.circle(34, 182, 12, k.stamp);
+      p.text(`0${i + 1}`, 72, 38, 25, k.label, bold);
+      p.text(name, 72, 76, 62, k.ink, bold);
+      p.text(first, 72, 165, 31, k.ink);
+      p.text(second, 72, 204, 31, k.ink);
       stamp(p, 362, 300, rise(t, at + .25, .2), () => {
-        p.rect(-110, -32, 220, 64, felt, 8);
-        p.rect(-105, -27, 210, 54, paper, 4);
-        p.text('CHECKED', 0, -20, 34, felt, center);
+        p.rect(-110, -32, 220, 64, k.stamp, 8);
+        p.rect(-105, -27, 210, 54, k.card, 4);
+        p.text('CHECKED', 0, -20, 34, k.stamp, center);
       });
     });
   });
+}
+
+// Greedy word wrap into at most two lines; the card has room for no more.
+function wrap(text, width) {
+  const lines = [''];
+  for (const w of text.split(/\s+/)) {
+    const last = lines.length - 1, next = lines[last] ? `${lines[last]} ${w}` : w;
+    if (next.length <= width || !lines[last] || last === 1) lines[last] = next; else lines.push(w);
+  }
+  return lines;
 }
 
 function station(p, [x, y], name, subtitle, draw) {
@@ -248,35 +270,36 @@ function diff(block) {
   return rows;
 }
 
-function board(p, sc, t) {
-  wall(p, 640);
+function board(p, sc, t, look) {
+  const k = kit(p, look);
+  wall(p, 640, 0, k);
   const checks = cue(sc, 0, 'checks', .2), picks = cue(sc, 0, 'picks', .7);
   const block = sc.blocks?.find(b => b.block === 'code-diff');
   const rows = block ? diff(block) : [];
   const routing = block?.states[1].includes('postResizeImage') && block.states[1].includes('saveImage');
   const title = rise(t, sc.vstart + .1);
   p.group(96, 42 + 24 * (1 - title), 1, title, () =>
-    p.text(routing ? 'The sorting rule, in the saga' : 'The change', 0, 0, 68, paper, bold));
-  p.rect(60, 150, 1800, 760, '#5a3a24', 14);
-  p.rect(78, 168, 1764, 724, '#b88a57', 6);
-  for (let i = 0; i < 170; i++) p.circle(84 + i * 709 % 1744, 175 + i * i * 37 % 710, 3, '#5a3a2430');
+    p.text(routing ? 'The sorting rule, in the saga' : 'The change', 0, 0, 68, k.title, bold));
+  p.rect(60, 150, 1800, 760, k.frame, 14);
+  p.rect(78, 168, 1764, 724, k.cork, 6);
+  for (let i = 0; i < 170; i++) p.circle(84 + i * 709 % 1744, 175 + i * i * 37 % 710, 3, k.fleck);
   function pin(y, h, at, label, draw) {
     const a = rise(t, at);
     p.group(1290, y - 40 * (1 - a), 1, a, () => {
       p.rect(9, 16, 495, h, '#00000040');
-      p.rect(0, 0, 495, h, paper);
-      p.text(label, 30, 24, 27, '#7a5a3c', bold);
-      p.line(0, 70, 495, 70, 2, '#d9564a');
+      p.rect(0, 0, 495, h, k.card);
+      p.text(label, 30, 24, 27, k.label, bold);
+      p.line(0, 70, 495, 70, 2, k.rule);
       draw();
-      p.circle(248, 1, 13, red);
-      p.circle(244, -3, 5, '#ff8a7a');
+      p.circle(248, 1, 13, k.pin);
+      p.circle(244, -3, 5, k.shine);
     });
   }
   if (block) pin(230, 268, checks - .15, 'THE HUNK', () => {
     const added = rows.filter(row => row.sign === '+').length;
     const removed = rows.filter(row => row.sign === '-').length;
-    p.text('+' + Math.round(added * rise(t, checks, .6)), 30, 85, 140, ink, { ...bold, maxWidth: 240 });
-    p.text('−' + removed, 288, 131, 92, red, { ...bold, maxWidth: 180 });
+    p.text('+' + Math.round(added * rise(t, checks, .6)), 30, 85, 140, k.ink, { ...bold, maxWidth: 240 });
+    p.text('−' + removed, 288, 131, 92, k.bad, { ...bold, maxWidth: 180 });
   });
   if (routing) pin(560, 235, picks - .2, 'SORTING RULE', () => {
     ['postResizeImage(id)', 'saveImage, as before'].forEach((text, i) => {
@@ -391,8 +414,8 @@ export function frame(p, sc, t, spec = {}) {
   switch (sc.native) {
     case 'open': case 'close': bookend(p, sc, t, spec); break;
     case 'letter': letter(p, sc, t); break;
-    case 'check': check(p, sc, t); break;
-    case 'code': board(p, sc, t); break;
+    case 'check': check(p, sc, t, spec.look); break;
+    case 'code': board(p, sc, t, spec.look); break;
     case 'bells':
       // The native world pass paints bells; only composite its code overlays.
       if (!sc.blocks?.length) throw new Error('Render bells through the native world pass');

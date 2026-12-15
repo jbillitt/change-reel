@@ -104,6 +104,11 @@
       "type": "frame",
       "id": "check",
       "native": "check",
+      "checks": [
+        { "word": "off", "name": "Flag off", "detail": "Resizes take the old address again" },
+        { "word": "crop", "name": "Crop", "detail": "Still posted to the BFF, unchanged" },
+        { "word": "errors", "name": "Errors", "detail": "A failed resize still shows a toast" }
+      ],
       "voice": "bm_george",
       "transition": "push",
       "hold": 0.6,

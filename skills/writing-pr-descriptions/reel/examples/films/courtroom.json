@@ -1,0 +1,80 @@
+{
+  "title": "The court versus the checkout flag",
+  "pr": "checkout: ship the new flow behind a flag at 1%",
+  "hook": "The flag stands trial.",
+  "coldOpen": false,
+  "chapters": false,
+  "look": "studio",
+  "scenario": { "world": "courtroom", "telling": "courtroom drama", "design": "play" },
+  "music": { "style": "rocksteady" },
+  "scenes": [
+    {
+      "type": "frame",
+      "id": "trial",
+      "voice": "bm_george",
+      "hold": 1.2,
+      "world": {
+        "play": {
+          "set": "courtroom",
+          "mood": "interior",
+          "cast": [
+            { "id": "judge", "kind": "judge", "at": [0, 0.8, -4.6], "voice": "bm_george", "hold": "gavel" },
+            { "id": "prosecutor", "kind": "person", "at": [-2.4, 0.9], "face": -25, "outfit": "#2a2a34", "hair": "#8a3a2a", "hairStyle": "bun", "voice": "af_nova" },
+            { "id": "defence", "kind": "person", "at": [1.4, 0.9], "face": -10, "outfit": "#4a4a3a", "tie": "#2a4a8a", "hair": "#cfcfc8", "build": "round", "voice": "am_michael", "hold": "clipboard" },
+            { "id": "gallery", "kind": "person", "count": 6, "layout": "grid", "cols": 3, "at": [-3.6, 3.6], "spread": 1.3, "face": 180, "outfit": "#5a6a7a" }
+          ],
+          "props": [
+            { "id": "flag", "kind": "flag", "at": [3.6, 1.1, -1.6], "scale": 0.5, "colour": "#2a9a6a" }
+          ],
+          "action": [
+            { "at": 0, "who": "gallery", "do": "sit" },
+            { "at": { "line": 1, "word": "turned" }, "who": "prosecutor", "do": "point", "target": "flag" },
+                        { "at": { "line": 2, "word": "percent" }, "who": "defence", "do": "wave", "for": 0.9 },
+            { "at": { "line": 4, "word": "off" }, "who": "flag", "do": "sink", "to": -1.5, "for": 0.6 },
+            { "at": { "line": 4, "word": "seconds" }, "who": "defence", "do": "glance", "for": 0.9 },
+            { "at": { "line": 5 }, "who": "prosecutor", "do": "slump", "for": 1.6 },
+            { "at": { "line": 6, "word": "job" }, "who": "judge", "do": "nod" },
+            { "at": { "line": 6, "word": "monday" }, "who": "flag", "do": "rise", "to": 0, "for": 0.8 }
+          ],
+          "shots": [
+            { "at": 0, "on": "judge", "size": "wide", "lens": 28, "side": 0, "move": "push" },
+            { "at": { "line": 1 }, "on": "prosecutor", "size": "medium", "lens": 50, "side": 30 },
+            { "at": { "line": 1, "word": "errors" }, "on": "flag", "lens": 45, "from": [6, 2.3, 2.6] },
+            { "at": { "line": 2 }, "on": "defence", "size": "medium-close", "lens": 60, "side": -25 },
+            { "at": { "line": 3 }, "on": "judge", "size": "medium", "lens": 40, "side": 5 },
+            { "at": { "line": 4 }, "on": "defence", "size": "medium", "lens": 50, "side": -30 },
+            { "at": { "line": 4, "word": "off" }, "on": "flag", "lens": 45, "from": [6, 2.3, 2.6] },
+            { "at": { "line": 5 }, "on": "prosecutor", "size": "medium-close", "lens": 70, "side": 15 },
+            { "at": { "line": 6 }, "on": "judge", "size": "medium", "lens": 45, "side": -5, "move": "push" },
+            { "at": { "line": 6, "word": "monday" }, "on": [3.6, 2.1, -1.6], "aimY": 0, "lens": 45, "from": [6, 2.3, 2.6] }
+          ],
+          "titles": [
+            { "kind": "location", "at": 0.3, "until": { "line": 0, "end": true }, "text": "THE HIGH COURT OF RELEASES.", "sub": "the case of checkout_v2" },
+            { "kind": "tag", "at": { "line": 1, "word": "errors" }, "until": { "line": 2, "end": true }, "on": "flag", "text": "checkout_v2: on, 1%", "lift": 0.1 },
+            { "kind": "count", "at": { "line": 1, "word": "errors" }, "until": { "line": 1, "end": true, "offset": 0.4 }, "from": 0, "to": 312, "for": 1.2, "sub": "checkout errors", "colour": "#ff7a5a", "x": 1830, "y": 150 },
+            { "kind": "tag", "at": { "line": 4, "word": "off" }, "until": { "line": 5, "end": true }, "on": "flag", "text": "checkout_v2: off", "lift": 0.1 },
+            { "kind": "stamp", "at": { "line": 6, "word": "job" }, "until": { "line": 6, "word": "monday" }, "text": "Case dismissed", "y": 300 },
+            { "kind": "tag", "at": { "line": 6, "word": "monday", "offset": 0.4 }, "until": { "line": 6, "end": true, "offset": 0.8 }, "on": "flag", "text": "checkout_v2: on, 1%", "lift": 0.1 }
+          ],
+          "samples": 8
+        }
+      },
+      "lines": [
+        { "who": "judge", "say": "The court will now hear the case against the new checkout flag." },
+        { "who": "prosecutor", "say": "On Friday it was turned on, and checkout errors rose within minutes.", "pause": 0.3 },
+        { "who": "defence", "say": "For one percent of shoppers, your honour. Not everyone.", "pause": 0.4 },
+        { "who": "judge", "say": "And when the errors rose?", "pause": 0.3 },
+        { "who": "defence", "say": "Someone turned it off. Checkout went back to the old path in seconds, with no deploy.", "pause": 0.3 },
+        { "who": "prosecutor", "say": "No further questions.", "pause": 0.6 },
+        { "who": "judge", "say": "Then the flag did its job. Fix the bug, and try one percent again on Monday.", "pause": 0.4 }
+      ]
+    },
+    {
+      "type": "card",
+      "transition": "dip",
+      "text": "One percent first. Off in seconds.",
+      "sub": "A flag limits the damage; it does not fix the bug.",
+      "start_here": "checkout/flags.ts"
+    }
+  ]
+}

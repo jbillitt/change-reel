@@ -65,9 +65,10 @@ export function validate(spec) {
   }
   need(spec.tone === undefined || TONES.includes(spec.tone), 'tone', 'must be default or humour');
   need(spec.seed === undefined || ['string', 'number'].includes(typeof spec.seed), 'seed', 'must be a string or number');
+  need(spec.maxMB === undefined || (typeof spec.maxMB === 'number' && spec.maxMB > 0), 'maxMB', 'must be a positive number of megabytes (GitHub takes 10 on free plans, 100 on paid)');
   for (const k of ['coldOpen', 'chapters']) need(spec[k] === undefined || typeof spec[k] === 'boolean', k, 'must be true or false');
   if ((spec.scenes || []).some((s) => s.type === 'frame'))
-    need(spec.scenario && str(spec.scenario.world), 'scenario', 'a reel with frame scenes records its dealt world: "scenario": { "world", "telling", "design" } (node reel/pick-scenario.mjs)');
+    need(spec.scenario && str(spec.scenario.world), 'scenario', 'a reel with frame scenes records its dealt world: "scenario": { "world", "telling", "set" } (node reel/pick-scenario.mjs)');
   need(Array.isArray(spec.scenes) && spec.scenes.length > 0, 'scenes', 'required non-empty array');
   const frameIds = new Set();
   (spec.scenes || []).forEach((s, i) => {
@@ -80,10 +81,36 @@ export function validate(spec) {
       need(typeof s.id === 'string' && /^[a-z][a-z0-9-]{0,40}$/.test(s.id) && !frameIds.has(s.id), `${p}.id`, 'required, unique, lower-case letters, digits and hyphens');
       frameIds.add(s.id);
       need(s.src === undefined, `${p}.src`, 'HTML frames ended in 2.0: draw it with layers, a world or code blocks, or a native scene');
-      need(str(s.native) || s.world?.objects?.length || s.layers?.length || s.blocks?.length, p, 'a frame needs native, world, layers or blocks');
+      need(str(s.native) || s.world?.objects?.length || s.world?.play || s.layers?.length || s.blocks?.length, p, 'a frame needs native, world, layers or blocks');
       const lines = s.lines || [];
       need(Array.isArray(lines), `${p}.lines`, 'must be an array');
-      lines.forEach((l, j) => need(str(l.say), `${p}.lines[${j}].say`, 'required string'));
+      if (s.native === 'check') {
+        // The reviewer's checklist panel: each card drops on its word in the first line.
+        const said = (lines[0]?.say || '').toLowerCase().match(/[a-z0-9-]+/g) || [];
+        need(Array.isArray(s.checks) && s.checks.length >= 1 && s.checks.length <= 3, `${p}.checks`, 'a check panel needs 1-3 checks: [{ word, name, detail }]');
+        (Array.isArray(s.checks) ? s.checks : []).forEach((c, k) => {
+          need(str(c?.word) && said.includes(c.word.toLowerCase()), `${p}.checks[${k}].word`, 'must be a word spoken in lines[0]');
+          need(str(c?.name) && c.name.length <= 14, `${p}.checks[${k}].name`, 'required, at most 14 characters');
+          need(str(c?.detail) && c.detail.length <= 48, `${p}.checks[${k}].detail`, 'required, at most 48 characters (two lines on the card)');
+        });
+      }
+      const actors = new Map((s.world?.play?.cast || []).map((c) => [c.id, c]));
+      if (s.world?.play) {
+        const play = s.world.play, ids = new Set();
+        for (const [k, list] of [['cast', play.cast], ['props', play.props]]) (list || []).forEach((c, j) => {
+          need(typeof c.id === 'string' && /^[a-z][a-z0-9-]*$/.test(c.id) && !ids.has(c.id), `${p}.world.play.${k}[${j}].id`, 'required, unique, lower-case');
+          ids.add(c.id);
+        });
+        need(Array.isArray(play.shots) && play.shots.length > 0, `${p}.world.play.shots`, 'a play needs a shot list');
+      }
+      lines.forEach((l, j) => {
+        need(str(l.say), `${p}.lines[${j}].say`, 'required string');
+        need(l.pause === undefined || (typeof l.pause === 'number' && l.pause >= 0 && l.pause <= 6), `${p}.lines[${j}].pause`, 'seconds of silence before the line, 0-6');
+        if (l.who !== undefined) {
+          need(actors.has(l.who), `${p}.lines[${j}].who`, `unknown actor "${l.who}" in world.play.cast`);
+          need(VOICES.includes(actors.get(l.who)?.voice), `${p}.lines[${j}].who`, `cast "${l.who}" speaks, so give it a voice: ` + VOICES.join(', '));
+        }
+      });
       if (lines.length) need(VOICES.includes(s.voice), `${p}.voice`, 'must be one of ' + VOICES.join(', '));
       else need(typeof s.hold === 'number' && s.hold > 0, `${p}.hold`, 'a frame with no lines needs hold (seconds on screen)');
       const point = (v) => v === undefined || (Array.isArray(v) && v.length === 2 && Number.isInteger(v[0]) && v[0] >= 0 && v[0] < Math.max(1, lines.length) && v[1] >= 0 && v[1] <= 1);
@@ -297,7 +324,8 @@ async function main() {
     // Voice every line in one batch (one model load), then lay scenes end to end on the clock.
     const GAP = 0.15, INTRO = 0.4, OUTRO_PAD = 0.2;
     const voiceOf = (scene, line) => scene.type === 'cast' ? scene.cast.find((c) => c.id === line.who).voice
-      : scene.type === 'user' ? scene.persona.voice : scene.voice;
+      : scene.type === 'user' ? scene.persona.voice
+      : line.who && scene.world?.play ? scene.world.play.cast.find((c) => c.id === line.who).voice : scene.voice;
     const lines = spec.scenes.flatMap((s) => (s.lines || []).map((l) => ({ s, l })));
     lines.forEach((x, i) => { x.wav = join(proj, 'audio', `line${i}.wav`); });
     if (!silent && lines.length) {
@@ -336,6 +364,7 @@ async function main() {
       scene.start = t;
       t += INTRO;
       for (const line of scene.lines || []) {
+        t += line.pause || 0;
         let len = Math.max(1.6, line.say.split(/\s+/).length * 0.36);
         if (!silent) {
           len = duration(lines[n].wav);
@@ -487,12 +516,12 @@ async function main() {
     const stems = [voiceWav && { src: voiceWav }, kept.length && { src: 'audio/sfx.wav' }, musicIn && { src: 'audio/music.wav', volume: 0.3 }].filter(Boolean);
     render({ spec, bed, look, genres: HUMOUR.filter((g) => g !== 'traffic-news'), proj, out: resolve(outPath), total, clips: stems, snapAt, run, env });
     console.log(`reel: ${total}s, ${n} lines, look ${look} -> ${outPath}`);
-    // Log the world and design, so pick-scenario.mjs deals something else next time. Snapshots are drafts, not logged.
+    // Log the world, set and look, so pick-scenario.mjs deals something else next time. Snapshots are drafts, not logged.
     if (!snapAt && spec.scenario) {
       const hist = join(CACHE, 'history.json');
       let h = [];
       try { h = JSON.parse(readFileSync(hist, 'utf8')); } catch { h = []; }
-      h.push({ pr: spec.pr || spec.title, world: spec.scenario.world, telling: spec.scenario.telling, design: spec.scenario.design, at: new Date().toISOString() });
+      h.push({ pr: spec.pr || spec.title, world: spec.scenario.world, telling: spec.scenario.telling, set: spec.scenario.set, look: spec.look, at: new Date().toISOString() });
       writeFileSync(hist, JSON.stringify(h.slice(-50), null, 1));
     }
   } finally {

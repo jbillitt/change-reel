@@ -1,7 +1,7 @@
 // node --test reel/
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { budgetCues, sfxGain } from './build-reel.mjs';
+import { budgetCues, sfxGain, validate } from './build-reel.mjs';
 
 const names = (cues) => cues.map((c) => `${c.name}@${c.at}`);
 const quiet = (fn) => { const w = console.warn; console.warn = () => {}; try { return fn(); } finally { console.warn = w; } };
@@ -35,4 +35,14 @@ test('gain levels a file to -18 LUFS momentary and caps at 4', () => {
   assert.equal(sfxGain(0.5, -18), 0.5);
   assert.ok(Math.abs(sfxGain(1, -24) - 10 ** (6 / 20)) < 1e-9);
   assert.equal(sfxGain(1, -60), 4);
+});
+
+test('a checklist panel brings its own checks, each cued on a spoken word', () => {
+  const reel = (checks) => ({ title: 't', scenario: { world: 'w' }, scenes: [{ type: 'frame', id: 'check', native: 'check', voice: 'am_michael',
+    lines: [{ say: 'To review: the expiry and a miss.' }], ...(checks ? { checks } : {}) }] });
+  const errs = (checks) => validate(reel(checks)).filter((e) => e.includes('checks'));
+  assert.match(errs(undefined).join(), /needs 1-3 checks/);
+  assert.deepEqual(errs([{ word: 'expiry', name: 'Expiry', detail: 'Answers leave after five minutes' }]), []);
+  assert.match(errs([{ word: 'write', name: 'Writes', detail: 'Clear the cache' }]).join(), /spoken in lines\[0\]/);
+  assert.match(errs([{ word: 'miss', name: 'A miss', detail: 'x'.repeat(49) }]).join(), /at most 48/);
 });
