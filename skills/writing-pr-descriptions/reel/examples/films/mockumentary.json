@@ -367,8 +367,8 @@
                 "word": "importer"
               },
               "until": {
-                "line": 5,
-                "word": "big"
+                "line": 4,
+                "end": true
               },
               "on": "waiting-5",
               "text": "importer waits",

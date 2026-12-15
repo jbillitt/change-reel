@@ -1,0 +1,89 @@
+{
+  "title": "The last rites of parseDate",
+  "pr": "dates: remove the deprecated parseDate",
+  "hook": "The old parser is laid to rest.",
+  "coldOpen": false,
+  "chapters": false,
+  "look": "studio",
+  "scenario": { "world": "fantasy", "telling": "ceremony", "design": "lit 3D play" },
+  "music": { "style": "powermetal" },
+  "scenes": [
+    {
+      "type": "frame",
+      "id": "rites",
+      "voice": "bf_emma",
+      "hold": 1.4,
+      "world": {
+        "play": {
+          "set": "castle",
+          "mood": "torch",
+          "light": { "key": [-0.45, 0.6, 0.65], "key_color": [1.7, 1.05, 0.62] },
+          "cast": [
+            { "id": "wizard", "kind": "wizard", "at": [-1.7, -2.6], "face": 35, "voice": "bm_george" },
+            { "id": "knight", "kind": "knight", "at": [1.9, -2.2], "face": -35, "voice": "am_adam" },
+            { "id": "callers", "kind": "blob", "count": 4, "layout": "line", "at": [4.6, 0.6], "spread": 1.1, "face": -60, "colour": "#7a9ac8" },
+            { "id": "straggler", "kind": "blob", "at": [-4.4, 0.4], "face": 60, "colour": "#c87a9a" }
+          ],
+          "props": [
+            { "id": "plinth", "kind": "podium", "at": [0, -4] },
+            { "id": "parser", "kind": "book", "at": [0, 1.1, -4], "colour": "#6a2a7a" },
+            { "id": "pillars", "kind": "pillar", "count": 4, "layout": "line", "at": [0, -6.5], "spread": 4, "height": 4.5 },
+            { "id": "brazier", "kind": "orb", "at": [-3.4, 0, -4.8], "colour": "#ffb347" }
+          ],
+          "action": [
+            { "at": { "line": 1, "word": "american" }, "who": "knight", "do": "glance", "for": 0.9 },
+            { "at": { "line": 2 }, "who": "knight", "do": "turn", "face": "wizard" },
+            { "at": { "line": 3, "word": "moved" }, "who": "callers", "do": "hop", "by": [7, 2.5], "stagger": 0.25 },
+            { "at": { "line": 3, "word": "asks" }, "who": "wizard", "do": "nod" },
+            { "at": { "line": 4, "word": "last" }, "who": "straggler", "do": "waddle", "to": [-10, 3], "for": 3 },
+            { "at": { "line": 5 }, "who": "wizard", "do": "point", "target": "parser", "for": 1.4 },
+            { "at": { "line": 5, "word": "it" }, "who": "parser", "do": "glow", "to": 3, "for": 0.4 },
+            { "at": { "line": 5, "word": "it", "offset": 0.45 }, "who": "parser", "do": "vanish" },
+            { "at": { "line": 5, "word": "it", "offset": 0.45 }, "who": "lights", "do": "flash", "to": 2.5 },
+            { "at": { "line": 6 }, "who": "knight", "do": "look", "target": "camera" },
+            { "at": { "line": 7 }, "who": "wizard", "do": "turn", "face": "knight" },
+            { "at": { "line": 7, "word": "version" }, "who": "wizard", "do": "sigh" }
+          ],
+          "shots": [
+            { "at": 0, "on": "plinth", "size": "wide", "lens": 28, "side": 0, "move": "crane-down", "frame": 6 },
+            { "at": { "line": 1 }, "on": "wizard", "size": "medium-close", "lens": 60, "side": 15, "move": "push" },
+            { "at": { "line": 2 }, "on": "knight", "ots": "wizard", "size": "medium", "lens": 50 },
+            { "at": { "line": 3, "word": "moved" }, "on": "callers", "size": "wide", "lens": 32, "side": 50, "move": "track" },
+            { "at": { "line": 4 }, "on": "parser", "size": "insert", "lens": 65, "side": 20, "move": "push", "frame": 0.8 },
+            { "at": { "line": 4, "word": "last" }, "on": "straggler", "size": "full", "lens": 50, "side": 30, "move": "track" },
+            { "at": { "line": 5 }, "on": "wizard", "size": "medium", "lens": 32, "angle": "low", "side": 25 },
+            { "at": { "line": 5, "word": "it" }, "on": "plinth", "size": "full", "lens": 40, "side": 10, "aimY": 0.9 },
+            { "at": { "line": 6 }, "on": "knight", "size": "close", "lens": 85, "side": -10 },
+            { "at": { "line": 7 }, "on": "wizard", "size": "medium-close", "lens": 70, "side": 20 }
+          ],
+          "titles": [
+            { "kind": "title", "at": 0.4, "until": { "line": 0, "end": true }, "text": "The Last Rites of parseDate", "sub": "a solemn removal", "spaced": false, "size": 80 },
+            { "kind": "tag", "at": { "line": 1, "word": "parser" }, "until": { "line": 1, "end": true }, "on": "parser", "text": "parseDate('04/03') = April 3", "lift": 0.2 },
+            { "kind": "count", "at": { "line": 3, "word": "moved" }, "until": { "line": 3, "end": true, "offset": 0.3 }, "from": 41, "to": 0, "for": 1.6, "sub": "callers left", "x": 1830, "y": 150 },
+            { "kind": "tag", "at": { "line": 4, "word": "deprecated" }, "until": { "line": 4, "word": "last" }, "on": "parser", "text": "@deprecated since v3.0", "lift": 0.2 },
+            { "kind": "stamp", "at": { "line": 5, "word": "it", "offset": 0.5 }, "until": { "line": 5, "end": true, "offset": 0.4 }, "text": "Deleted", "y": 300 },
+            { "kind": "tag", "at": { "line": 7, "word": "version" }, "until": { "line": 7, "end": true, "offset": 0.8 }, "on": "wizard", "text": "git log -- dates/parseDate.ts", "lift": 0.3 }
+          ],
+          "samples": 8
+        }
+      },
+      "lines": [
+        { "say": "In the great hall, the kingdom gathers to retire a function." },
+        { "who": "wizard", "say": "For nine years, the old date parser served us faithfully. It also read every date the American way.", "pause": 0.3 },
+        { "who": "knight", "say": "And its callers, my lord?", "pause": 0.3 },
+        { "who": "wizard", "say": "Moved, every one, to the new parser. It asks which format you mean.", "pause": 0.3 },
+        { "say": "It was marked deprecated a year ago. Today the last caller left, so it can be deleted.", "pause": 0.3 },
+        { "who": "wizard", "say": "Remove it.", "pause": 0.5 },
+        { "who": "knight", "say": "Should we keep a copy, just in case?", "pause": 0.8 },
+        { "who": "wizard", "say": "That is what version control is for.", "pause": 0.4 }
+      ]
+    },
+    {
+      "type": "card",
+      "transition": "dip",
+      "text": "No callers left. Delete it.",
+      "sub": "History keeps the copy.",
+      "start_here": "dates/parse.ts"
+    }
+  ]
+}

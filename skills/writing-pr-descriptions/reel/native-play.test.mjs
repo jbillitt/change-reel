@@ -43,3 +43,10 @@ test('a close-up keeps the head in frame', () => {
   const v = i => head[0] * m[i] + head[1] * m[i + 4] + head[2] * m[i + 8] + m[i + 12];
   assert.ok(Math.abs(v(1) / v(3)) < .4, 'the head sits near the middle of frame');
 });
+
+test('a light change on a field the mood leaves unset stays a number', () => {
+  const sc = scene({ set: 'stage', cast: [{ id: 'ana', at: [0, 0] }], action: [{ at: 1, who: 'lights', do: 'set', for: 1, light: { exposure: .5 } }] });
+  const w = world(sc, clock);
+  const [s] = w.draw({ text() {}, rect() {}, group() {}, line() {}, circle() {} }, 1.5);
+  assert.ok(Number.isFinite(s.light.exposure) && s.light.exposure < 1 && s.light.exposure > .5);
+});

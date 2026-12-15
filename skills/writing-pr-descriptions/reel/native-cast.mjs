@@ -251,7 +251,7 @@ function hairdo(b, head, k) {
     case 'crown': part(head, 'cylinder', 'metal', '#e6b43c', [0, .4, 0], [.17, .12, .17]); for (let i = 0; i < 6; i++) part(head, 'lathe', 'metal', '#e6b43c', [.15 * cos(i * PI / 3), .46, .15 * sin(i * PI / 3)], [.035, .1, .035], undefined, 0, 'cone'); break;
     case 'chef': part(head, 'cylinder', 'cloth', '#fbfbf6', [0, .47, 0], [.18, .26, .18]); part(head, 'sphere', 'cloth', '#fbfbf6', [0, .62, 0], [.24, .12, .24]); break;
     case 'hard-hat': part(head, 'sphere', 'enamel', '#f3c623', [0, .3, 0], [.23, .15, .23]); brim(.27, .015, '#f3c623', 'enamel'); break;
-    case 'headset': part(head, 'torus', 'lacquer', '#222222', [0, .23, 0], [.27, .27, .27], [0, 0, PI / 2]); part(head, 'sphere', 'lacquer', '#222222', [-.21, .2, .03], [.05, .07, .07]); break;
+    case 'headset': for (let i = 0; i <= 8; i++) { const a = i * PI / 8; part(head, 'box', 'lacquer', '#222222', [.235 * cos(a), .21 + .235 * sin(a), -.02], [.035, .1, .05], [0, 0, a]); } for (const x of [-.22, .22]) part(head, 'sphere', 'lacquer', '#222222', [x, .2, 0], [.05, .08, .08]); part(head, 'box', 'lacquer', '#222222', [-.17, .1, .12], [.02, .02, .2], [0, -.6, 0]); break;
     case 'space': part(head, 'sphere', 'glass', '#dfefff', [0, .21, 0], [.32, .32, .32]); part(head, 'cylinder', 'metal', '#c9ced6', [0, -.04, 0], [.27, .06, .27]); break;
     default: throw Error(`Unknown hat "${hat}"`);
   }

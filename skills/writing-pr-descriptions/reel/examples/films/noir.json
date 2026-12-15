@@ -1,0 +1,78 @@
+{
+  "title": "The missing middle name",
+  "pr": "profile: render without a middle name",
+  "hook": "The value was never there.",
+  "coldOpen": false,
+  "chapters": false,
+  "look": "studio",
+  "scenario": { "world": "noir", "telling": "detective monologue", "design": "lit 3D play" },
+  "music": { "style": "jazz" },
+  "scenes": [
+    {
+      "type": "frame",
+      "id": "null",
+      "voice": "am_michael",
+      "hold": 1.4,
+      "world": {
+        "play": {
+          "set": "street",
+          "mood": "noir",
+          "cast": [
+            { "id": "detective", "kind": "detective", "at": [-3.4, 5.5], "face": 180, "hold": "magnifier", "hatColour": "#2a2622" },
+            { "id": "page", "kind": "robot", "at": [2.2, -1.5], "face": -20, "outfit": "#5a6a8a" },
+            { "id": "logs", "kind": "duck", "at": [4.5, 5], "face": -90, "voice": "af_sky" }
+          ],
+          "props": [
+            { "id": "file", "kind": "envelope", "at": [2.9, 0, -0.6] }
+          ],
+          "action": [
+            { "at": 0.4, "who": "detective", "do": "walk", "to": [-2.6, 3.2] },
+            { "at": { "line": 1, "word": "null" }, "who": "detective", "do": "look", "target": "page" },
+            { "at": { "line": 2, "word": "falls" }, "who": "page", "do": "fall", "dir": "back" },
+            { "at": { "line": 3 }, "who": "logs", "do": "waddle", "to": [0.6, 3.4], "for": 1.6 },
+            { "at": { "line": 3, "word": "logs" }, "who": "detective", "do": "turn", "face": "logs" },
+            { "at": { "line": 4 }, "who": "logs", "do": "look", "target": "detective" },
+            { "at": { "line": 4, "word": "null" }, "who": "logs", "do": "shrug" },
+            { "at": { "line": 5, "word": "check" }, "who": "page", "do": "get-up" },
+            { "at": { "line": 5, "word": "check" }, "who": "detective", "do": "point", "target": "page" },
+            { "at": { "line": 5, "word": "nothing" }, "who": "page", "do": "nod" },
+            { "at": { "line": 6, "word": "closed" }, "who": "detective", "do": "walk", "to": [-3.5, -7] },
+            { "at": { "line": 6, "word": "always" }, "who": "lights", "do": "flash", "to": 2.5 }
+          ],
+          "shots": [
+            { "at": 0, "on": "detective", "size": "full", "lens": 32, "angle": "dutch-low", "side": 200, "move": "track" },
+            { "at": { "line": 1 }, "on": "detective", "size": "close", "lens": 85, "angle": "dutch", "side": -25 },
+            { "at": { "line": 2 }, "on": "page", "size": "full", "lens": 40, "angle": "high", "side": 15 },
+            { "at": { "line": 3 }, "on": ["detective", "logs"], "size": "full", "lens": 40, "angle": "dutch" },
+            { "at": { "line": 4 }, "on": "logs", "size": "medium-close", "lens": 85, "angle": "low", "side": -20 },
+            { "at": { "line": 5 }, "on": "page", "size": "medium", "lens": 50, "side": 10, "move": "push" },
+            { "at": { "line": 6 }, "on": "detective", "size": "wide", "lens": 35, "from": [-1.2, 2.4, 8.5], "move": "track" }
+          ],
+          "titles": [
+            { "kind": "title", "at": 0.4, "until": { "line": 0, "end": true }, "text": "The Missing Middle Name", "sub": "a profile page mystery" },
+            { "kind": "tag", "at": { "line": 1, "word": "null" }, "until": { "line": 1, "end": true, "offset": 0.3 }, "on": "page", "text": "user.middleName = null", "lift": 0.3 },
+            { "kind": "stamp", "at": { "line": 2, "word": "falls" }, "until": { "line": 2, "end": true, "offset": 0.4 }, "text": "Crashed", "y": 300 },
+            { "kind": "tag", "at": { "line": 5, "word": "check" }, "until": { "line": 5, "end": true, "offset": 0.5 }, "on": "page", "text": "(middleName ?? '').toUpperCase()", "lift": 0.3 }
+          ],
+          "samples": 8
+        }
+      },
+      "lines": [
+        { "say": "The middle name. It was supposed to be there. It wasn't." },
+        { "say": "Some users don't have one. The field comes back null, and nobody checks.", "pause": 0.3 },
+        { "say": "The profile page tries to capitalise nothing, and falls over.", "pause": 0.2 },
+        { "say": "I asked the logs what they saw.", "pause": 0.3 },
+        { "who": "logs", "say": "Cannot read properties of null.", "pause": 0.5 },
+        { "say": "The fix: check before you touch it. No middle name, print nothing.", "pause": 0.4 },
+        { "say": "Case closed. In this town, there's always another null.", "pause": 0.3 }
+      ]
+    },
+    {
+      "type": "card",
+      "transition": "dip",
+      "text": "No middle name, no crash.",
+      "sub": "Check for null before you use it.",
+      "start_here": "profile/name.ts"
+    }
+  ]
+}

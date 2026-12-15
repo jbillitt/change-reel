@@ -462,7 +462,8 @@ export function play(sc, clock) {
     for (const l of lights) {
       if (l.at > t) continue;
       const u = smooth((t - l.at) / (l.for ?? .8));
-      if (l.do === 'set') for (const [k, v] of Object.entries(l.light || {})) L[k] = Array.isArray(v) ? mixv(L[k], v, u) : lerp(L[k], v, u);
+      // A field the mood leaves unset starts from its neutral value, not undefined.
+      if (l.do === 'set') for (const [k, v] of Object.entries(l.light || {})) { const from = L[k] ?? (k === 'exposure' ? 1 : v); L[k] = Array.isArray(v) ? mixv(from, v, u) : lerp(from, v, u); }
       else if (l.do === 'flash') { const f = exp(-9 * (t - l.at)) * (l.to ?? 3); L.exposure = (L.exposure ?? 1) * (1 + f); }
       else if (l.do === 'dim') L.exposure = lerp(L.exposure ?? 1, l.to ?? .2, u);
     }
@@ -540,6 +541,8 @@ function lettered(p, text, x, y, size, colour, o = {}) {
   p.text(text, x + k, y + k, size, '#00000066', o);
   p.text(text, x, y, size, colour, o);
 }
+// Rough advance widths of bold Archivo in ems; the renderer measures, the layout here cannot.
+const wordEm = w => [...w].reduce((s, ch) => s + (/[il.,:;'!|]/.test(ch) ? .28 : /[jtfr-]/.test(ch) ? .42 : /[mwMW]/.test(ch) ? .88 : /[A-Z]/.test(ch) ? .68 : .6), 0);
 function fade(t, a, z, inn = .6, out = .5) { return smooth((t - a) / inn) * smooth((z + out - t) / out); }
 const TITLE = {
   title(p, x, t) {
@@ -582,7 +585,7 @@ const TITLE = {
       let cx = left;
       for (const w of String(row).split(' ')) {
         const at = x.t0 + k++ * (x.stagger ?? .09), a = EASE.snap((t - at) / .5) * out;
-        const width = w.length * size * .52 + size * .28;
+        const width = wordEm(w) * size + size * .3;
         p.group(cx, top + r * size * 1.12 + 40 * (1 - a), 1, a, () => lettered(p, w, 0, 0, size, accent.has(w.toLowerCase().replace(/[^a-z0-9%-]/g, '')) ? x.colour || '#f2c230' : '#f4f2ee', { weight: 'bold' }));
         cx += width;
       }
@@ -623,9 +626,10 @@ const TITLE = {
     });
   },
   // A deliberately dull corporate slide, for the deck that breaks out of itself.
-  slide(p, x, t) {
-    const out = x.t1 ? EASE.in((t - x.t1) / .6) : 0;
-    p.group(960 * out * .1, 1080 * out, 1 - .1 * out, 1 - out, () => {
+  slide(p, x, t, m, { bars }) {
+    // Fit between the letterbox bars, so captions keep their dark band.
+    const out = x.t1 ? EASE.in((t - x.t1) / .6) : 0, k = (1 - 2 * bars) * (1 - .1 * out);
+    p.group(960 * (1 - k), bars * 1080 + 1080 * out, k, 1 - out, () => {
       p.rect(0, 0, 1920, 1080, '#ffffff');
       p.rect(0, 0, 1920, 150, '#2b4c9b');
       p.text(x.text, 90, 42, 66, '#ffffff', { maxWidth: 1700 });
