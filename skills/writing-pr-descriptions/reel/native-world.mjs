@@ -1,11 +1,13 @@
 import { direct, multiply, syncCue } from './motion.js';
 import { cueTime } from './direction.mjs';
+import { play } from './native-play.mjs';
 
 const { cos, sin, PI } = Math;
 const smooth = u => u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u);
 const materials = {
   metal: [1, .22, .2, 1, 0], lacquer: [0, .35, .8, 1, 0], enamel: [0, .3, .6, 1, 0],
-  matte: [0, .7, 0, 1, 0], paper: [0, .85, 0, 1, 0], glass: [0, .03, 1, .09, 0], wood: [0, .44, .4, 1, 1]
+  matte: [0, .7, 0, 1, 0], paper: [0, .85, 0, 1, 0], glass: [0, .03, 1, .09, 0], wood: [0, .44, .4, 1, 1],
+  cloth: [0, .92, 0, 1, 0], skin: [0, .55, .15, 1, 0], stone: [0, .95, 0, 1, 0], wet: [0, .18, .9, 1, 0]
 };
 
 export function model([x, y, z] = [0, 0, 0], [rx, ry, rz] = [0, 0, 0], [a, b, c] = [1, 1, 1]) {
@@ -49,7 +51,7 @@ function geometry({ shape, profile, color, material = 'matte', positions = [], n
       }
     }
   }
-  if (!/^#[\da-f]{6}$/i.test(color)) throw Error('3D color must be #rrggbb');
+  if (!/^#[\da-f]{6}$/i.test(color)) throw Error(`3D color must be #rrggbb, not ${color} (${shape})`);
   return { positions, normals, color: color.slice(1).match(/../g).map(n => parseInt(n, 16) / 255),
     metalness, roughness, clearcoat, opacity, wood };
 }
@@ -153,7 +155,31 @@ function bells(sc, clock) {
   return { objects, camera, labels, samples: 4, aperture: .055, headroom: 0 };
 }
 
+const round = (v, k = 1e4) => Math.round(v * k) / k;
+
+// A play: shared geometry per shape, scenery sent once, and light per sample.
+function staged(def) {
+  const cache = new Map(), meshes = [], moving = [];
+  def.objects.forEach((o, i) => {
+    const key = o.shape + (o.profile ? JSON.stringify(o.profile) : '');
+    const g = geometry(cache.has(key) ? { ...o, shape: 'mesh' } : o);
+    if (cache.has(key)) g.of = cache.get(key); else cache.set(key, i);
+    if (o.fixed) g.model = o.fixed.map(v => round(v, 1e5)); else moving.push(o);
+    meshes.push(g);
+  });
+  return { meshes, draw(p, time) {
+    const view = def.plan.pose(time);
+    def.labels?.(p, time, view.camera);
+    return def.plan.shutter(time).map((t, i) => {
+      const v = def.plan.pose(t, i);
+      return { camera: v.camera, eye: v.eye, models: moving.map(o => o.matrix(t).map(x => round(x))),
+        glow: def.objects.map(o => round(typeof o.glow === 'function' ? o.glow(t) : o.glow || 0, 1e3)), light: def.light(t, v) };
+    });
+  } };
+}
+
 export function world(sc, clock) {
+  if (sc.world?.play) return staged(play(sc, clock));
   const def = sc.native === 'bells' ? bells(sc, clock) : sc.world;
   function timed(key) {
     const at = cueTime(sc, key.at);

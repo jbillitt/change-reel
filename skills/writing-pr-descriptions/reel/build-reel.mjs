@@ -80,10 +80,26 @@ export function validate(spec) {
       need(typeof s.id === 'string' && /^[a-z][a-z0-9-]{0,40}$/.test(s.id) && !frameIds.has(s.id), `${p}.id`, 'required, unique, lower-case letters, digits and hyphens');
       frameIds.add(s.id);
       need(s.src === undefined, `${p}.src`, 'HTML frames ended in 2.0: draw it with layers, a world or code blocks, or a native scene');
-      need(str(s.native) || s.world?.objects?.length || s.layers?.length || s.blocks?.length, p, 'a frame needs native, world, layers or blocks');
+      need(str(s.native) || s.world?.objects?.length || s.world?.play || s.layers?.length || s.blocks?.length, p, 'a frame needs native, world, layers or blocks');
       const lines = s.lines || [];
       need(Array.isArray(lines), `${p}.lines`, 'must be an array');
-      lines.forEach((l, j) => need(str(l.say), `${p}.lines[${j}].say`, 'required string'));
+      const actors = new Map((s.world?.play?.cast || []).map((c) => [c.id, c]));
+      if (s.world?.play) {
+        const play = s.world.play, ids = new Set();
+        for (const [k, list] of [['cast', play.cast], ['props', play.props]]) (list || []).forEach((c, j) => {
+          need(typeof c.id === 'string' && /^[a-z][a-z0-9-]*$/.test(c.id) && !ids.has(c.id), `${p}.world.play.${k}[${j}].id`, 'required, unique, lower-case');
+          ids.add(c.id);
+        });
+        need(Array.isArray(play.shots) && play.shots.length > 0, `${p}.world.play.shots`, 'a play needs a shot list');
+      }
+      lines.forEach((l, j) => {
+        need(str(l.say), `${p}.lines[${j}].say`, 'required string');
+        need(l.pause === undefined || (typeof l.pause === 'number' && l.pause >= 0 && l.pause <= 6), `${p}.lines[${j}].pause`, 'seconds of silence before the line, 0-6');
+        if (l.who !== undefined) {
+          need(actors.has(l.who), `${p}.lines[${j}].who`, `unknown actor "${l.who}" in world.play.cast`);
+          need(VOICES.includes(actors.get(l.who)?.voice), `${p}.lines[${j}].who`, `cast "${l.who}" speaks, so give it a voice: ` + VOICES.join(', '));
+        }
+      });
       if (lines.length) need(VOICES.includes(s.voice), `${p}.voice`, 'must be one of ' + VOICES.join(', '));
       else need(typeof s.hold === 'number' && s.hold > 0, `${p}.hold`, 'a frame with no lines needs hold (seconds on screen)');
       const point = (v) => v === undefined || (Array.isArray(v) && v.length === 2 && Number.isInteger(v[0]) && v[0] >= 0 && v[0] < Math.max(1, lines.length) && v[1] >= 0 && v[1] <= 1);
@@ -297,7 +313,8 @@ async function main() {
     // Voice every line in one batch (one model load), then lay scenes end to end on the clock.
     const GAP = 0.15, INTRO = 0.4, OUTRO_PAD = 0.2;
     const voiceOf = (scene, line) => scene.type === 'cast' ? scene.cast.find((c) => c.id === line.who).voice
-      : scene.type === 'user' ? scene.persona.voice : scene.voice;
+      : scene.type === 'user' ? scene.persona.voice
+      : line.who && scene.world?.play ? scene.world.play.cast.find((c) => c.id === line.who).voice : scene.voice;
     const lines = spec.scenes.flatMap((s) => (s.lines || []).map((l) => ({ s, l })));
     lines.forEach((x, i) => { x.wav = join(proj, 'audio', `line${i}.wav`); });
     if (!silent && lines.length) {
@@ -336,6 +353,7 @@ async function main() {
       scene.start = t;
       t += INTRO;
       for (const line of scene.lines || []) {
+        t += line.pause || 0;
         let len = Math.max(1.6, line.say.split(/\s+/).length * 0.36);
         if (!silent) {
           len = duration(lines[n].wav);

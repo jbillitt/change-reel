@@ -1,0 +1,418 @@
+{
+  "title": "Derek, the job queue",
+  "pr": "jobs: cap in-flight jobs at 50",
+  "hook": "Derek has started saying not yet.",
+  "coldOpen": false,
+  "chapters": false,
+  "look": "studio",
+  "scenario": {
+    "world": "office-documentary",
+    "telling": "mockumentary",
+    "design": "lit 3D play"
+  },
+  "music": {
+    "style": "jazz"
+  },
+  "scenes": [
+    {
+      "type": "frame",
+      "id": "derek",
+      "voice": "bm_george",
+      "hold": 1.2,
+      "world": {
+        "play": {
+          "set": {
+            "kind": "office",
+            "desks": [
+              [
+                -4.5,
+                -2.5
+              ],
+              [
+                4.5,
+                -2.5
+              ],
+              [
+                4.5,
+                1.5
+              ]
+            ]
+          },
+          "hand": 0.6,
+          "cast": [
+            {
+              "id": "derek",
+              "kind": "person",
+              "at": [
+                0,
+                -0.4
+              ],
+              "outfit": "#5a7a9a",
+              "tie": "#b8322c",
+              "hair": "#6a5a4a",
+              "build": "round",
+              "hold": "mug",
+              "voice": "am_michael"
+            },
+            {
+              "id": "priya",
+              "kind": "worker",
+              "at": [
+                7,
+                2
+              ],
+              "face": -90,
+              "skin": "#8d5a3c",
+              "hairStyle": "bun"
+            }
+          ],
+          "props": [
+            {
+              "id": "desk",
+              "kind": "desk",
+              "at": [
+                0,
+                0.5
+              ]
+            },
+            {
+              "id": "jobs",
+              "kind": "parcel",
+              "count": 70,
+              "layout": "pile",
+              "at": [
+                -1.9,
+                -0.6
+              ],
+              "base": 6,
+              "item": 0.52,
+              "appear": {
+                "at": {
+                  "line": 2,
+                  "word": "four"
+                },
+                "until": {
+                  "line": 3,
+                  "offset": -0.2
+                },
+                "curve": "exponential"
+              }
+            },
+            {
+              "id": "post-a",
+              "kind": "rope-post",
+              "at": [
+                1.6,
+                1.6
+              ],
+              "hidden": true
+            },
+            {
+              "id": "post-b",
+              "kind": "rope-post",
+              "at": [
+                1.6,
+                5.2
+              ],
+              "hidden": true
+            },
+            {
+              "id": "waiting",
+              "kind": "parcel",
+              "count": 6,
+              "layout": "column",
+              "at": [
+                2.3,
+                5.6
+              ],
+              "spread": 0.75,
+              "jitter": 6,
+              "appear": {
+                "at": {
+                  "line": 4,
+                  "word": "wait"
+                },
+                "until": {
+                  "line": 4,
+                  "word": "importer"
+                },
+                "curve": "linear",
+                "mode": "pop"
+              }
+            }
+          ],
+          "action": [
+            {
+              "at": {
+                "line": 0,
+                "word": "derek"
+              },
+              "who": "derek",
+              "do": "glance",
+              "for": 0.9
+            },
+            {
+              "at": {
+                "line": 1,
+                "word": "yes"
+              },
+              "who": "derek",
+              "do": "shrug"
+            },
+            {
+              "at": {
+                "line": 2,
+                "word": "four"
+              },
+              "who": "derek",
+              "do": "look",
+              "target": "jobs"
+            },
+            {
+              "at": {
+                "line": 3,
+                "offset": -0.7
+              },
+              "who": "derek",
+              "do": "look",
+              "target": "camera"
+            },
+            {
+              "at": {
+                "line": 4,
+                "word": "limit"
+              },
+              "who": "priya",
+              "do": "walk",
+              "to": [
+                2.6,
+                3.4
+              ]
+            },
+            {
+              "at": {
+                "line": 4,
+                "word": "flight"
+              },
+              "who": "post-a",
+              "do": "pop"
+            },
+            {
+              "at": {
+                "line": 4,
+                "word": "flight",
+                "offset": 0.25
+              },
+              "who": "post-b",
+              "do": "pop"
+            },
+            {
+              "at": {
+                "line": 4,
+                "word": "flight"
+              },
+              "who": "priya",
+              "do": "point",
+              "target": "post-b"
+            },
+            {
+              "at": {
+                "line": 4,
+                "word": "importer"
+              },
+              "who": "derek",
+              "do": "look",
+              "target": "waiting"
+            },
+            {
+              "at": {
+                "line": 5,
+                "word": "not"
+              },
+              "who": "derek",
+              "do": "look",
+              "target": "camera"
+            },
+            {
+              "at": {
+                "line": 5,
+                "word": "big"
+              },
+              "who": "derek",
+              "do": "nod"
+            }
+          ],
+          "shots": [
+            {
+              "at": 0,
+              "on": "derek",
+              "size": "medium",
+              "side": 22,
+              "lens": 45,
+              "move": "push",
+              "place": "right"
+            },
+            {
+              "at": {
+                "line": 1
+              },
+              "on": "derek",
+              "size": "medium-close",
+              "side": -12,
+              "lens": 60
+            },
+            {
+              "at": {
+                "line": 2,
+                "word": "nightly"
+              },
+              "on": [
+                "derek",
+                "jobs"
+              ],
+              "size": "full",
+              "side": 8,
+              "lens": 28,
+              "angle": "high",
+              "move": "pull"
+            },
+            {
+              "at": {
+                "line": 3,
+                "offset": -0.9
+              },
+              "on": "derek",
+              "size": "medium",
+              "side": 4,
+              "lens": 40,
+              "move": "snap-zoom",
+              "zoomAt": 0.3,
+              "zoom": 1.2
+            },
+            {
+              "at": {
+                "line": 4,
+                "word": "limit"
+              },
+              "on": [
+                "post-a",
+                "post-b"
+              ],
+              "size": "wide",
+              "side": 70,
+              "lens": 30,
+              "move": "pan",
+              "aimY": 0.3
+            },
+            {
+              "at": {
+                "line": 5
+              },
+              "on": "derek",
+              "size": "medium-close",
+              "side": -15,
+              "lens": 55,
+              "move": "push"
+            }
+          ],
+          "titles": [
+            {
+              "kind": "lower-third",
+              "at": {
+                "line": 0,
+                "word": "derek",
+                "offset": 0.3
+              },
+              "until": {
+                "line": 0,
+                "end": true
+              },
+              "text": "Derek",
+              "sub": "Job queue, 11 years"
+            },
+            {
+              "kind": "count",
+              "at": {
+                "line": 2,
+                "word": "four"
+              },
+              "until": {
+                "line": 3,
+                "end": true
+              },
+              "from": 0,
+              "to": 400000,
+              "for": 2.6,
+              "sub": "jobs in flight",
+              "x": 1830,
+              "y": 90
+            },
+            {
+              "kind": "tag",
+              "at": {
+                "line": 4,
+                "word": "flight"
+              },
+              "until": {
+                "line": 5,
+                "word": "big"
+              },
+              "on": "post-b",
+              "text": "maxInFlight: 50"
+            },
+            {
+              "kind": "tag",
+              "at": {
+                "line": 4,
+                "word": "importer"
+              },
+              "until": {
+                "line": 5,
+                "word": "big"
+              },
+              "on": "waiting-5",
+              "text": "importer waits",
+              "dx": -260
+            }
+          ],
+          "samples": 8
+        }
+      },
+      "lines": [
+        {
+          "say": "This is Derek. Derek is the job queue. For eleven years, he has accepted every job he was given."
+        },
+        {
+          "who": "derek",
+          "say": "I'm a yes person. Always have been.",
+          "pause": 0.3
+        },
+        {
+          "say": "On Tuesday, the nightly import sent him four hundred thousand jobs at once.",
+          "pause": 0.3
+        },
+        {
+          "who": "derek",
+          "say": "Bit much.",
+          "pause": 1.4
+        },
+        {
+          "say": "This change gives Derek a limit: fifty jobs in flight. The rest wait their turn, and the importer slows down to match.",
+          "pause": 0.5
+        },
+        {
+          "who": "derek",
+          "say": "I've started saying not yet. It's been a big week.",
+          "pause": 0.3
+        }
+      ]
+    },
+    {
+      "type": "card",
+      "transition": "dip",
+      "text": "Fifty jobs in flight. The rest wait.",
+      "sub": "Backpressure on the job queue.",
+      "start_here": "jobs/queue.ts"
+    }
+  ]
+}

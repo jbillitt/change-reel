@@ -55,10 +55,31 @@ export function painter(look) {
   };
 }
 
+// Film subtitles: no speaker chip, centred, in the letterbox when there is one.
+function subtitles(p, sc, l, t) {
+  const play = sc.world.play, aspect = play.aspect ?? (play.set === 'office' || play.set?.kind === 'office' ? 16 / 9 : 2.39);
+  const bar = Math.max(0, (1 - (16 / 9) / aspect) / 2) * 1080;
+  const rows = [[]];
+  let used = 0;
+  for (const word of l.words) {
+    if (used && used + word.w.length > 64) { rows.push([]); used = 0; }
+    rows.at(-1).push(word); used += word.w.length + 1;
+  }
+  const active = Math.max(0, rows.findLastIndex(row => row[0]?.start <= t));
+  const visible = rows.slice(active - active % 2, active - active % 2 + 2);
+  const y = bar > 90 ? 1080 - bar / 2 - visible.length * 22 : 1000 - visible.length * 44;
+  visible.forEach((row, i) => {
+    const text = row.map(w => w.w).join(' ');
+    p.text(text, 962, y + i * 44 + 2, 34, '#000000b0', { align: 'center', maxWidth: 1600 });
+    p.text(text, 960, y + i * 44, 34, l.who ? '#ffe9a8' : '#f4f2ee', { align: 'center', maxWidth: 1600 });
+  });
+}
+
 function captions(p, sc, t) {
   if (sc.silentCaptions || sc.captions === false) return;
   const l = sc.lines?.find(l => t >= l.start && t < l.start + l.len);
   if (!l) return;
+  if (sc.world?.play) return subtitles(p, sc, l, t);
   const who = sc.cast?.find(c => c.id === l.who)?.name || sc.persona?.label || sc.narrator || 'Narrator';
   const lines = [[]];
   let used = 0;

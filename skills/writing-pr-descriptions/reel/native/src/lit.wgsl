@@ -7,7 +7,21 @@ struct Object {
 
 struct Camera {
     projection_view: mat4x4f,
+    inverse: mat4x4f,
     eye_weight: vec4f,
+    key: vec4f,       // direction to the key, w = shadow extent
+    key_color: vec4f, // w = exposure
+    rim: vec4f,       // w = studio reflections
+    rim_color: vec4f, // w = sky reflections
+    ground: vec4f,    // ambient from below, w = sun disc
+    above: vec4f,     // ambient from above, w = stars
+    zenith: vec4f,    // w = fog start
+    horizon: vec4f,   // w = fog end
+    centre: vec4f,    // shadow centre, w = bloom
+    grade: vec4f,     // warmth, contrast, saturation, vignette
+    film: vec4f,      // grain, seed, letterbox, lamp count
+    screen: vec4f,
+    lamps: array<vec4f, 8>,
 }
 
 @group(0) @binding(0) var<storage, read> objects: array<Object>;
@@ -16,14 +30,33 @@ struct Camera {
 @group(0) @binding(3) var pcf: sampler_comparison;
 @group(0) @binding(4) var image: texture_2d<f32>;
 
-const KEY = vec3f(-0.48, 0.64, 0.6);
-const RIGHT = vec3f(0.8, 0.6, 0.0);
-const UP = vec3f(-0.36, 0.48, -0.8);
-const BACKDROP = vec3f(0.012, 0.008, 0.006);
-
-// Fixed orthographic key projection keeps texels stable as the camera moves.
+// Orthographic key projection around a fixed centre keeps texels stable as the camera moves.
 fn light_clip(p: vec3f) -> vec3f {
-    return vec3f(dot(p, RIGHT) / 7.0, dot(p, UP) / 7.0, 0.5 - dot(p, KEY) / 30.0);
+    let k = camera.key.xyz;
+    var side = cross(k, vec3f(0.0, 0.0, 1.0));
+    if length(side) < 0.05 { side = cross(k, vec3f(0.0, 1.0, 0.0)); }
+    let right = normalize(side);
+    let up = cross(k, right);
+    let d = p - camera.centre.xyz;
+    let extent = camera.key.w;
+    return vec3f(dot(d, right) / extent, dot(d, up) / extent, 0.5 - dot(d, k) / (extent * 4.3));
+}
+
+fn sky_color(dir: vec3f) -> vec3f {
+    let h = dir.y;
+    var c = mix(camera.horizon.rgb, camera.zenith.rgb, smoothstep(-0.02, 0.55, h));
+    c = mix(c, camera.horizon.rgb * 0.55, smoothstep(0.0, -0.3, h));
+    let s = max(dot(dir, camera.key.xyz), 0.0);
+    c += camera.key_color.rgb * camera.ground.w * (pow(s, 1800.0) * 60.0 + pow(s, 24.0) * 0.4 + pow(s, 4.0) * 0.06);
+    if camera.above.w > 0.0 && h > -0.05 {
+        let q = dir * 260.0;
+        let cell = floor(q);
+        let r = hash(cell.xy + cell.z * 17.31);
+        let f = fract(q) - 0.5;
+        let point = 1.0 - smoothstep(0.08, 0.32, length(f));
+        c += vec3f(0.9, 0.95, 1.0) * camera.above.w * point * step(0.992, r) * (r - 0.992) * 160.0;
+    }
+    return c;
 }
 
 @vertex
@@ -92,7 +125,7 @@ fn grain(p: vec3f, footprint: f32) -> f32 {
 }
 
 // Broad horizon, warm ceiling softbox and cool vertical strip lights.
-fn studio(r: vec3f, rough: f32) -> vec3f {
+fn studio_env(r: vec3f, rough: f32) -> vec3f {
     let blur = rough * rough;
     let sky = mix(vec3f(0.095,0.048,0.023), vec3f(0.32,0.34,0.4),
                   smoothstep(-0.1 - blur, 0.22 + blur, r.y));
@@ -102,6 +135,11 @@ fn studio(r: vec3f, rough: f32) -> vec3f {
     let front = smoothstep(0.94 - blur, 0.995, dot(r, vec3f(-0.48,0.36,0.8)));
     return sky + (vec3f(2.6,2.25,1.9) * box + side * stripe + vec3f(3.0,2.4,1.8) * front)
         / (1.0 + 10.0 * blur);
+}
+
+fn studio(r: vec3f, rough: f32) -> vec3f {
+    let soft = sky_color(normalize(r + vec3f(0.0, rough * 0.5, 0.0))) * (1.0 - 0.6 * rough);
+    return studio_env(r, rough) * camera.rim.w + soft * camera.rim_color.w;
 }
 
 fn fresnel(f0: vec3f, cosine: f32) -> vec3f {
@@ -146,11 +184,20 @@ fn shade(input: Vertex) -> @location(0) vec4f {
     }
     let diffuse = tint * (1.0-metal);
     let f0 = mix(vec3f(0.04), tint, metal);
-    let key = direct(n,v,KEY,diffuse,f0,rough,coat) * vec3f(1.38,0.97,0.62);
-    let rim = direct(n,v,normalize(vec3f(7,3,-4)),diffuse,f0,rough,coat) * vec3f(0.24,0.44,0.64);
-    let ambient = diffuse * mix(vec3f(0.08,0.044,0.026),vec3f(0.33,0.29,0.25),0.5+0.5*n.y);
+    let key = direct(n,v,camera.key.xyz,diffuse,f0,rough,coat) * camera.key_color.rgb;
+    let rim = direct(n,v,camera.rim.xyz,diffuse,f0,rough,coat) * camera.rim_color.rgb;
+    let ambient = diffuse * mix(camera.ground.rgb,camera.above.rgb,0.5+0.5*n.y);
+    var lamps = vec3f(0.0);
+    for (var i = 0u; i < u32(camera.film.w); i++) {
+        let at = camera.lamps[i * 2u];
+        let to = at.xyz - input.world;
+        let d = length(to);
+        let fall = saturate(1.0 - d / at.w);
+        lamps += direct(n,v,to / max(d, 0.001),diffuse,f0,rough,coat) * camera.lamps[i * 2u + 1u].rgb
+            * fall * fall / (1.0 + d * d);
+    }
     let reflection = studio(r,rough) * fresnel(f0,nv) + studio(r,0.2) * coat * fresnel(vec3f(0.04),nv);
-    var color = key * visibility(input.world,n) + rim + ambient + reflection;
+    var color = key * visibility(input.world,n) + rim + ambient + reflection + lamps;
     var opacity = obj.tint.a;
     if opacity < 1.0 {
         let edge = fresnel(vec3f(0.02),nv).x;
@@ -158,8 +205,22 @@ fn shade(input: Vertex) -> @location(0) vec4f {
         color += reflection * (1.0-opacity) * 1.8;
     }
     color += tint * max(0.0, obj.emission.x);
-    let fog = smoothstep(13.0, 24.0, distance(input.world, camera.eye_weight.xyz));
-    return vec4f(mix(color, BACKDROP, fog), opacity);
+    let away = input.world - camera.eye_weight.xyz;
+    let fog = smoothstep(camera.zenith.w, camera.horizon.w, length(away));
+    return vec4f(mix(color, sky_color(normalize(away)), fog), opacity);
+}
+
+@vertex
+fn sky_vs(@builtin(vertex_index) i: u32) -> @builtin(position) vec4f {
+    let uv = vec2f(f32((i << 1u) & 2u), f32(i & 2u));
+    return vec4f(uv * 2.0 - 1.0, 1.0, 1.0);
+}
+
+@fragment
+fn sky(@builtin(position) pos: vec4f) -> @location(0) vec4f {
+    let ndc = vec2f(pos.x / camera.screen.x * 2.0 - 1.0, 1.0 - pos.y / camera.screen.y * 2.0);
+    let far = camera.inverse * vec4f(ndc, 1.0, 1.0);
+    return vec4f(sky_color(normalize(far.xyz / far.w - camera.eye_weight.xyz)), 1.0);
 }
 
 @vertex
@@ -173,12 +234,39 @@ fn accumulate(@builtin(position) pos: vec4f) -> @location(0) vec4f {
     return textureLoad(image, vec2i(pos.xy), 0) * camera.eye_weight.w;
 }
 
+fn bright(p: vec2i, size: vec2i) -> vec3f {
+    let c = textureLoad(image, clamp(p, vec2i(0), size - 1), 0).rgb * camera.key_color.w;
+    return max(c - vec3f(0.9), vec3f(0.0));
+}
+
 @fragment
 fn display(@builtin(position) pos: vec4f) -> @location(0) vec4f {
-    let uv = pos.xy / vec2f(textureDimensions(image)) - 0.5;
-    let falloff = 1.0 - 0.56 * dot(uv, uv);
-    let x = textureLoad(image, vec2i(pos.xy), 0).rgb * falloff;
-    // ACES filmic fit; the sRGB attachment handles the transfer function.
-    let mapped = (x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14);
-    return vec4f(saturate(mapped), 1.0);
+    let size = vec2i(textureDimensions(image));
+    let uv = pos.xy / vec2f(size) - 0.5;
+    if abs(uv.y) > 0.5 - camera.film.z { return vec4f(0.0, 0.0, 0.0, 1.0); }
+    let falloff = 1.0 - camera.grade.w * dot(uv, uv);
+    var x = textureLoad(image, vec2i(pos.xy), 0).rgb * camera.key_color.w;
+    if camera.centre.w > 0.0 {
+        // Three rings of taps: a cheap halo around anything brighter than white.
+        var glow = vec3f(0.0);
+        for (var ring = 1; ring <= 3; ring++) {
+            let r = f32(ring * ring) * 7.0;
+            for (var k = 0; k < 10; k++) {
+                let a = f32(k) * 0.6283 + f32(ring) * 0.9;
+                glow += bright(vec2i(pos.xy + vec2f(cos(a), sin(a)) * r), size) / f32(ring);
+            }
+        }
+        x += glow * camera.centre.w * 0.06;
+    }
+    x *= falloff;
+    // ACES filmic fit, then grade in display space.
+    var c = saturate((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14));
+    c = pow(c, vec3f(1.0 / 2.2));
+    let luma = dot(c, vec3f(0.2126, 0.7152, 0.0722));
+    let w = camera.grade.x;
+    c += w * (vec3f(0.06, 0.02, -0.05) * smoothstep(0.35, 0.95, luma) + vec3f(-0.035, 0.0, 0.03) * (1.0 - smoothstep(0.05, 0.45, luma)));
+    c = mix(c, c * c * (3.0 - 2.0 * c), camera.grade.y);
+    c = mix(vec3f(dot(c, vec3f(0.2126, 0.7152, 0.0722))), c, camera.grade.z);
+    c += (hash(pos.xy * 0.73 + camera.film.y * 61.7) - 0.5) * camera.film.x;
+    return vec4f(pow(saturate(c), vec3f(2.2)), 1.0);
 }

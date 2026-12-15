@@ -17,6 +17,12 @@ pub struct Mesh {
     pub clearcoat: f32,
     pub opacity: f32,
     pub wood: f32,
+    /// Reuse an earlier mesh's triangles, so a crowd of one shape costs one upload.
+    #[serde(default)]
+    pub of: Option<usize>,
+    /// A fixed model matrix: scenery that never moves, so samples carry only what does.
+    #[serde(default)]
+    pub model: Option<[f32; 16]>,
 }
 
 #[derive(serde::Deserialize)]
@@ -25,6 +31,135 @@ pub struct Sample {
     pub eye: [f32; 3],
     pub models: Vec<[f32; 16]>,
     pub glow: Vec<f32>,
+    #[serde(default)]
+    pub light: Light,
+}
+
+/// The set's lighting and the film's grade, per sample so a world can animate them.
+/// The defaults reproduce the original studio table.
+#[derive(serde::Deserialize, Clone)]
+#[serde(default)]
+pub struct Light {
+    pub key: [f32; 3],
+    pub key_color: [f32; 3],
+    pub rim: [f32; 3],
+    pub rim_color: [f32; 3],
+    pub ground: [f32; 3],
+    pub above: [f32; 3],
+    pub zenith: [f32; 3],
+    pub horizon: [f32; 3],
+    pub fog: [f32; 2],
+    pub sun: f32,
+    pub stars: f32,
+    pub studio: f32,
+    pub sky_reflect: f32,
+    pub exposure: f32,
+    pub shadow: [f32; 4],
+    pub bloom: f32,
+    pub warmth: f32,
+    pub contrast: f32,
+    pub saturation: f32,
+    pub vignette: f32,
+    pub grain: f32,
+    pub seed: f32,
+    pub bars: f32,
+    /// Up to four practical lights: position, range, then linear colour times intensity.
+    pub lamps: Vec<[f32; 7]>,
+}
+
+impl Default for Light {
+    fn default() -> Self {
+        Self {
+            key: [-0.48, 0.64, 0.6],
+            key_color: [1.38, 0.97, 0.62],
+            rim: [7.0, 3.0, -4.0],
+            rim_color: [0.24, 0.44, 0.64],
+            // sRGB, as authored; the original linear 0.08/0.33/0.012 tones.
+            ground: [0.3133, 0.2321, 0.1756],
+            above: [0.6097, 0.5749, 0.5371],
+            zenith: [0.1121, 0.0861, 0.0702],
+            horizon: [0.1121, 0.0861, 0.0702],
+            fog: [13.0, 24.0],
+            sun: 0.0,
+            stars: 0.0,
+            studio: 1.0,
+            sky_reflect: 0.0,
+            exposure: 1.0,
+            shadow: [0.0, 0.0, 0.0, 7.0],
+            bloom: 0.0,
+            warmth: 0.0,
+            contrast: 0.0,
+            saturation: 1.0,
+            vignette: 0.56,
+            grain: 0.0,
+            seed: 0.0,
+            bars: 0.0,
+            lamps: vec![],
+        }
+    }
+}
+
+const CAMERA_FLOATS: usize = 124;
+
+fn invert(m: &[f32; 16]) -> [f32; 16] {
+    let mut inv = [0.0f32; 16];
+    inv[0] = m[5]*m[10]*m[15] - m[5]*m[11]*m[14] - m[9]*m[6]*m[15] + m[9]*m[7]*m[14] + m[13]*m[6]*m[11] - m[13]*m[7]*m[10];
+    inv[4] = -m[4]*m[10]*m[15] + m[4]*m[11]*m[14] + m[8]*m[6]*m[15] - m[8]*m[7]*m[14] - m[12]*m[6]*m[11] + m[12]*m[7]*m[10];
+    inv[8] = m[4]*m[9]*m[15] - m[4]*m[11]*m[13] - m[8]*m[5]*m[15] + m[8]*m[7]*m[13] + m[12]*m[5]*m[11] - m[12]*m[7]*m[9];
+    inv[12] = -m[4]*m[9]*m[14] + m[4]*m[10]*m[13] + m[8]*m[5]*m[14] - m[8]*m[6]*m[13] - m[12]*m[5]*m[10] + m[12]*m[6]*m[9];
+    inv[1] = -m[1]*m[10]*m[15] + m[1]*m[11]*m[14] + m[9]*m[2]*m[15] - m[9]*m[3]*m[14] - m[13]*m[2]*m[11] + m[13]*m[3]*m[10];
+    inv[5] = m[0]*m[10]*m[15] - m[0]*m[11]*m[14] - m[8]*m[2]*m[15] + m[8]*m[3]*m[14] + m[12]*m[2]*m[11] - m[12]*m[3]*m[10];
+    inv[9] = -m[0]*m[9]*m[15] + m[0]*m[11]*m[13] + m[8]*m[1]*m[15] - m[8]*m[3]*m[13] - m[12]*m[1]*m[11] + m[12]*m[3]*m[9];
+    inv[13] = m[0]*m[9]*m[14] - m[0]*m[10]*m[13] - m[8]*m[1]*m[14] + m[8]*m[2]*m[13] + m[12]*m[1]*m[10] - m[12]*m[2]*m[9];
+    inv[2] = m[1]*m[6]*m[15] - m[1]*m[7]*m[14] - m[5]*m[2]*m[15] + m[5]*m[3]*m[14] + m[13]*m[2]*m[7] - m[13]*m[3]*m[6];
+    inv[6] = -m[0]*m[6]*m[15] + m[0]*m[7]*m[14] + m[4]*m[2]*m[15] - m[4]*m[3]*m[14] - m[12]*m[2]*m[7] + m[12]*m[3]*m[6];
+    inv[10] = m[0]*m[5]*m[15] - m[0]*m[7]*m[13] - m[4]*m[1]*m[15] + m[4]*m[3]*m[13] + m[12]*m[1]*m[7] - m[12]*m[3]*m[5];
+    inv[14] = -m[0]*m[5]*m[14] + m[0]*m[6]*m[13] + m[4]*m[1]*m[14] - m[4]*m[2]*m[13] - m[12]*m[1]*m[6] + m[12]*m[2]*m[5];
+    inv[3] = -m[1]*m[6]*m[11] + m[1]*m[7]*m[10] + m[5]*m[2]*m[11] - m[5]*m[3]*m[10] - m[9]*m[2]*m[7] + m[9]*m[3]*m[6];
+    inv[7] = m[0]*m[6]*m[11] - m[0]*m[7]*m[10] - m[4]*m[2]*m[11] + m[4]*m[3]*m[10] + m[8]*m[2]*m[7] - m[8]*m[3]*m[6];
+    inv[11] = -m[0]*m[5]*m[11] + m[0]*m[7]*m[9] + m[4]*m[1]*m[11] - m[4]*m[3]*m[9] - m[8]*m[1]*m[7] + m[8]*m[3]*m[5];
+    inv[15] = m[0]*m[5]*m[10] - m[0]*m[6]*m[9] - m[4]*m[1]*m[10] + m[4]*m[2]*m[9] + m[8]*m[1]*m[6] - m[8]*m[2]*m[5];
+    let det = m[0]*inv[0] + m[1]*inv[4] + m[2]*inv[8] + m[3]*inv[12];
+    let k = if det.abs() > 1e-20 { 1.0 / det } else { 0.0 };
+    inv.map(|v| v * k)
+}
+
+fn linear(c: [f32; 3]) -> [f32; 3] {
+    c.map(|c| if c <= 0.04045 { c / 12.92 } else { ((c + 0.055) / 1.055).powf(2.4) })
+}
+
+/// The Camera uniform of lit.wgsl, in its field order.
+fn camera_block(sample: &Sample, weight: f32, size: Extent3d) -> [f32; CAMERA_FLOATS] {
+    let l = &sample.light;
+    let mut c = [0.0f32; CAMERA_FLOATS];
+    c[..16].copy_from_slice(&sample.camera);
+    c[16..32].copy_from_slice(&invert(&sample.camera));
+    let mut put = |at: usize, v: [f32; 3], w: f32| {
+        c[at..at + 3].copy_from_slice(&v);
+        c[at + 3] = w;
+    };
+    let norm = |v: [f32; 3]| {
+        let n = (v[0] * v[0] + v[1] * v[1] + v[2] * v[2]).sqrt().max(1e-6);
+        v.map(|x| x / n)
+    };
+    put(32, sample.eye, weight);
+    put(36, norm(l.key), l.shadow[3]);
+    put(40, l.key_color, l.exposure);
+    put(44, norm(l.rim), l.studio);
+    put(48, l.rim_color, l.sky_reflect);
+    put(52, linear(l.ground), l.sun);
+    put(56, linear(l.above), l.stars);
+    put(60, linear(l.zenith), l.fog[0]);
+    put(64, linear(l.horizon), l.fog[1]);
+    put(68, [l.shadow[0], l.shadow[1], l.shadow[2]], l.bloom);
+    put(72, [l.warmth, l.contrast, l.saturation], l.vignette);
+    put(76, [l.grain, l.seed, l.bars], l.lamps.len().min(4) as f32);
+    put(80, [size.width as f32, size.height as f32, 0.0], 0.0);
+    for (i, lamp) in l.lamps.iter().take(4).enumerate() {
+        put(84 + i * 8, [lamp[0], lamp[1], lamp[2]], lamp[3]);
+        put(88 + i * 8, [lamp[4], lamp[5], lamp[6]], 0.0);
+    }
+    c
 }
 
 struct Draw {
@@ -57,6 +192,7 @@ pub struct Renderer {
     resolved: TextureView,
     exposure: TextureView,
     shadows: Stage,
+    sky: Stage,
     opaque: Stage,
     glass: Stage,
     accumulate: Stage,
@@ -68,6 +204,7 @@ pub struct Renderer {
     draws: Vec<Draw>,
     solid: Vec<u32>,
     transparent: Vec<u32>,
+    moving: Vec<usize>,
 }
 
 impl Renderer {
@@ -94,10 +231,18 @@ impl Renderer {
 
         let mut vertices = Vec::new();
         let mut data = Vec::new();
-        let mut draws = Vec::new();
+        let mut draws: Vec<Draw> = Vec::new();
         let mut solid = Vec::new();
         let mut transparent = Vec::new();
+        let mut moving = Vec::new();
         for (i, mesh) in meshes.into_iter().enumerate() {
+            let shared = match mesh.of {
+                Some(j) if j < i && mesh.positions.is_empty() => {
+                    Some((draws[j].vertices.clone(), draws[j].center))
+                }
+                Some(_) => return Err(format!("mesh {i}: of must name an earlier mesh and carry no triangles").into()),
+                None => None,
+            };
             if mesh.positions.len() % 9 != 0 || mesh.positions.len() != mesh.normals.len() {
                 return Err(format!("mesh {i}: expected complete triangles with normals").into());
             }
@@ -117,9 +262,14 @@ impl Renderer {
                 vertices.extend_from_slice(n);
             }
             let end = vertices.len() / 6;
+            let (range, center) = shared.unwrap_or((
+                start as u32..end as u32,
+                std::array::from_fn(|k| (low[k] + high[k]) * 0.5),
+            ));
+            let (start, end) = (range.start as usize, range.end as usize);
             draws.push(Draw {
-                vertices: start as u32..end as u32,
-                center: std::array::from_fn(|k| (low[k] + high[k]) * 0.5),
+                vertices: range,
+                center,
             });
             // Object in lit.wgsl: column-major model, linear tint/alpha, surface, emission.
             let mut object = [0.0; 28];
@@ -137,6 +287,10 @@ impl Renderer {
                 mesh.clearcoat,
                 mesh.wood,
             ]);
+            match mesh.model {
+                Some(m) => object[..16].copy_from_slice(&m),
+                None => moving.push(i),
+            }
             data.push(object);
             if start != end && mesh.opacity > 0.0 {
                 if mesh.opacity < 1.0 {
@@ -162,7 +316,7 @@ impl Renderer {
                 mapped_at_creation: false,
             })
         };
-        let camera = buffer(80, BufferUsages::UNIFORM | BufferUsages::COPY_DST);
+        let camera = buffer(CAMERA_FLOATS as u64 * 4, BufferUsages::UNIFORM | BufferUsages::COPY_DST);
         let objects = buffer(
             data.len() as u64 * 112,
             BufferUsages::STORAGE | BufferUsages::COPY_DST,
@@ -216,6 +370,7 @@ impl Renderer {
         }];
         let stage = |vs,
                      fs: Option<&str>,
+                     buffers: &[VertexBufferLayout],
                      depth_write: Option<bool>,
                      count,
                      format,
@@ -232,11 +387,7 @@ impl Renderer {
                 vertex: VertexState {
                     module: &shader,
                     entry_point: vs,
-                    buffers: if depth_write.is_some() {
-                        &mesh_layout
-                    } else {
-                        &[]
-                    },
+                    buffers,
                     compilation_options: Default::default(),
                 },
                 primitive: PrimitiveState::default(),
@@ -284,11 +435,13 @@ impl Renderer {
                 resource: BindingResource::Sampler(&sampler),
             },
         ];
-        let shadows = stage("shadow_vs", None, Some(true), 1, HDR, None, &scene[..1]);
-        let opaque = stage("vs", Some("shade"), Some(true), MSAA, HDR, None, &scene);
+        let shadows = stage("shadow_vs", None, &mesh_layout, Some(true), 1, HDR, None, &scene[..2]);
+        let opaque = stage("vs", Some("shade"), &mesh_layout, Some(true), MSAA, HDR, None, &scene);
+        let sky = stage("sky_vs", Some("sky"), &[], Some(false), MSAA, HDR, None, &scene[1..2]);
         let glass = stage(
             "vs",
             Some("shade"),
+            &mesh_layout,
             Some(false),
             MSAA,
             HDR,
@@ -303,6 +456,7 @@ impl Renderer {
         let accumulate = stage(
             "screen",
             Some("accumulate"),
+            &[],
             None,
             1,
             HDR,
@@ -321,14 +475,18 @@ impl Renderer {
         let display = stage(
             "screen",
             Some("display"),
+            &[],
             None,
             1,
             DISPLAY,
             None,
-            &[BindGroupEntry {
-                binding: 4,
-                resource: BindingResource::TextureView(&exposure),
-            }],
+            &[
+                scene[1].clone(),
+                BindGroupEntry {
+                    binding: 4,
+                    resource: BindingResource::TextureView(&exposure),
+                },
+            ],
         );
 
         Ok(Self {
@@ -344,6 +502,7 @@ impl Renderer {
             resolved,
             exposure,
             shadows,
+            sky,
             opaque,
             glass,
             accumulate,
@@ -355,6 +514,7 @@ impl Renderer {
             draws,
             solid,
             transparent,
+            moving,
         })
     }
 
@@ -365,27 +525,29 @@ impl Renderer {
         }
         if samples
             .iter()
-            .any(|s| s.models.len() != self.data.len() || s.glow.len() != self.data.len())
+            .any(|s| s.models.len() != self.moving.len() || s.glow.len() != self.data.len())
         {
-            return Err("each sample requires one model and glow per mesh".into());
+            return Err("each sample requires a model per moving mesh and a glow per mesh".into());
         }
         for (index, sample) in samples.iter().enumerate() {
-            let mut camera = [0.0; 20];
-            camera[..16].copy_from_slice(&sample.camera);
-            camera[16..19].copy_from_slice(&sample.eye);
-            camera[19] = 1.0 / samples.len() as f32;
+            if sample.light.lamps.len() > 4 {
+                return Err("a sample takes at most four lamps".into());
+            }
+            let camera = camera_block(sample, 1.0 / samples.len() as f32, self.size);
             self.queue
                 .write_buffer(&self.camera, 0, bytemuck::cast_slice(&camera));
-            for (i, object) in self.data.iter_mut().enumerate() {
-                object[..16].copy_from_slice(&sample.models[i]);
-                object[24] = sample.glow[i];
+            for (k, &i) in self.moving.iter().enumerate() {
+                self.data[i][..16].copy_from_slice(&sample.models[k]);
+            }
+            for (object, glow) in self.data.iter_mut().zip(&sample.glow) {
+                object[24] = *glow;
             }
             self.queue
                 .write_buffer(&self.objects, 0, bytemuck::cast_slice(&self.data));
             // Projected w is view-space depth for a WebGL perspective camera.
             let depth = |i: &u32| {
                 let [x, y, z] = self.draws[*i as usize].center;
-                let m = &sample.models[*i as usize];
+                let m = &self.data[*i as usize];
                 (0..4)
                     .map(|k| {
                         sample.camera[4 * k + 3]
@@ -396,8 +558,9 @@ impl Renderer {
             self.transparent
                 .sort_by(|a, b| depth(b).total_cmp(&depth(a)));
             let mut encoder = self.device.create_command_encoder(&Default::default());
-            self.geometry(&mut encoder, true);
-            self.geometry(&mut encoder, false);
+            let fog = linear(sample.light.horizon);
+            self.geometry(&mut encoder, true, fog);
+            self.geometry(&mut encoder, false, fog);
             let load = if index == 0 {
                 LoadOp::Clear(Color::TRANSPARENT)
             } else {
@@ -446,15 +609,15 @@ impl Renderer {
         Ok(())
     }
 
-    fn geometry(&self, encoder: &mut CommandEncoder, shadow: bool) {
+    fn geometry(&self, encoder: &mut CommandEncoder, shadow: bool, fog: [f32; 3]) {
         let colors = [Some(RenderPassColorAttachment {
             view: &self.color,
             resolve_target: Some(&self.resolved),
             ops: Operations {
                 load: LoadOp::Clear(Color {
-                    r: 0.012,
-                    g: 0.008,
-                    b: 0.006,
+                    r: fog[0] as f64,
+                    g: fog[1] as f64,
+                    b: fog[2] as f64,
                     a: 1.0,
                 }),
                 store: StoreOp::Discard,
@@ -476,6 +639,10 @@ impl Renderer {
             }),
             ..Default::default()
         });
+        if !shadow {
+            self.sky.bind(&mut pass);
+            pass.draw(0..3, 0..1);
+        }
         pass.set_vertex_buffer(0, self.vertices.slice(..));
         let first = if shadow { &self.shadows } else { &self.opaque };
         first.bind(&mut pass);
