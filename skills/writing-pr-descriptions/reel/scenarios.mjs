@@ -170,6 +170,20 @@ export const GENRES = [
   { id: 'gnome95', frame: '90s garden gnomes in Windows 95', look: 'gnome95' },
   { id: 'mockumentary', frame: 'An office mockumentary: a part of the system interviewed to camera' },
   { id: 'keynote', frame: 'A keynote that breaks out of a dull slide, one physical picture per idea' },
+  { id: 'perp-walk', frame: 'A perp walk: the culprit led past the flashbulbs, head down, to the car' },
+  { id: 'house-flip', frame: 'Flipping a dilapidated house: the walk-round, the gut, the reveal and the sums' },
+  { id: 'interrogation', frame: 'An interrogation: one lamp, one suspect, and the story that does not add up' },
+  { id: 'fancam', frame: 'A fancam aura-farm: slow motion, a hair flip, unbothered, the crowd losing it' },
+  { id: 'catwalk', frame: 'A catwalk show: one look at a time, walk, pose at the end, turn, walk back' },
+  { id: 'finger-guns', frame: 'A movie star\'s photoshoot where every pose is finger guns' },
+  { id: 'circus', frame: 'A circus ring: the ringmaster announces each act, the net is the point' },
+  { id: 'theme-park', frame: 'An old theme park past its prime: the rides still run, mostly' },
+  { id: 'weather-front', frame: 'Inside a weather system as it rolls over the countryside' },
+  { id: 'planetary-defence', frame: 'A planetary defence system: track it, decide, intercept, stand down' },
+  { id: 'roofing', frame: 'Fitting new roof tiles: from the gutter up, each row overlapping the last' },
+  { id: 'shop-encounter', frame: 'An awkward encounter in a corner shop: same aisle, twice, then the till' },
+  { id: 'petrol', frame: 'Filling the car at the petrol station, then paying at the kiosk' },
+  { id: 'brushing-teeth', frame: 'Brushing teeth properly: two minutes, every surface, no skipping the back' },
 ];
 
 export const LOOKS = ['studio', 'blueprint', 'paper', 'iso', 'riso', 'terminal', 'ink', 'dusk', 'notebook', 'whiteboard', 'infographic', 'diorama'];
@@ -197,7 +211,9 @@ export const SET_MOODS = {
   stage: ['studio', 'dusk', 'noir'], office: ['office', 'dusk', 'night'], desert: ['noon', 'golden', 'dusk'],
   savanna: ['golden', 'noon', 'dusk'], street: ['dusk', 'night', 'noir', 'noon'], space: ['space'], vault: ['heist', 'noir'],
   castle: ['torch', 'dusk', 'night'], courtroom: ['interior', 'noir'], city: ['night', 'dusk', 'noir', 'golden'],
-  meadow: ['golden', 'noon', 'dusk'],
+  meadow: ['golden', 'noon', 'dusk', 'storm'], interrogation: ['noir', 'night'], ruin: ['interior', 'dusk'], bigtop: ['bigtop'],
+  fairground: ['dusk', 'night', 'golden'], rooftop: ['noon', 'golden'], shop: ['office', 'night'], forecourt: ['night', 'dusk'],
+  bathroom: ['office', 'interior'], photo: ['studio'], catwalk: ['studio', 'noir'], outpost: ['space'],
 };
 // Cinematic plays: a set and mood for each humour frame that can be staged in 3D, and the example film
 // to learn its grammar from. Frames left out (overlays drawn flat, pixel art, gnome95) are not dealt as plays.
@@ -236,7 +252,7 @@ export const PLAYS = {
   snooker: { set: 'stage', mood: 'studio' },
   darts: { set: 'stage', mood: 'studio' },
   judges: { set: 'stage', mood: 'studio' },
-  runway: { set: 'stage', mood: 'studio' },
+  runway: { set: 'catwalk', mood: 'studio', film: 'keynote' },
   'true-crime': { set: 'street', mood: 'noir', film: 'noir' },
   'half-time': { set: 'meadow', mood: 'golden' },
   'adventure-book': { set: 'meadow', mood: 'golden', film: 'fantasy' },
@@ -247,6 +263,20 @@ export const PLAYS = {
   'red-string': { set: 'street', mood: 'noir', film: 'noir' },
   mockumentary: { set: 'office', mood: 'office', film: 'mockumentary' },
   keynote: { set: 'stage', mood: 'studio', film: 'keynote' },
+  'perp-walk': { set: 'street', mood: 'night', film: 'noir' },
+  'house-flip': { set: 'ruin', mood: 'interior', film: 'mockumentary' },
+  interrogation: { set: 'interrogation', mood: 'noir', film: 'noir' },
+  fancam: { set: 'catwalk', mood: 'noir', film: 'keynote' },
+  catwalk: { set: 'catwalk', mood: 'studio', film: 'keynote' },
+  'finger-guns': { set: 'photo', mood: 'studio', film: 'keynote' },
+  circus: { set: 'bigtop', mood: 'bigtop', film: 'courtroom' },
+  'theme-park': { set: 'fairground', mood: 'dusk', film: 'mockumentary' },
+  'weather-front': { set: 'meadow', mood: 'storm', film: 'nature-documentary' },
+  'planetary-defence': { set: 'outpost', mood: 'space', film: 'space' },
+  roofing: { set: 'rooftop', mood: 'noon', film: 'nature-documentary' },
+  'shop-encounter': { set: 'shop', mood: 'office', film: 'mockumentary' },
+  petrol: { set: 'forecourt', mood: 'night', film: 'western' },
+  'brushing-teeth': { set: 'bathroom', mood: 'office', film: 'mockumentary' },
 };
 
 // For a standard (not humour) reel dealt as a play: the example film whose idea is closest to the change.

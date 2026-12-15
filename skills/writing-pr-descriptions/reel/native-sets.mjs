@@ -33,7 +33,11 @@ export const MOODS = {
   interior: { key: [-.6, .5, .6], key_color: [2, 1.6, 1.12], rim: [6, 3, -3], rim_color: [.3, .28, .25], ground: '#3a2416', above: '#8a7058',
     zenith: '#c8b090', horizon: '#e8d0a8', fog: [30, 70], studio: .3, sky_reflect: .3, bloom: .45, warmth: .45, contrast: .3, saturation: 1, vignette: .7, grain: .05 },
   heist: { key: [-.3, .8, .5], key_color: [.55, .75, .95], rim: [6, 2, -4], rim_color: [.25, .6, .7], ground: '#06090c', above: '#1a2a34',
-    zenith: '#05080b', horizon: '#0d1418', fog: [15, 45], studio: .3, sky_reflect: .3, bloom: .8, warmth: -.1, contrast: .45, saturation: 1.05, vignette: .9, grain: .05 }
+    zenith: '#05080b', horizon: '#0d1418', fog: [15, 45], studio: .3, sky_reflect: .3, bloom: .8, warmth: -.1, contrast: .45, saturation: 1.05, vignette: .9, grain: .05 },
+  storm: { sunAt: [120, 25], key_color: [.9, .95, 1.05], rim: [-5, 4, -4], rim_color: [.3, .34, .4], ground: '#1e2420', above: '#5a6470',
+    zenith: '#2a3038', horizon: '#7a8288', fog: [14, 80], studio: .2, sky_reflect: .5, bloom: .4, warmth: -.3, contrast: .35, saturation: .7, vignette: .8, grain: .06 },
+  bigtop: { key: [.1, .95, .2], key_color: [1.4, 1.1, .8], rim: [-5, 4, -3], rim_color: [.6, .3, .25], ground: '#1a0c08', above: '#4a2018',
+    zenith: '#0a0606', horizon: '#2a120c', fog: [20, 60], studio: .25, sky_reflect: .2, bloom: .9, warmth: .55, contrast: .4, saturation: 1.2, vignette: .95, grain: .05 }
 };
 
 export function moodLight(name, sunOverride) {
@@ -178,8 +182,158 @@ export const SETS = {
     for (let i = 0; i < 4; i++) place(b, 'mountain', [-80 + i * 55, -100], { radius: 30, height: 14 + (i % 2) * 8, colour: '#6a8a7a' });
     for (let i = 0; i < 4; i++) place(b, 'cloud', [-30 + i * 22, 14 + i % 2 * 3, -50], { scale: 3 });
     return { mood: 'golden', extent: 18 };
+  },
+  // A bare room for a hard conversation: one lamp over a steel table, and a mirror nobody trusts.
+  interrogation(b, o) {
+    const n = b.node(null, M());
+    room(b, n, { floor: '#3a3c3a', wall: '#6a706a', width: 9, depth: 9 });
+    place(b, 'table', [0, 0], { width: 1.8, depth: 1 });
+    place(b, 'chair', [0, -1], {}); place(b, 'chair', [0, 1], { face: 180 });
+    place(b, 'hanging-lamp', [0, 0], { height: 2.1, power: 11 });
+    place(b, 'one-way-mirror', [0, -4.3]);
+    place(b, 'mug', [.5, .77, .1]); place(b, 'book', [-.4, .77, -.1], { colour: '#c8b894' });
+    return { mood: 'noir', extent: 6 };
+  },
+  // A house worth less than its plot: bare boards, a hole in the roof, the light coming through it.
+  ruin(b, o) {
+    const n = b.node(null, M());
+    ground(b, '#3a2e24', 'wood', 40);
+    const r = rand(29);
+    for (let i = -10; i <= 10; i++) if (i % 5 !== 2) b.part(n, 'box', 'wood', ['#6a5038', '#5a4230', '#7a5c40'][(i + 20) % 3], [i * .5, .01, 0], [.46, .02, 12], [0, 0, (r() - .5) * .04]);
+    b.part(n, 'box', 'paper', '#b8a888', [0, 2.2, -5], [11, 4.4, .2]);
+    b.part(n, 'box', 'paper', '#a8987a', [-5.5, 2.2, 0], [.2, 4.4, 10]);
+    for (let i = 0; i < 9; i++) b.part(n, 'box', 'paper', ['#8a7a5c', '#6a5a44', '#c8bca0'][i % 3], [-4 + r() * 8, .6 + r() * 3.4, -4.88], [.4 + r() * 1.4, .3 + r(), .02]);
+    b.part(n, 'box', 'matte', '#fff2d0', [2.2, 2.5, -4.88], [1.6, 1.8, .02], undefined, 3);
+    for (const [x, y, rz] of [[2.2, 2.5, .3], [2.2, 2.6, -.5]]) b.part(n, 'box', 'wood', '#5a4230', [x, y, -4.8], [1.9, .12, .05], [0, 0, rz]);
+    for (let i = 0; i < 6; i++) if (i !== 3 && i !== 4) b.part(n, 'box', 'wood', '#4a3424', [-4 + i * 1.6, 4.4, 0], [.2, .25, 10]);
+    b.part(n, 'box', 'matte', '#fff4d8', [1.6, 4.6, .5], [2.2, .02, 2.4], undefined, 3);
+    b.lamp(n, [1.6, 4, .5], [2.6, 2.3, 1.8], 16, 9);
+    place(b, 'bucket', [1.6, .5]); place(b, 'plank', [-2, 2], { length: 3, tilt: .02 }); place(b, 'plank', [-1.6, 2.3], { length: 2.4 });
+    place(b, 'ladder', [-3.5, -4.4], { height: 3.6 }); place(b, 'crate', [3.6, -3.4]); place(b, 'barrel', [-4.4, 2.5]);
+    return { mood: 'interior', extent: 8 };
+  },
+  // Inside the big top: a ring, striped canvas, and a spotlight that finds whoever is brave.
+  bigtop(b, o) {
+    ground(b, '#3a2216', 'cloth', 60);
+    place(b, 'big-top', [0, 0], { radius: 12, height: 10, colour: o.colour });
+    place(b, 'ring', [0, 0], { radius: 4.2 });
+    for (const [x, z] of [[-2, -1.4], [2, -1.4], [0, -2.6]]) place(b, 'tub', [x, z]);
+    for (const a of [-1.1, -.55, 0, .55, 1.1]) place(b, 'crowd', [8.5 * sin(a), 8.5 * cos(a)], { id: `crowd${a}`, face: a * 180 / PI + 180, rows: 3, cols: 7 });
+    place(b, 'spotlight', [0, 9.6, 6], { face: 180 });
+    place(b, 'bunting', [0, 0, -2], { width: 14, height: 6.5 });
+    return { mood: 'bigtop', extent: 10 };
+  },
+  // An old theme park at closing time: rides still turning, paint gone soft, bulbs mostly working.
+  fairground(b, o) {
+    ground(b, '#4a4038', 'stone', 200);
+    place(b, 'carousel', [-5, -3], { colour: '#b83a3a' });
+    place(b, 'ferris-wheel', [6, -12], { radius: 7 });
+    place(b, 'booth', [3.4, -1.5], { face: -30 }); place(b, 'booth', [-1, -7], { colour: '#3a6ad8' });
+    for (const [x, z, w] of [[0, 1, 12], [-2, -5.5, 9]]) place(b, 'bunting', [x, z], { width: w, height: 4.2 });
+    for (const x of [-9, 9]) place(b, 'streetlamp', [x, 2], { face: x > 0 ? -90 : 90, power: 14 });
+    const r = rand(31);
+    for (let i = 0; i < 8; i++) place(b, 'tree', [(r() - .5) * 60, -22 - r() * 20], { style: 'round', scale: .9 + r() * .5, colour: '#3a4a2a' });
+    place(b, 'bin', [1.2, 2.6]);
+    return { mood: 'dusk', extent: 14 };
+  },
+  // Up on a half-tiled roof: battens on one side, new tiles creeping up from the gutter.
+  rooftop(b, o) {
+    const n = b.node(null, M());
+    ground(b, '#5e8a3a', 'cloth', 200);
+    b.part(n, 'box', 'paper', '#d8ccb4', [0, 2.6, 0], [10, 5.2, 7]);
+    place(b, 'roof', [0, 5.2, 3.5], { width: 10.4, run: 3.6, done: o.done ?? 7, face: 180 });
+    place(b, 'roof', [0, 5.2, -3.5], { width: 10.4, run: 3.6, colour: '#a8482c' });
+    b.part(n, 'box', 'stone', '#8e3a24', [0, 5.2 + 3.6 * Math.tan(.62) + .05, 0], [10.4, .16, .34]);
+    place(b, 'ladder', [5.6, 3.8], { height: 6.2 });
+    place(b, 'tile-stack', [-2.6, 5.9, 2.2], { count: 8 }); place(b, 'bucket', [2.2, 5.95, 2.4]);
+    const r = rand(37);
+    for (let i = 0; i < 6; i++) place(b, 'house', [-36 + i * 14 + r() * 4, -28 - r() * 10], { width: 5, colour: ['#d8ccb4', '#c8b89a', '#e0d4bc'][i % 3], roof: '#8a3a28' });
+    for (let i = 0; i < 10; i++) place(b, 'tree', [(r() - .5) * 80, -20 - r() * 40], { style: 'round', scale: .9 + r() * .6 });
+    for (let i = 0; i < 4; i++) place(b, 'cloud', [-40 + i * 26, 22 + i % 2 * 4, -60], { scale: 3 });
+    return { mood: 'noon', extent: 10 };
+  },
+  // A corner shop: three aisles, a fridge humming, one till and nowhere to hide.
+  shop(b, o) {
+    const n = b.node(null, M());
+    room(b, n, { floor: '#c8c4b8', wall: '#e8e4d8', width: 14, depth: 11, material: 'enamel' });
+    for (let i = -4; i <= 4; i++) b.part(n, 'box', 'matte', '#f8fbff', [i * 1.5, 3.4, -1], [.2, .03, 5], undefined, 3.4);
+    for (const x of [-3.4, 0, 3.4]) for (const s of [-1, 1]) place(b, 'shelf', [x + s * .25, -1.6], { id: `aisle${x}${s}`, face: s * 90, width: 3.4 });
+    place(b, 'fridge', [-6, -4.9]); place(b, 'fridge', [-4.9, -4.9]);
+    place(b, 'counter', [4.8, 3], { width: 2.6, face: -90 });
+    place(b, 'shelf', [6.6, 3], { id: 'behind', face: -90, width: 3 });
+    place(b, 'door', [-6.85, 4], { face: 90 });
+    return { mood: 'office', extent: 9 };
+  },
+  // A petrol forecourt after dark: two islands under the canopy, the kiosk lit like an aquarium.
+  forecourt(b, o) {
+    const n = b.node(null, M());
+    ground(b, '#3a3c40', 'stone', 200);
+    b.part(n, 'box', 'stone', '#5a5c60', [0, .01, 0], [16, .02, 10]);
+    place(b, 'canopy', [0, 0], { width: 14, depth: 8, colour: o.colour });
+    for (const x of [-3.5, 3.5]) { b.part(n, 'box', 'stone', '#8a8c90', [x, .1, 0], [1.4, .2, 3.4]); place(b, 'pump', [x, .2, -.8]); place(b, 'pump', [x, .2, .9], { face: 180 }); }
+    place(b, 'car', [-1.6, .3], { colour: o.car || '#2a5a9a' });
+    place(b, 'kiosk', [0, -11]);
+    for (const x of [-12, 12]) place(b, 'streetlamp', [x, 7], { face: x > 0 ? -90 : 90 });
+    place(b, 'bin', [5.2, -1.6]);
+    return { mood: 'night', extent: 12 };
+  },
+  // A small bathroom, first thing: basin, mirror, tiles, and a window full of morning.
+  bathroom(b, o) {
+    const n = b.node(null, M());
+    room(b, n, { floor: '#b8c0c0', wall: '#c8d4d0', width: 7, depth: 7, height: 3, material: 'enamel' });
+    place(b, 'tiles', [0, 0, -3.38], { width: 6.8, height: 1.4 });
+    place(b, 'sink', [0, -3.1]);
+    place(b, 'mirror', [0, -3.36], { width: .9, height: 1.1 });
+    b.part(n, 'box', 'matte', '#fff6e4', [0, 2.35, -3.32], [.9, .06, .1], undefined, 4);
+    b.lamp(n, [0, 2.2, -2.8], [2.6, 2.4, 2.1], 5, 4);
+    b.part(n, 'box', 'matte', '#fff4dc', [-3.38, 1.9, -.5], [.02, 1, 1.1], undefined, 3);
+    b.lamp(n, [-2.8, 1.9, -.5], [2.6, 2.3, 1.8], 10, 6);
+    b.part(n, 'lathe', 'enamel', '#f4f4f0', [2.8, 0, -1], [.6, .6, 1.6], undefined, 0, 'mug');
+    b.part(n, 'cylinder', 'glass', '#d8f0f8', [.22, .95, -3.25], [.05, .12, .05]);
+    place(b, 'plant', [-2.9, -3]);
+    return { mood: 'office', extent: 5 };
+  },
+  // A photographer's sweep: one paper curve, three softboxes, and a camera on legs.
+  photo(b, o) {
+    ground(b, '#18181a', 'lacquer', 80);
+    place(b, 'sweep', [0, -1], { colour: o.colour || '#dcd8d0' });
+    place(b, 'softbox', [-3.2, 1.4], { face: 55 }); place(b, 'softbox', [3.2, 1.4], { face: -55 });
+    place(b, 'softbox', [0, -3], { face: 0, power: 5, glow: 1.6 });
+    place(b, 'camera', [0, 5], { face: 180 });
+    return { mood: 'studio', extent: 7 };
+  },
+  // A catwalk: a lit runway out into the dark, a front row on both sides, phones up.
+  catwalk(b, o) {
+    ground(b, '#0c0c0e', 'lacquer', 80);
+    place(b, 'catwalk', [0, 0], { length: 16 });
+    for (const s of [-1, 1]) for (let i = 0; i < 3; i++) place(b, 'crowd', [s * 2.8, 1 - i * 4.4], { id: `row${s}${i}`, face: -s * 90, rows: 2, cols: 7 });
+    for (let i = 0; i < 6; i++) place(b, 'phone-flash', [(i % 2 ? 2.2 : -2.2), 1.6, 2 - i * 2.6], { id: `flash${i}`, face: i % 2 ? -90 : 90 });
+    const n = b.node(null, M());
+    b.part(n, 'box', 'lacquer', '#141416', [0, 3, -14.5], [8, 6, .2]);
+    b.part(n, 'box', 'matte', '#fdfaf4', [0, 2.6, -14.38], [2.4, 4, .02], undefined, 3);
+    return { mood: 'studio', extent: 10 };
+  },
+  // A defence outpost on a grey moon: turrets, dishes, a dome, and the home planet overhead.
+  outpost(b, o) {
+    ground(b, '#6a6a6e', 'stone', 300);
+    const r = rand(41);
+    for (let i = 0; i < 14; i++) place(b, 'rock', [(r() - .5) * 60, -8 - r() * 40], { scale: .5 + r() * 2, colour: '#5a5a5e' });
+    for (let i = 0; i < 6; i++) place(b, 'mountain', [-90 + i * 36, -110], { radius: 24, height: 10 + (i % 2) * 7, colour: '#4a4a50' });
+    place(b, 'turret', [-4, -2], { id: 'west' }); place(b, 'turret', [4, -2], { id: 'east' });
+    place(b, 'dish', [-8, -8], { id: 'dish1' }); place(b, 'dish', [9, -10], { id: 'dish2' });
+    place(b, 'dome', [0, -9], { radius: 3.4 });
+    place(b, 'planet', [-20, 26, -90], { radius: 16, colour: o.planet || '#3a7ad8' });
+    return { mood: 'space', extent: 14 };
   }
 };
+
+// Four walls with the camera's wall left out: floor, back, left and right, and a ceiling strip.
+function room(b, n, { floor, wall, width, depth, height = 3.6, material = 'paper' }) {
+  ground(b, floor, 'stone', 60);
+  b.part(n, 'box', material, wall, [0, height / 2, -depth / 2], [width, height, .2]);
+  for (const s of [-1, 1]) b.part(n, 'box', material, wall, [s * width / 2, height / 2, 0], [.2, height, depth]);
+  b.part(n, 'box', 'paper', '#2a2a2a', [0, height + .05, -depth / 2 + .5], [width, .1, 1]);
+}
 
 // The reel's look, laid over a lit play: drawn lines, flat bands, an ink palette and print patterns.
 // Keys go to the renderer's grade (see lit.rs Light); colours are display-space hex. `aperture` scales depth of field.

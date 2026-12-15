@@ -520,6 +520,10 @@ export const GESTURES = {
   panic: { dur: 2, attack: .08, pose: (s, u, e) => { s.armL = mixv(s.armL, [.5 + .5 * osc(u, 3.1), 2.2 + .4 * osc(u, 4.3), 0], e); s.armR = mixv(s.armR, [.5 - .5 * osc(u, 3.3), 2.2 + .4 * osc(u + .2, 4.1), 0], e); s.head[0] += .3 * e * osc(u, 1.7); s.bob += .03 * e * abs(osc(u, 4)); } },
   dance: { dur: 3, pose: (s, u, e) => { s.sway += .12 * e * osc(u, 1); s.bob += .05 * e * abs(osc(u, 2)); s.armL = mixv(s.armL, [.6 + .6 * osc(u, 1), 1.2, 0], e); s.armR = mixv(s.armR, [.6 - .6 * osc(u, 1), 1.2, 0], e); s.head[2] += .1 * e * osc(u, 1); } },
   sleep: { dur: 3, pose: (s, u, e) => { s.head[1] += .5 * e; s.head[2] += .2 * e; s.blink = max(s.blink, e); s.bob += .01 * e * osc(u, .3); } },
+  // Both hands out, index fingers cocked; each shot kicks the hands up and the head tips with it.
+  'finger-guns': { dur: 1.8, attack: .12, pose: (s, u, e) => { const kick = .22 * max(0, 1 - ((u * 2.2) % 1) * 4); s.gun = max(s.gun || 0, e); s.armR = mixv(s.armR, [1.45 + kick, -.12, 0], e); s.armL = mixv(s.armL, [1.4 + kick * .8, -.16, 0], e); s.head[2] -= .14 * e; s.lean -= .05 * e; } },
+  brush: { dur: 3, pose: (s, u, e) => { s.armR = mixv(s.armR, [2.35, -.72 + .1 * osc(u, 4.5), .05 * osc(u, 4.5)], e); s.mouth = max(s.mouth, .25 * e); s.head[1] -= .06 * e; } },
+  pump: { dur: 3, pose: (s, u, e) => { s.armR = mixv(s.armR, [1.05, .25, 0], e); s.head[0] += .4 * e; s.head[1] += .1 * e; } },
   salute: { dur: 1.4, pose: (s, u, e) => { s.armR = mixv(s.armR, [2.4, -.95, 0], e); } },
   'scratch-head': { dur: 1.6, pose: (s, u, e) => { s.armR = mixv(s.armR, [2.6 + .1 * osc(u, 4), -.2, 0], e); s.head[2] += .14 * e; } },
   sigh: { dur: 1.4, pose: (s, u, e) => { const k = e * sin(clamp(u / 1.2) * PI); s.bob -= .03 * k; s.head[1] += .18 * k; s.armL = mixv(s.armL, [0, .02, 0], k); s.armR = mixv(s.armR, [0, .02, 0], k); } },
