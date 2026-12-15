@@ -5,7 +5,7 @@
   "coldOpen": false,
   "chapters": false,
   "look": "studio",
-  "scenario": { "world": "courtroom", "telling": "courtroom drama", "design": "lit 3D play" },
+  "scenario": { "world": "courtroom", "telling": "courtroom drama", "design": "play" },
   "music": { "style": "rocksteady" },
   "scenes": [
     {

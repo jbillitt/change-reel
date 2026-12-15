@@ -168,6 +168,8 @@ export const GENRES = [
   { id: 'red-string', frame: 'A conspiracy board with red string' },
   { id: 'arcade', frame: 'A retro arcade high-score table' },
   { id: 'gnome95', frame: '90s garden gnomes in Windows 95', look: 'gnome95' },
+  { id: 'mockumentary', frame: 'An office mockumentary: a part of the system interviewed to camera' },
+  { id: 'keynote', frame: 'A keynote that breaks out of a dull slide, one physical picture per idea' },
 ];
 
 export const LOOKS = ['studio', 'blueprint', 'paper', 'iso', 'riso', 'terminal', 'ink', 'dusk', 'notebook', 'whiteboard', 'infographic', 'diorama'];
@@ -175,6 +177,7 @@ export const LOOKS = ['studio', 'blueprint', 'paper', 'iso', 'riso', 'terminal',
 // Designs for frame scenes. A `look` design carries the built-in look into a 1920x1080 frame; set the reel's `look`
 // to the same id so captions match. A `preset` design is a HyperFrames frame preset: follow its FRAME.md exactly.
 export const DESIGNS = [
+  { id: 'play', source: 'play', brief: 'A cinematic play: a lit 3D set, a cast that acts, a shot list through real lenses and film titles. Write the frame as world.play; study reel/examples/films/ and the Cinematic plays section of SKILL.md.' },
   { id: 'studio', source: 'look', fonts: 'Archivo (condensed, 800), JetBrains Mono', brief: 'Deep navy stage under soft coloured spotlights; rounded, softly shaded 3D props; a light surface the action sits on; generous depth and glow.' },
   { id: 'blueprint', source: 'look', fonts: 'IBM Plex Mono, Archivo Narrow', brief: 'Prussian blue sheet with a fine white grid; white technical linework, dimension lines, callout leaders and a title block; parts drawn as plan and section.' },
   { id: 'paper', source: 'look', fonts: 'Fraunces, Work Sans', brief: 'Layered cut paper in warm craft colours; every shape casts a short soft shadow; visible paper grain; pieces slide and stack like a paper theatre.' },
@@ -191,3 +194,61 @@ export const DESIGNS = [
     'code-editorial', 'coral', 'creative-mode', 'daisy-days', 'editorial-forest']
     .map((id) => ({ id, source: 'preset', brief: `$HF/skills/hyperframes-creative/frame-presets/${id}/FRAME.md` })),
 ];
+
+// Cinematic plays: a set and mood for each humour frame that can be staged in 3D, and the example film
+// to learn its grammar from. Frames left out (overlays drawn flat, pixel art, gnome95) are not dealt as plays.
+export const PLAYS = {
+  sportscast: { set: 'meadow', mood: 'golden' },
+  'nature-doc': { set: 'savanna', mood: 'golden', film: 'nature-documentary' },
+  heist: { set: 'vault', mood: 'heist', film: 'heist' },
+  auction: { set: 'courtroom', mood: 'interior', film: 'courtroom' },
+  wrestling: { set: 'stage', mood: 'studio' },
+  bakeoff: { set: 'stage', mood: 'studio' },
+  awards: { set: 'stage', mood: 'studio', film: 'keynote' },
+  mecha: { set: 'city', mood: 'dusk', film: 'disaster' },
+  trailer: { set: 'city', mood: 'night' },
+  shakespeare: { set: 'castle', mood: 'torch', film: 'fantasy' },
+  courtroom: { set: 'courtroom', mood: 'interior', film: 'courtroom' },
+  'estate-agent': { set: 'meadow', mood: 'golden' },
+  weather: { set: 'stage', mood: 'studio', film: 'keynote' },
+  'horse-racing': { set: 'meadow', mood: 'golden', film: 'nature-documentary' },
+  'quiz-show': { set: 'stage', mood: 'studio' },
+  infomercial: { set: 'stage', mood: 'studio', film: 'keynote' },
+  noir: { set: 'street', mood: 'noir', film: 'noir' },
+  'mission-control': { set: 'space', mood: 'space', film: 'space' },
+  western: { set: 'desert', mood: 'noon', film: 'western' },
+  soap: { set: 'office', mood: 'office', film: 'mockumentary' },
+  'dating-show': { set: 'stage', mood: 'studio' },
+  'audio-guide': { set: 'castle', mood: 'torch', film: 'fantasy' },
+  'ghost-tour': { set: 'castle', mood: 'night' },
+  kaiju: { set: 'city', mood: 'dusk', film: 'disaster' },
+  unboxing: { set: 'stage', mood: 'studio' },
+  'safety-brief': { set: 'office', mood: 'office', film: 'mockumentary' },
+  proclamation: { set: 'castle', mood: 'torch', film: 'fantasy' },
+  bard: { set: 'castle', mood: 'torch', film: 'fantasy' },
+  'origin-story': { set: 'city', mood: 'night' },
+  'spy-brief': { set: 'vault', mood: 'heist', film: 'heist' },
+  'chess-commentary': { set: 'stage', mood: 'studio' },
+  snooker: { set: 'stage', mood: 'studio' },
+  darts: { set: 'stage', mood: 'studio' },
+  judges: { set: 'stage', mood: 'studio' },
+  runway: { set: 'stage', mood: 'studio' },
+  'true-crime': { set: 'street', mood: 'noir', film: 'noir' },
+  'half-time': { set: 'meadow', mood: 'golden' },
+  'adventure-book': { set: 'meadow', mood: 'golden', film: 'fantasy' },
+  'wine-tasting': { set: 'courtroom', mood: 'interior' },
+  'garden-show': { set: 'meadow', mood: 'golden' },
+  makeover: { set: 'office', mood: 'office' },
+  'breaking-news': { set: 'city', mood: 'dusk', film: 'disaster' },
+  'red-string': { set: 'street', mood: 'noir', film: 'noir' },
+  mockumentary: { set: 'office', mood: 'office', film: 'mockumentary' },
+  keynote: { set: 'stage', mood: 'studio', film: 'keynote' },
+};
+
+// For a standard (not humour) reel dealt as a play: the example film whose idea is closest to the change.
+export const PLAY_FILM_FOR = {
+  cache: 'heist', perf: 'heist', retry: 'disaster', ratelimit: 'disaster', fanout: 'disaster', queue: 'mockumentary',
+  migrate: 'nature-documentary', idempotent: 'nature-documentary', reroute: 'nature-documentary', gate: 'courtroom',
+  config: 'courtroom', permission: 'courtroom', order: 'western', validate: 'noir', errors: 'noir', 'add-field': 'noir',
+  remove: 'fantasy', deps: 'space', refactor: 'keynote', observe: 'keynote', 'ui-state': 'keynote', translate: 'keynote',
+};

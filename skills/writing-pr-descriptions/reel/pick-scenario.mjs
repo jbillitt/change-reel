@@ -7,7 +7,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
-import { PATTERNS, WORLDS, TELLINGS, GENRES, LOOKS, DESIGNS } from './scenarios.mjs';
+import { PATTERNS, WORLDS, TELLINGS, GENRES, LOOKS, DESIGNS, PLAYS, PLAY_FILM_FOR } from './scenarios.mjs';
 
 export const HISTORY = join(homedir(), '.cache', 'pr-reel', 'history.json');
 
@@ -43,18 +43,34 @@ const shuffle = (a) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) {
 const fitting = WORLDS.filter((w) => !avoid.has(w.id) && (!pattern || w.fits.includes(pattern)));
 const pool = fitting.length >= n ? fitting : WORLDS.filter((w) => !avoid.has(w.id));
 const worlds = shuffle(pool).slice(0, n), tellings = shuffle(TELLINGS), genres = shuffle(GENRES.filter((g) => !avoid.has(g.id)));
-const designs = shuffle(DESIGNS.filter((d) => !avoid.has(d.id) && !recentDesigns.has(d.id)));
+const designs = shuffle(DESIGNS.filter((d) => d.source !== 'play' && !avoid.has(d.id) && !recentDesigns.has(d.id)));
+// Every hand holds one cinematic play, so films come up on their own; --avoid play turns it off.
+const playSlot = avoid.has('play') ? -1 : n > 1 ? Math.floor(rnd() * n) : rnd() < 1 / 3 ? 0 : -1;
+const playDesign = DESIGNS.find((d) => d.source === 'play');
+const film = (id) => `reel/examples/films/${id}.json`;
 
+const used = new Set();
 const hand = worlds.map((w, i) => {
-  const d = designs[i % designs.length];
+  const isPlay = i === playSlot;
+  const d = isPlay ? playDesign : designs[i % designs.length];
   const c = { world: w.id, scene: w.world, build: 'frame scenes: draw this world, with its parts labelled by the real component names', map: w.map,
     design: d.id, design_brief: d.brief, ...(d.fonts ? { fonts: d.fonts } : {}), look: d.source === 'look' ? d.id : 'studio' };
   if (humour) {
-    const g = genres[i % genres.length];
+    const g = isPlay ? genres.find((x) => PLAYS[x.id] && !used.has(x.id)) || genres[i % genres.length] : genres[i % genres.length];
+    used.add(g.id);
     c.genre = g.id; c.frame = g.frame;
     c.overlay = g.overlay ? `bundled: humour.genre "${g.overlay}"` : g.stage ? `genre "none", "stage": "${g.stage}"` : 'write humour.overlay for this reel, or genre "none"';
     if (g.look) { c.look = g.look; c.design = g.look; }
+    if (isPlay) {
+      const p = PLAYS[g.id] || { set: 'stage', mood: 'studio' };
+      c.overlay = 'none: a play carries its own humour; leave humour out and set "coldOpen": false';
+      c.play = { set: p.set, mood: p.mood, learn_from: film(p.film || 'mockumentary') };
+    }
   } else { c.telling_id = tellings[i % tellings.length].id; c.telling = tellings[i % tellings.length].telling; }
+  if (isPlay) {
+    c.build = 'a cinematic play: frame scenes with "world": { "play": ... }, staging this world with a set, cast and shots; parts named by the real components in tags';
+    if (!c.play) c.play = { set: 'pick the set from native-sets.mjs that stages this world best', learn_from: film(PLAY_FILM_FOR[pattern] || 'mockumentary') };
+  }
   return c;
 });
 console.log(JSON.stringify({ pattern: pattern || null, humour, candidates: hand, avoided: [...avoid], note: 'Pick the candidate that explains this diff best, or invent a better world. Record the pick as reel.json "scenario": { world, telling, design }. Draw the world; never fall back to a boxes-and-arrows system diagram.' }, null, 2));

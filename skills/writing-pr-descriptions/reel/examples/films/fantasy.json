@@ -5,7 +5,7 @@
   "coldOpen": false,
   "chapters": false,
   "look": "studio",
-  "scenario": { "world": "fantasy", "telling": "ceremony", "design": "lit 3D play" },
+  "scenario": { "world": "fantasy", "telling": "ceremony", "design": "play" },
   "music": { "style": "powermetal" },
   "scenes": [
     {
