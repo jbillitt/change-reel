@@ -311,7 +311,7 @@ export function play(sc, clock) {
         const length = hypot(travel, to[1] - pos[1]);
         const dur = a.until != null ? a.until - a.at : a.for ?? max(.35, length / (a.speed || MOVES[d]));
         if (dur < 0) throw Error(`play.action: ${e.id} ${d} ends before it starts`);
-        const path = e.isActor && !a.through && travel > .3 ? route(pos, to, .3 * (s.scale ?? 1)) : [to];
+        const path = e.isActor && !a.through && travel > .3 ? route(pos, to, .3 * (s.scale ?? 1), standing(e, a.at)) : [to];
         const legs = path.map((p, i) => [i ? path[i - 1] : pos, p]), total = legs.reduce((l, [p, q]) => l + hypot(q[0] - p[0], q[2] - p[2]), 0) || 1;
         // A detour keeps the authored timing when there is one, and the gait's speed when there is not.
         const span = path.length > 1 && a.until == null && a.for == null ? max(.35, total / (a.speed || MOVES[d])) : dur;
@@ -592,7 +592,17 @@ export function play(sc, clock) {
     if (lo[1] < 1 && hi[1] > .3 && w > .05 && d > .05 && w * d < 10) solids.push([(lo[0] + hi[0]) / 2, (lo[2] + hi[2]) / 2, w, d]);
   }
   // A walk that would pass through a solid goes round it, by one corner or two.
-  function route(from, to, r) {
+  // Other actors where they stand at time t, as footprints a walk goes round (no walking through people).
+  function standing(self, t) {
+    const out = [];
+    for (const o of entities.values()) if (o !== self && o.isActor && !o.spec.hidden) {
+      const at = o.spec.at;
+      const p = o.segs?.length ? positionAt(o, t) : o.start ?? (at && [at[0], 0, at.at(-1)]);
+      if (p) out.push([p[0], p[2], .26 * (o.spec.scale ?? 1), .26 * (o.spec.scale ?? 1)]);
+    }
+    return out;
+  }
+  function route(from, to, r, people = []) {
     const pad = (o) => [o[0], o[1], o[2] + r, o[3] + r];
     const inside = (p, o) => abs(p[0] - o[0]) < o[2] && abs(p[2] - o[1]) < o[3];
     const cuts = (a, b, o) => {
@@ -606,7 +616,7 @@ export function play(sc, clock) {
       }
       return t1 - t0 > 1e-3;
     };
-    const live = solids.map(pad).filter(o => !inside(from, o) && !inside(to, o));
+    const live = [...solids, ...people].map(pad).filter(o => !inside(from, o) && !inside(to, o));
     const hit = (a, b) => live.find(o => cuts(a, b, o));
     const o = hit(from, to);
     if (!o) return [to];
