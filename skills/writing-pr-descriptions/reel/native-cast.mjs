@@ -138,6 +138,7 @@ export const KINDS = {
   chef: { outfit: '#f4f4f0', hat: 'chef', trousers: '#2a2a2a' },
   worker: { outfit: '#f08a24', hat: 'hard-hat', trousers: '#33445a' },
   royal: { outfit: '#7a1f2b', robe: true, hat: 'crown' },
+  orc: { skin: '#6a8a4a', outfit: '#4a3a2a', costume: 'field', outfitMaterial: 'cloth', hairStyle: 'bald', build: 'broad', trousers: '#2a2018' },
   golfer: { outfit: '#f4d8e0', costume: 'shirt', hat: 'cap', hatColour: '#f4f4f0', trousers: '#c8c0a8', shoes: '#f4f4f0' },
   caddie: { outfit: '#f4f4f0', costume: 'field', hat: 'cap', hatColour: '#2a4a2a', trousers: '#2a3a2a' },
   gnu: { body: 'critter', colour: '#6b6158', horns: true },
