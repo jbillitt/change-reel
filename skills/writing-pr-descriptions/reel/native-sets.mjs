@@ -61,7 +61,7 @@ export function moodLight(name, sunOverride) {
 function place(b, kind, at, opts = {}) {
   const [x, y, z] = at.length === 3 ? at : [at[0], 0, at[1]];
   const n = b.node(null, M([x, y, z], [0, (opts.face || 0) * PI / 180, 0], [opts.scale || 1, opts.scale || 1, opts.scale || 1]));
-  return PROPS[kind](b, n, { id: `${kind}${x}${z}`, hinge: () => 0, spin: () => 0, flame: () => 0, on: () => 1, time: t => t, ...opts });
+  return PROPS[kind](b, n, { id: `${kind}${x}${z}`, hinge: kind === 'door' && b.doorHinge ? b.doorHinge : () => 0, spin: () => 0, flame: () => 0, on: () => 1, time: t => t, ...opts });
 }
 const ground = (b, color, material = 'matte', size = 240) => b.part(b.node(null, M()), 'box', material, color, [0, -.05, 0], [size, .1, size]);
 

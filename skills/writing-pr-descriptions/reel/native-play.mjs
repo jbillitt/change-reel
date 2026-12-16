@@ -116,6 +116,9 @@ export function play(sc, clock) {
   b.castSeed = clock.castSeed;
   const setSpec = typeof P.set === 'string' ? { kind: P.set } : (P.set || { kind: 'stage' });
   if (!SETS[setSpec.kind]) throw Error(`Unknown set "${setSpec.kind}"; use ${Object.keys(SETS).join(', ')}`);
+  // The set's own door answers "who": "door" (open/close), so an entrance can come through it.
+  const doorKeys = [];
+  b.doorHinge = t => keyed(doorKeys, t, 0);
   const set = SETS[setSpec.kind](b, setSpec);
   const aspect = P.aspect ?? set.aspect ?? 2.39;
   const bars = clamp((1 - (16 / 9) / aspect) / 2, 0, .3);
@@ -245,6 +248,12 @@ export function play(sc, clock) {
     let slot = 0;
     for (const w of who) {
       if (w === 'lights' || w === 'sun') { lights.push({ ...a, at: cue(a.at, 0) }); continue; }
+      if (w === 'door' && !entities.has('door')) {
+        if (a.do !== 'open' && a.do !== 'close') throw Error(`play.action: the set's door can only "open" or "close"`);
+        doorKeys.push({ at: cue(a.at, 0), to: a.do === 'open' ? a.to ?? 1 : 0, dur: a.for ?? (a.do === 'open' ? .9 : .5), ease: 'smooth' });
+        doorKeys.sort((x, y) => x.at - y.at);
+        continue;
+      }
       const ids = groups.get(w) || [w];
       ids.forEach((id, i) => {
         const e = entities.get(id);
