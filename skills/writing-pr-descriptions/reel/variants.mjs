@@ -57,7 +57,7 @@ export const VARIANTS = {
     { id: 'green-screen', scene: 'A forecaster with a map that keeps changing behind them.', blocking: 'The forecaster strides across the map pointing at fronts; the map moves and they chase it; a co-host cuts in from the studio.', needs: ['walk'] },
   ],
   'horse-racing': [
-    { id: 'final-furlong', scene: 'The final furlong, called by two commentators.', blocking: 'Runners race along the rail; the favourite fades and an outsider on the inside line comes through. The crowd swarm stands and roars.', needs: ['run', 'swarm'] },
+    { id: 'final-furlong', scene: 'The final furlong, called by two commentators.', blocking: 'A field of horses with jockeys (a stream swarm of figure horse) gallops along the rail past the grandstand; the favourite fades and an outsider on the inside line comes through. The commentators call it from the box; the crowd swarm stands and roars.', needs: ['swarm'] },
   ],
   'quiz-show': [
     { id: 'buzzer', scene: 'A buzzer round where one contestant answers before the questions finish.', blocking: 'Contestants slam the buzzers; the host walks between podiums; one contestant leaps up on the winning answer and the lights flash.', needs: ['jump'] },
@@ -125,7 +125,7 @@ export const VARIANTS = {
     { id: 'reconstruction', scene: 'A grim reconstruction of a very small crime.', blocking: 'An actor walks the route of the bug in slow motion; the narrator and an interviewed witness disagree on the details.', needs: ['walk'] },
   ],
   'half-time': [
-    { id: 'team-talk', scene: 'A half-time team talk in the dressing room.', blocking: 'The manager paces, kicks a bucket, draws on the board; the team rises and runs out on the last line.', needs: ['run'] },
+    { id: 'team-talk', scene: 'A half-time team talk in the dressing room.', blocking: 'The players sit in their team kit; the manager paces, kicks a bucket, draws on the board; the team rises and runs out onto the pitch on the last line.', needs: ['run', 'sit'] },
   ],
   'rpg-quest': [
     { id: 'party', scene: 'An adventuring party meets a quest-giver.', blocking: 'The party walks into the village; the quest-giver gives a quest that is the diff; the party argues, then marches off in single file.', needs: ['march'] },
@@ -137,7 +137,7 @@ export const VARIANTS = {
     { id: 'blind', scene: 'A blind tasting where the cheap one wins.', blocking: 'Tasters swirl, sniff and spit; the snob slumps when the cheap glass is revealed as the winner.', needs: ['slump'] },
   ],
   'garden-show': [
-    { id: 'prize-veg', scene: 'Judging day for prize vegetables.', blocking: 'Growers stand beside their entries; the judge walks the row with a tape; the giant entry topples off its table.', needs: ['walk', 'topple'] },
+    { id: 'prize-veg', scene: 'Judging day for prize vegetables.', blocking: 'Growers stand beside their entries; the judge walks the row, crouches and leans in close to inspect each plant, measures with a tape and sniffs a bloom; the giant entry topples off its table.', needs: ['walk', 'lean-in', 'topple'] },
   ],
   makeover: [
     { id: 'reveal', scene: 'A home makeover reveal.', blocking: 'The family walks in with hands over eyes; the host pulls the cover; they gasp, run in and touch everything.', needs: ['run'] },
@@ -161,10 +161,10 @@ export const VARIANTS = {
     { id: 'press-gauntlet', scene: 'The old code is walked past the press.', blocking: 'Officers lead the culprit down the steps; reporters surge; the culprit shouts a technical defence over their shoulder.', needs: ['walk', 'crowd'] },
   ],
   'house-flip': [
-    { id: 'demo-day', scene: 'Demo day on a house flip.', blocking: 'The host swings at a wall; the wall falls; a co-host walks in and points out that wall held the roof up.', needs: ['topple'] },
+    { id: 'demo-day', scene: 'A house flip: the hosts show a couple round the house they want to buy.', blocking: 'The agent leads the couple through the front door into the home; the host swings at a wall; the wall falls; the co-host points out it held the roof up while the couple look at each other.', needs: ['topple', 'home'] },
   ],
   interrogation: [
-    { id: 'good-cop', scene: 'Good cop, bad cop, against a calm suspect.', blocking: 'One officer paces behind the suspect, slams the table; the other sits and offers a drink; the suspect answers only facts.', needs: ['walk'] },
+    { id: 'good-cop', scene: 'Good cop, bad cop, against a calm suspect.', blocking: 'The suspect stays seated at the table throughout; one officer sits across and offers a drink, the other paces behind the suspect and slams the table; the suspect answers only facts.', needs: ['walk', 'sit'] },
   ],
   fancam: [
     { id: 'stage-cam', scene: 'Shaky phone footage from the crowd at a gig, locked on one performer.', blocking: 'Shot handheld (hand 0.6) over the heads of a swarm crowd holding up phones; a band plays under coloured stage lights; the camera ignores the singer and stays on the one at the back doing the real work; the fans scream when they step forward.', needs: ['swarm', 'spotlight'] },
@@ -209,7 +209,7 @@ export const VARIANTS = {
     { id: 'ladder', scene: 'A slapstick routine with a plank and a ladder.', blocking: 'A worker carries a plank and swings it into everyone; a second worker ducks twice and is hit on the third.', needs: ['carry', 'fall'] },
   ],
   'heist-montage': [
-    { id: 'recruit', scene: 'Recruiting the crew one by one.', blocking: 'The planner walks into four places in quick cuts; each specialist walks out after them, until the crew strides together.', needs: ['stride'] },
+    { id: 'recruit', scene: 'Recruiting the crew one by one.', blocking: 'The planner walks into four places in quick cuts; each specialist walks out after them, pulling on a balaclava, until the crew strides together in black. The score is a pressing heist cue.', needs: ['stride'] },
   ],
   'sci-fi-anthology': [
     { id: 'uncanny', scene: 'A normal room where one thing is wrong.', blocking: 'A character walks in, sees the prop float, does a double-take, and walks out backwards.', needs: ['double-take', 'walk'] },

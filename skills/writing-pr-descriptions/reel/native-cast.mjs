@@ -84,6 +84,7 @@ const SWARM_FIGURES = {
   soldier: { shape: 'lathe', material: 'cloth', colour: '#7a3a30', head: true, size: [1.8, 1.8, 1.8], spacing: .9, segments: 12,
     profile: [[0, 0], [.1, 0], [.13, .08], [.11, .44], [.17, .5], [.18, .7], [.13, .76], [.05, .78], [.05, .8], [0, .8]] },
   ball: { shape: 'sphere', material: 'enamel', colour: '#f8f8f4', size: [.1, .1, .1], spacing: .3, segments: 6 },
+  horse: { shape: 'box', material: 'cloth', colour: '#6a4026', size: [.6, .62, 1.7], at: [0, 1.32, 0], spacing: 1.8, segments: 4, kit: 'jockey' },
   car: { shape: 'box', material: 'lacquer', colour: '#b83a2a', size: [1.7, .65, 4.2], at: [0, .62, 0], spacing: 2.8, segments: 4, kit: 'car' },
 };
 
@@ -108,6 +109,14 @@ const SWARM_KITS = {
   car: [{ shape: 'box', material: 'lacquer', colour: '#1e2630', size: [1.5, .55, 2.1], at: [0, 1.2, -.25] },
     ...[[-1, -1], [-1, 1], [1, -1], [1, 1]].map(([x, z]) => ({ shape: 'cylinder', material: 'matte', colour: '#141414', size: [.34, .24, .34], at: [x * .8, .34, z * 1.35], rot: [0, 0, PI / 2] })),
     { shape: 'box', material: 'matte', colour: '#fff2c8', size: [1.4, .12, .04], at: [0, .72, 2.1] }],
+  jockey: [
+    ...[[-1, -1], [-1, 1], [1, -1], [1, 1]].map(([x, z]) => ({ shape: 'cylinder', material: 'cloth', colour: '#4a2c1a', size: [.06, 1.0, .06], at: [x * .2, .52, z * .62] })),
+    { shape: 'box', material: 'cloth', colour: '#4a2c1a', size: [.26, .75, .3], at: [0, 1.75, .95], rot: [.55, 0, 0] },
+    { shape: 'box', material: 'cloth', colour: '#4a2c1a', size: [.22, .24, .55], at: [0, 2.12, 1.28], rot: [.3, 0, 0] },
+    { shape: 'cylinder', material: 'cloth', colour: '#1a1410', size: [.03, .5, .03], at: [0, 1.25, -.95], rot: [.5, 0, 0] },
+    { shape: 'box', material: 'cloth', colour: '#e8c83a', size: [.36, .44, .3], at: [0, 1.98, .1], rot: [.5, 0, 0], tint: true },
+    { shape: 'sphere', material: 'matte', colour: '#d8a080', size: [.11, .12, .11], at: [0, 2.32, .32] },
+    { shape: 'sphere', material: 'cloth', colour: '#c8282a', size: [.12, .08, .12], at: [0, 2.4, .32] }],
   cow: [
     ...[[-1, -1], [-1, 1], [1, -1], [1, 1]].map(([x, z]) => ({ shape: 'cylinder', material: 'cloth', colour: '#3a2e26', size: [.075, .72, .075], at: [x * .25, .36, z * .55] })),
     { shape: 'box', material: 'cloth', colour: '#3a2e26', size: [.34, .36, .5], at: [0, 1.28, .92], rot: [.35, 0, 0] },
@@ -551,6 +560,7 @@ function hairdo(b, head, k, pose) {
   const brim = (r, h, c, m = 'cloth') => part(head, 'cylinder', m, c, [0, .36, 0], [r, h, r]);
   switch (hat) {
     case 'none': break;
+    case 'balaclava': part(head, 'sphere', 'cloth', k.hatColour || '#141418', [0, .12, -.005], [.205, .235, .215]); part(head, 'box', 'cloth', '#d8a080', [0, .135, .19], [.16, .05, .03]); break;
     case 'cap': part(head, 'lathe', 'cloth', k.hatColour || '#c8302c', [0, .28, -.01], [.215, .175, .238], undefined, 0, 'dome'); part(head, 'box', 'cloth', shade(k.hatColour || '#c8302c', .85), [0, .295, .23], [.22, .015, .16], [-.12, 0, 0]); break;
     case 'top': brim(.3, .02, '#1a1a1e'); part(head, 'cylinder', 'cloth', '#1a1a1e', [0, .55, 0], [.205, .38, .215]); break;
     case 'cowboy': brim(.38, .025, k.hatColour || '#6b4a2b'); part(head, 'sphere', 'cloth', k.hatColour || '#6b4a2b', [0, .42, 0], [.17, .16, .2]); break;
