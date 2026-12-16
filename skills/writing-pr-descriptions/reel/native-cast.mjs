@@ -586,6 +586,7 @@ function held(b, hand, what, k) {
     case 'sword': part(h, 'cylinder', 'cloth', '#3a2618', [0, 0, .01], [.017, .15, .017], [PI / 2, 0, 0]); part(h, 'sphere', 'metal', '#c9a24a', [0, 0, -.08], [.03, .03, .03]);
       part(h, 'box', 'metal', '#c9a24a', [0, 0, .1], [.2, .03, .035]); part(h, 'box', 'metal', '#dfe4ea', [0, 0, .53], [.05, .011, .82]);
       part(h, 'box', 'metal', '#b8bec6', [0, .006, .53], [.012, .004, .78]); part(h, 'box', 'metal', '#dfe4ea', [0, 0, .94], [.0354, .011, .0354], [0, PI / 4, 0]); break;
+    case 'pint': part(h, 'lathe', 'glass', '#d89a2a', [0, -.1, .05], [.045, .16, .045], undefined, 0, [[0, 0], [.85, 0], [1, 1], [0, 1]]); part(h, 'cylinder', 'cloth', '#f8f4e8', [0, .07, .05], [.046, .02, .046]); break;
     // A golf club hangs head-down from the grip.
     case 'club': part(h, 'cylinder', 'cloth', '#1a1a1a', [0, -.06, 0], [.016, .2, .016]); part(h, 'cylinder', 'metal', '#c8ccd2', [0, -.55, 0], [.008, .8, .008]);
       part(h, 'box', 'metal', '#9aa0a8', [0, -.97, .04], [.03, .06, .1]); break;
@@ -649,7 +650,21 @@ export const PROPS = {
     for (const [x, z] of [[.03, .05], [-.06, .1], [.02, -.08]]) { b.part(n, 'cylinder', 'metal', '#c8ccd2', [x, y + z, .06], [.006, .12, .006], [PI / 2, 0, 0]); b.part(n, 'box', 'cloth', o.flight || '#3a7ae8', [x, y + z, .13], [.03, .03, .004]); }
     return y + .38; },
   // An arcade cabinet: a glowing screen, a lit marquee and a control deck.
-  cabinet(b, n, o) { const c = o.colour || '#2a2a6a';
+  microscope(b, n, o) { b.part(n, 'box', 'enamel', '#f4f4f0', [0, .03, 0], [.18, .06, .22]); b.part(n, 'box', 'enamel', '#f4f4f0', [0, .2, -.07], [.06, .34, .06], [.2, 0, 0]);
+    b.part(n, 'cylinder', 'lacquer', '#1a1a1e', [0, .32, .02], [.035, .22, .035], [-.5, 0, 0]); b.part(n, 'box', 'enamel', '#d8d8d4', [0, .14, .03], [.14, .015, .12]);
+    b.part(n, 'cylinder', 'metal', '#c8ccd2', [0, .42, -.03], [.02, .08, .02], [-.5, 0, 0]); b.part(n, 'sphere', 'matte', '#fff2c8', [0, .08, .03], [.02, .01, .02], undefined, 3); return .46; },
+  'test-tubes'(b, n, o) { b.part(n, 'box', 'wood', '#c8a878', [0, .05, 0], [.36, .1, .1]); const c = ['#5affb4', '#ff6ad8', '#5ad8ff', '#ffd24a', '#ff8a3a', '#9a7aff'];
+    for (let i = 0; i < 6; i++) { b.part(n, 'cylinder', 'glass', '#dff0ff', [-.15 + i * .06, .12, 0], [.014, .16, .014]); b.part(n, 'cylinder', 'matte', c[i], [-.15 + i * .06, .08 + (i % 3) * .01, 0], [.012, .07 + (i % 3) * .02, .012], undefined, .8); } return .2; },
+  'fume-hood'(b, n, o) { b.part(n, 'box', 'enamel', '#e8ecf0', [0, .45, 0], [1.6, .9, .8]); b.part(n, 'box', 'enamel', '#e8ecf0', [0, 1.9, -.05], [1.6, 2, .7]);
+    b.part(n, 'box', 'glass', '#cfe8ff', [0, 1.45, .32], [1.4, .9, .02]); b.part(n, 'box', 'matte', '#fff8e8', [0, 2.3, .1], [1.3, .04, .4], undefined, 2.2);
+    for (let i = 0; i < 3; i++) b.part(n, 'lathe', 'glass', '#cfe8ff', [-.4 + i * .4, .92, 0], [.07, .25, .07], undefined, 0, [[0, 0], [1, 0], [1, .6], [.3, .8], [.3, 1], [0, 1]]);
+    b.part(n, 'cylinder', 'metal', '#c8ccd2', [.6, 2.95, -.1], [.15, .2, .15]); return 3; },
+  'periodic-table'(b, n, o) { const c = ['#e86a5a', '#f0b04a', '#7ac868', '#5aa8e8', '#b87ae8', '#e8e8e0'];
+    b.part(n, 'box', 'paper', '#f6f6f0', [0, 1.9, 0], [2.4, 1.3, .02]);
+    for (let r = 0; r < 7; r++) for (let q = 0; q < 18; q++) { if (r === 0 && q > 0 && q < 17) continue; if (r < 3 && q > 1 && q < 12) continue;
+      b.part(n, 'box', 'matte', c[(q < 2 ? 0 : q > 11 ? 3 + (q > 15) : 1 + (q % 2)) % 6], [-1.08 + q * .127, 2.42 - r * .155, .012], [.11, .13, .004]); } return 2.6; },
+  'pint'(b, n, o) { b.part(n, 'lathe', 'glass', '#d89a2a', [0, 0, 0], [.045, .16, .045], undefined, 0, [[0, 0], [.85, 0], [1, 1], [0, 1]]); b.part(n, 'cylinder', 'cloth', '#f8f4e8', [0, .165, 0], [.046, .02, .046]); return .18; },
+  'arcade-cabinet'(b, n, o) { const c = o.colour || '#2a2a6a';
     b.part(n, 'box', 'lacquer', c, [0, .9, 0], [.66, 1.8, .7]);
     b.part(n, 'box', 'matte', o.screen || '#3affd8', [0, 1.32, .33], [.5, .4, .01], [-.2, 0, 0], t => 1.4 + .4 * sin(t * 6 + (o.at?.[0] ?? 0)));
     b.part(n, 'box', 'matte', o.marquee || '#ffcf3a', [0, 1.72, .34], [.6, .14, .02], undefined, 1.6);

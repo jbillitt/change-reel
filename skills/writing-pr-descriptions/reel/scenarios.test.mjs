@@ -203,3 +203,10 @@ test('the critic rejects a line-up: one voice, nobody moving, everyone facing th
   for (const want of ['talks to the camera', 'nobody crosses', 'actions for', 'shot(s)', 'speaks but never moves', 'No physical', 'needs "topple"'])
     assert.ok(notes.includes(want), want);
 });
+
+test('no prop name is defined twice (a later one silently replaces the first)', () => {
+  const src = readFileSync(new URL('./native-cast.mjs', import.meta.url), 'utf8');
+  const names = [...src.matchAll(/^  '?([a-z][a-z-]*)'?\(b, n, o\)/gm)].map(m => m[1]);
+  const twice = names.filter((n, i) => names.indexOf(n) !== i);
+  assert.deepEqual(twice, []);
+});

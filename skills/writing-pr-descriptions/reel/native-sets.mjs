@@ -365,10 +365,12 @@ export const SETS = {
     const n = b.node(null, M());
     room(b, n, { floor: '#8a9298', wall: '#b8c4ca', width: 16, depth: 12, material: 'enamel', height: 4.4, deep: true });
     for (let i = -3; i <= 3; i++) b.part(n, 'box', 'matte', '#e8f4ff', [i * 2.2, 4.3, -1], [1.4, .03, 6], undefined, 1.6);
-    place(b, 'collider', [0, -4.6], { radius: 2, colour: o.glow || '#5ad8ff' });
+    for (const x of [-2, 0, 2]) place(b, 'fume-hood', [x * 1.05, -5.4]);
+    place(b, 'periodic-table', [5, 0, -5.88]);
     for (const x of [-5.5, 5.5]) {
       place(b, 'table', [x, -1], { width: 3, depth: 1, colour: '#e8ecf0', material: 'enamel' });
-      for (let i = 0; i < 5; i++) place(b, 'beaker', [x - 1.1 + i * .55, .77, -1 + (i % 2) * .2], { colour: ['#5affb4', '#5ad8ff', '#ff6ad8', '#ffd24a'][i % 4], phase: i });
+      for (let i = 0; i < 3; i++) place(b, 'beaker', [x - 1.2 + i * .45, .77, -1.2 + (i % 2) * .2], { colour: ['#5affb4', '#5ad8ff', '#ff6ad8', '#ffd24a'][i % 4], phase: i });
+      place(b, 'microscope', [x + .4, .77, -1.1]); place(b, 'test-tubes', [x + 1.1, .77, -.8]);
     }
     place(b, 'whiteboard', [-7.9, 1.5], { face: 90 }); place(b, 'cabinet', [7.4, -5.6]); place(b, 'monitor', [5.2, .77, -1.3], { screen: '#7affd8' });
     return { mood: 'lab', extent: 10, marks: { left: [-2, 1.4], right: [2, 1.2], centre: [0, .8] }, obstacles: [[-5.5, -1, 1.6, .6], [5.5, -1, 1.6, .6]] };
@@ -428,8 +430,8 @@ export const SETS = {
     const n = b.node(null, M());
     room(b, n, { floor: '#1a1030', wall: '#120c22', width: 14, depth: 12, material: 'cloth' });
     const cols = ['#2a2a6a', '#6a1a3a', '#1a4a3a', '#4a2a6a'], scr = ['#3affd8', '#ff3aa8', '#ffcf3a', '#7aff3a'];
-    for (let i = 0; i < 6; i++) for (const s of [-1, 1]) place(b, 'cabinet', [s * 3.2, -4.5 + i * 1.6], { face: s * -90, colour: cols[(i + (s > 0)) % 4], screen: scr[(i * 3 + (s > 0)) % 4] });
-    for (let i = 0; i < 4; i++) place(b, 'cabinet', [-2.4 + i * 1.6, -5.4], { colour: cols[i], screen: scr[(i + 2) % 4] });
+    for (let i = 0; i < 6; i++) for (const s of [-1, 1]) place(b, 'arcade-cabinet', [s * 3.2, -4.5 + i * 1.6], { face: s * -90, colour: cols[(i + (s > 0)) % 4], screen: scr[(i * 3 + (s > 0)) % 4] });
+    for (let i = 0; i < 4; i++) place(b, 'arcade-cabinet', [-2.4 + i * 1.6, -5.4], { colour: cols[i], screen: scr[(i + 2) % 4] });
     place(b, 'neon', [0, 3, -5.9], { colour: '#ff3aa8', width: 3 });
     for (const z of [-3, 1]) place(b, 'hanging-lamp', [0, z], { height: 2.8, power: 5, colour: '#3a2a6a' });
     return { mood: 'neon', extent: 7, marks: { aisle: [0, 0], left: [-1, 0], right: [1, 0], back: [0, -3.8] }, obstacles: [[-3.2, -.5, .4, 4.8], [3.2, -.5, .4, 4.8], [0, -5.4, 3, .4]] };

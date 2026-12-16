@@ -1,355 +1,361 @@
 {
- "title": "It Works",
- "pr": "resize: move behind a flag to rust-resizer",
- "hook": "Three in the morning. The collider hums.",
- "coldOpen": false,
- "look": "studio",
- "scenario": {
-  "world": "lab",
-  "genre": "eureka",
-  "variant": "discovery",
-  "set": "lab"
- },
- "music": {
-  "style": "arcade",
-  "emotion": [
-   "curious",
-   "triumphant",
-   "playful"
-  ],
-  "arrangement": "build",
-  "colour": "glock",
-  "ending": "stinger"
- },
- "scenes": [
-  {
-   "type": "frame",
-   "id": "eureka",
-   "voice": "am_michael",
-   "hold": 1.2,
-   "world": {
-    "play": {
-     "rehearse": true,
-     "eyelines": true,
-     "set": "lab",
-     "mood": "lab",
-     "cast": [
-      {
-       "id": "sci",
-       "kind": "person",
-       "at": [
-        -4.6,
-        0.6
-       ],
-       "face": 30,
-       "voice": "am_michael",
-       "outfit": "#f0f0f0",
-       "glasses": true
-      },
-      {
-       "id": "col",
-       "kind": "person",
-       "at": [
-        7,
-        3
-       ],
-       "face": -100,
-       "voice": "bf_isabella",
-       "hold": "mug",
-       "outfit": "#3a4a6a"
-      }
-     ],
-     "props": [],
-     "action": [
-      {
-       "at": {
-        "line": 0
-       },
-       "who": "sci",
-       "do": "run",
-       "to": [
-        -0.6,
-        -1.6
-       ],
-       "face": 20
-      },
-      {
-       "at": {
-        "line": 0,
-        "word": "rust-resizer"
-       },
-       "who": "lights",
-       "do": "flash",
-       "to": 1.4
-      },
-      {
-       "at": {
-        "line": 0,
-        "word": "works"
-       },
-       "who": "sci",
-       "do": "jump"
-      },
-      {
-       "at": {
-        "line": 1
-       },
-       "who": "col",
-       "do": "walk",
-       "to": [
-        2.4,
-        1.2
-       ],
-       "face": -120
-      },
-      {
-       "at": {
-        "line": 2
-       },
-       "who": "sci",
-       "do": "run",
-       "to": [
-        3.6,
-        0.2
-       ],
-       "face": 60
-      },
-      {
-       "at": {
-        "line": 2,
-        "word": "height"
-       },
-       "who": "sci",
-       "do": "point",
-       "target": [
-        5.5,
-        1,
-        -1
-       ]
-      },
-      {
-       "at": {
-        "line": 3
-       },
-       "who": "col",
-       "do": "sigh"
-      },
-      {
-       "at": {
-        "line": 4
-       },
-       "who": "sci",
-       "do": "jump"
-      },
-      {
-       "at": {
-        "line": 4
-       },
-       "who": "sci",
-       "do": "cheer"
-      },
-      {
-       "at": {
-        "line": 5
-       },
-       "who": "col",
-       "do": "turn",
-       "face": "sci"
-      },
-      {
-       "at": {
-        "line": 6
-       },
-       "who": "sci",
-       "do": "panic"
-      },
-      {
-       "at": {
-        "line": 6,
-        "word": "itself"
-       },
-       "who": "sci",
-       "do": "pump"
-      },
-      {
-       "at": {
-        "line": 7
-       },
-       "who": "col",
-       "do": "nod"
-      },
-      {
-       "at": {
-        "line": 7,
-        "word": "crops"
-       },
-       "who": "sci",
-       "do": "slump"
-      }
-     ],
-     "shots": [
-      {
-       "at": {
-        "line": 0
-       },
-       "on": [
-        0,
-        1,
-        -2
-       ],
-       "size": "wide",
-       "lens": 24,
-       "from": [
-        0,
-        2.2,
-        4.5
-       ]
-      },
-      {
-       "at": {
-        "line": 0,
-        "word": "works"
-       },
-       "on": "sci",
-       "size": "medium-close",
-       "lens": 50,
-       "from": [
-        -0.2,
-        1.6,
-        1.4
-       ]
-      },
-      {
-       "at": {
-        "line": 1
-       },
-       "on": "col",
-       "size": "medium",
-       "lens": 50,
-       "from": [
-        0.4,
-        1.6,
-        3.2
-       ]
-      },
-      {
-       "at": {
-        "line": 2
-       },
-       "on": [
-        2,
-        1,
-        0
-       ],
-       "size": "wide",
-       "lens": 30,
-       "from": [
-        0,
-        2,
-        5
-       ]
-      },
-      {
-       "at": {
-        "line": 4
-       },
-       "on": "sci",
-       "size": "close",
-       "lens": 65,
-       "from": [
-        5.3,
-        1.6,
-        1.2
-       ],
-       "move": "snap-zoom"
-      },
-      {
-       "at": {
-        "line": 5
-       },
-       "on": "col",
-       "size": "close",
-       "lens": 70,
-       "from": [
-        4.4,
-        1.6,
-        0.9
-       ]
-      },
-      {
-       "at": {
-        "line": 6
-       },
-       "on": [
-        "sci",
-        "col"
-       ],
-       "size": "full",
-       "lens": 35,
-       "from": [
-        1.6,
-        1.7,
-        4.0
-       ],
-       "move": "push"
-      },
-      {
-       "at": {
-        "line": 7
-       },
-       "on": "col",
-       "size": "medium-close",
-       "lens": 60,
-       "from": [
-        3.4,
-        1.6,
-        -1.0
-       ]
-      }
-     ]
-    }
-   },
-   "lines": [
-    {
-     "who": "sci",
-     "say": "It works! The resize went to rust-resizer!"
-    },
-    {
-     "who": "col",
-     "say": "Because the resize feature flag is on."
-    },
-    {
-     "who": "sci",
-     "say": "It needed only the image ID, the width and the height!"
-    },
-    {
-     "who": "col",
-     "say": "And what did it send back?"
-    },
-    {
-     "who": "sci",
-     "say": "Nothing! Nothing at all!"
-    },
-    {
-     "who": "col",
-     "say": "So who wrote the status?",
-     "pause": 0.5
-    },
-    {
-     "who": "sci",
-     "say": "The saga did. The ID and RESIZED. By itself!"
-    },
-    {
-     "who": "col",
-     "say": "And the crops still go to the Media BFF.",
-     "pause": 0.4
-    }
-   ]
+  "title": "It Works",
+  "pr": "resize: move behind a flag to rust-resizer",
+  "hook": "Three in the morning. The collider hums.",
+  "coldOpen": false,
+  "look": "studio",
+  "scenario": {
+    "world": "lab",
+    "genre": "eureka",
+    "variant": "discovery",
+    "set": "lab"
   },
-  {
-   "type": "card",
-   "text": "Nothing came back. That was the discovery.",
-   "sub": "Flag on: rust-resizer. Flag off: Media BFF. Crops: always Media BFF."
-  }
- ]
+  "music": {
+    "style": "arcade",
+    "emotion": [
+      "curious",
+      "triumphant",
+      "playful"
+    ],
+    "arrangement": "build",
+    "colour": "glock",
+    "ending": "stinger"
+  },
+  "scenes": [
+    {
+      "type": "frame",
+      "id": "eureka",
+      "voice": "am_michael",
+      "hold": 1.2,
+      "world": {
+        "play": {
+          "rehearse": true,
+          "eyelines": true,
+          "set": "lab",
+          "mood": "lab",
+          "cast": [
+            {
+              "id": "sci",
+              "kind": "person",
+              "at": [
+                -4.6,
+                0.6
+              ],
+              "face": 30,
+              "voice": "am_michael",
+              "outfit": "#f0f0f0",
+              "glasses": true
+            },
+            {
+              "id": "col",
+              "kind": "person",
+              "at": [
+                7,
+                3
+              ],
+              "face": -100,
+              "voice": "bf_isabella",
+              "hold": "mug",
+              "outfit": "#3a4a6a"
+            }
+          ],
+          "props": [],
+          "action": [
+            {
+              "at": {
+                "line": 0
+              },
+              "who": "sci",
+              "do": "run",
+              "to": [
+                -0.6,
+                -1.6
+              ],
+              "face": 20
+            },
+            {
+              "at": {
+                "line": 0,
+                "word": "rust-resizer"
+              },
+              "who": "lights",
+              "do": "flash",
+              "to": 1.4
+            },
+            {
+              "at": {
+                "line": 0,
+                "word": "works"
+              },
+              "who": "sci",
+              "do": "jump"
+            },
+            {
+              "at": {
+                "line": 1
+              },
+              "who": "col",
+              "do": "walk",
+              "to": [
+                2.4,
+                1.2
+              ],
+              "face": -120
+            },
+            {
+              "at": {
+                "line": 2
+              },
+              "who": "sci",
+              "do": "run",
+              "to": [
+                3.6,
+                0.2
+              ],
+              "face": 60
+            },
+            {
+              "at": {
+                "line": 2,
+                "word": "height"
+              },
+              "who": "sci",
+              "do": "point",
+              "target": [
+                5.5,
+                1,
+                -1
+              ]
+            },
+            {
+              "at": {
+                "line": 3
+              },
+              "who": "col",
+              "do": "sigh"
+            },
+            {
+              "at": {
+                "line": 4
+              },
+              "who": "sci",
+              "do": "jump"
+            },
+            {
+              "at": {
+                "line": 4
+              },
+              "who": "sci",
+              "do": "cheer"
+            },
+            {
+              "at": {
+                "line": 5
+              },
+              "who": "col",
+              "do": "turn",
+              "face": "sci"
+            },
+            {
+              "at": {
+                "line": 6
+              },
+              "who": "sci",
+              "do": "panic"
+            },
+            {
+              "at": {
+                "line": 6,
+                "word": "itself"
+              },
+              "who": "sci",
+              "do": "pump"
+            },
+            {
+              "at": {
+                "line": 7
+              },
+              "who": "col",
+              "do": "nod"
+            },
+            {
+              "at": {
+                "line": 7,
+                "word": "crops"
+              },
+              "who": "sci",
+              "do": "slump"
+            }
+          ],
+          "shots": [
+            {
+              "at": {
+                "line": 0
+              },
+              "on": [
+                0,
+                1,
+                -2
+              ],
+              "size": "wide",
+              "lens": 24,
+              "from": [
+                0,
+                2.2,
+                4.5
+              ]
+            },
+            {
+              "at": {
+                "line": 0,
+                "word": "works"
+              },
+              "on": [
+                -4.4,
+                0,
+                -0.8
+              ],
+              "size": "insert",
+              "lens": 60,
+              "from": [
+                -4,
+                1.15,
+                0.1
+              ],
+              "move": "push",
+              "aimY": 0.52
+            },
+            {
+              "at": {
+                "line": 1
+              },
+              "on": "col",
+              "size": "medium",
+              "lens": 50,
+              "from": [
+                0.4,
+                1.6,
+                3.2
+              ]
+            },
+            {
+              "at": {
+                "line": 2
+              },
+              "on": [
+                2,
+                1,
+                0
+              ],
+              "size": "wide",
+              "lens": 30,
+              "from": [
+                0,
+                2,
+                5
+              ]
+            },
+            {
+              "at": {
+                "line": 4
+              },
+              "on": "sci",
+              "size": "close",
+              "lens": 65,
+              "from": [
+                5.3,
+                1.6,
+                1.2
+              ],
+              "move": "snap-zoom"
+            },
+            {
+              "at": {
+                "line": 5
+              },
+              "on": "col",
+              "size": "close",
+              "lens": 70,
+              "from": [
+                4.4,
+                1.6,
+                0.9
+              ]
+            },
+            {
+              "at": {
+                "line": 6
+              },
+              "on": [
+                "sci",
+                "col"
+              ],
+              "size": "full",
+              "lens": 35,
+              "from": [
+                1.6,
+                1.7,
+                4
+              ],
+              "move": "push"
+            },
+            {
+              "at": {
+                "line": 7
+              },
+              "on": "col",
+              "size": "medium-close",
+              "lens": 60,
+              "from": [
+                3.4,
+                1.6,
+                -1
+              ]
+            }
+          ]
+        }
+      },
+      "lines": [
+        {
+          "who": "sci",
+          "say": "It works! The resize went to rust-resizer!"
+        },
+        {
+          "who": "col",
+          "say": "Because the resize feature flag is on."
+        },
+        {
+          "who": "sci",
+          "say": "It needed only the image ID, the width and the height!"
+        },
+        {
+          "who": "col",
+          "say": "And what did it send back?"
+        },
+        {
+          "who": "sci",
+          "say": "Nothing! Nothing at all!"
+        },
+        {
+          "who": "col",
+          "say": "So who wrote the status?",
+          "pause": 0.5
+        },
+        {
+          "who": "sci",
+          "say": "The saga did. The ID and RESIZED. By itself!"
+        },
+        {
+          "who": "col",
+          "say": "And the crops still go to the Media BFF.",
+          "pause": 0.4
+        }
+      ]
+    },
+    {
+      "type": "card",
+      "text": "Nothing came back. That was the discovery.",
+      "sub": "Flag on: rust-resizer. Flag off: Media BFF. Crops: always Media BFF."
+    }
+  ]
 }
