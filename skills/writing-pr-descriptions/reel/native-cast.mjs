@@ -671,6 +671,13 @@ export const PROPS = {
     for (const [x, z] of [[.03, .05], [-.06, .1], [.02, -.08]]) { b.part(n, 'cylinder', 'metal', '#c8ccd2', [x, y + z, .06], [.006, .12, .006], [PI / 2, 0, 0]); b.part(n, 'box', 'cloth', o.flight || '#3a7ae8', [x, y + z, .13], [.03, .03, .004]); }
     return y + .38; },
   // An arcade cabinet: a glowing screen, a lit marquee and a control deck.
+  // A make-up station: a counter, a mirror ringed with bulbs, brushes and bottles.
+  'makeup-mirror'(b, n, o) { b.part(n, 'box', 'wood', '#f0e8dc', [0, .4, 0], [1.4, .8, .5]); b.part(n, 'box', 'glass', '#cfe0f0', [0, 1.45, -.22], [1, 1, .02]);
+    for (let i = 0; i < 6; i++) for (const sx of [-1, 1]) b.part(n, 'sphere', 'matte', '#fff4d8', [sx * .56, 1.0 + i * .18, -.2], [.045, .045, .045], undefined, 2.4);
+    for (let i = 0; i < 5; i++) b.part(n, 'sphere', 'matte', '#fff4d8', [-.4 + i * .2, 2.0, -.2], [.045, .045, .045], undefined, 2.4);
+    const c = ['#e86a9a', '#c8282a', '#f4d8c0', '#3a2a1e'];
+    for (let i = 0; i < 4; i++) b.part(n, 'cylinder', 'lacquer', c[i], [-.45 + i * .14, .86, .05], [.025, .1 + (i % 2) * .06, .025]);
+    b.part(n, 'cylinder', 'wood', '#3a2a1e', [.35, .9, .1], [.02, .16, .02]); b.part(n, 'sphere', 'cloth', '#e8c8a8', [.35, .99, .1], [.03, .04, .03]); return 2.1; },
   keyboard(b, n, o) { b.part(n, 'box', 'lacquer', o.colour || '#1e2026', [0, .015, 0], [.44, .03, .15], [.08, 0, 0]);
     for (let r = 0; r < 4; r++) for (let c = 0; c < 12; c++) b.part(n, 'box', 'enamel', '#3a3e48', [-.195 + c * .0355, .034 + r * .003, -.05 + r * .033], [.03, .012, .028]);
     b.part(n, 'box', 'enamel', '#3a3e48', [0, .036, .085], [.2, .012, .028]); return .05; },

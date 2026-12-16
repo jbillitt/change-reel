@@ -434,6 +434,16 @@
               ],
               "move": "push"
             }
+          ],
+          "titles": [
+            {
+              "kind": "bug",
+              "text": "RVN 1",
+              "live": true,
+              "at": {
+                "line": 0
+              }
+            }
           ]
         }
       },

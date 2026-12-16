@@ -324,6 +324,7 @@ export const SETS = {
     place(b, 'softbox', [-3.2, 1.4], { face: 55 }); place(b, 'softbox', [3.2, 1.4], { face: -55 });
     place(b, 'softbox', [0, -3], { face: 0, power: 5, glow: 1.6 });
     place(b, 'camera', [0, 5], { face: 180 });
+    place(b, 'makeup-mirror', [-5.2, 0, -2], { face: 90 }); place(b, 'stool', [-4.4, -2]);
     return { mood: 'studio', extent: 7 };
   },
   // A catwalk: a lit runway out into the dark, a front row on both sides, phones up.

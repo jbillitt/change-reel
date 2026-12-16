@@ -34,8 +34,8 @@ export const VARIANTS = {
     { id: 'wrong-envelope', scene: 'The wrong winner is read out.', blocking: 'The wrong winner is halfway through the speech when a stagehand runs on with the right card. A slow, awkward swap of places.', needs: ['run'] },
   ],
   mecha: [
-    { id: 'combine', scene: 'Small robots combine into one big one.', blocking: 'Units run in from the corners, jump and stack (rise) into one; the giant takes one stomp towards the threat, and the city crowd scatters.', needs: ['stomp'] },
-    { id: 'pilot-handover', scene: 'A rookie takes the controls mid-battle.', blocking: 'The veteran climbs out of the cockpit, the rookie climbs in, and the mech wobbles, then walks straight.', needs: ['walk'] },
+    { id: 'combine', scene: 'Small robots combine into one big one.', blocking: 'Cast: pilots are people in flight suits; the mech is a robot at scale 4 or more, towering over the street. Units run in from the corners, jump and stack (rise) into one; the giant takes one stomp towards the threat, and the city crowd scatters.', needs: ['stomp'] },
+    { id: 'pilot-handover', scene: 'A rookie takes the controls mid-battle.', blocking: 'A giant mech (a robot at scale 4 or more) stands in the hangar; the pilots are people. The veteran climbs out of the cockpit, the rookie climbs in, and the mech wobbles, then walks straight.', needs: ['walk'] },
   ],
   trailer: [
     { id: 'in-a-world', scene: 'A blockbuster trailer, one rising beat per cut.', blocking: 'A hero walks towards camera in slow motion; quick cuts of explosions, crowds and a door slamming; then a title and a last joke line.', needs: ['walk'] },
@@ -63,14 +63,14 @@ export const VARIANTS = {
     { id: 'buzzer', scene: 'A buzzer round where one contestant answers before the questions finish.', blocking: 'Contestants slam the buzzers; the host walks between podiums; one contestant leaps up on the winning answer and the lights flash.', needs: ['jump'] },
   ],
   infomercial: [
-    { id: 'but-wait', scene: 'A late-night infomercial: the old way is a disaster in black and white.', blocking: 'A clumsy actor drops everything on the old way (topple); the presenter strides in with the new one and the studio audience gasps.', needs: ['topple'] },
+    { id: 'but-wait', scene: 'A late-night infomercial: the old way is a disaster in black and white.', blocking: 'A clumsy actor drops everything on the old way (topple); the presenter strides in with the new one and the studio audience gasps. Shopping-channel text throughout: a channel bug, a flash title (BUT WAIT!, CALL NOW!) with a price line, and a lower third naming the product.', needs: ['topple'] },
   ],
   noir: [
     { id: 'office-visit', scene: 'A client walks into the detective\'s office with a case.', blocking: 'The door swings, the client crosses to the desk, the detective leans back. A slow walk to the window for the reveal line.', needs: ['walk'] },
     { id: 'stakeout', scene: 'A stakeout in the rain that finally pays off.', blocking: 'Two detectives in a doorway; the suspect walks past, and one detective tails them down the street.', needs: ['sneak'] },
   ],
   'mission-control': [
-    { id: 'go-no-go', scene: 'A go/no-go poll; one station says no.', blocking: 'The flight director walks the room; each station stands to answer; the holdout is overruled with one fact; the launch rises on the big screen.', needs: ['walk', 'launch'] },
+    { id: 'go-no-go', scene: 'A go/no-go poll; one station says no.', blocking: 'Mission control is a room on the ground (the bunker set: desks, monitors, a big wall screen), never in space. The flight director walks the room; each station stands to answer; the holdout is overruled with one fact; the launch rises on the big screen. Anyone in space is a voice on the loop or a separate scene in orbit.', needs: ['walk', 'launch'] },
   ],
   western: [
     { id: 'showdown', scene: 'A high-noon showdown between the old path and the new.', blocking: 'Two figures walk to their marks down the main street; townsfolk duck behind barrels; one quick draw, and the other topples.', needs: ['walk', 'topple'] },
@@ -89,7 +89,7 @@ export const VARIANTS = {
     { id: 'haunting', scene: 'A ghost tour where the ghost is the old code.', blocking: 'The guide leads a group through the ruin with a lamp; the ghost glides past; the group bolts and the guide carries on talking.', needs: ['run'] },
   ],
   kaiju: [
-    { id: 'rampage', scene: 'A monster wades into the city; the new defence stops it.', blocking: 'The monster stomps between towers; a crowd swarm streams away; a tiny figure walks out and stops it with one gesture.', needs: ['stomp', 'swarm'] },
+    { id: 'rampage', scene: 'A monster wades into the city; the new defence stops it.', blocking: 'The kaiju is a giant creature (a critter or blob at scale 6 or more, never an astronaut or alien), stomping between towers; ordinary people run as a crowd swarm; one ordinary person walks out and stops it with one gesture.', needs: ['stomp', 'swarm'] },
   ],
   unboxing: [
     { id: 'reveal', scene: 'A breathless unboxing of something very small.', blocking: 'Hands lift the lid slowly, layers of packing fly out, and the host and their friend lean in over one tiny part.', needs: ['open'] },
@@ -116,7 +116,7 @@ export const VARIANTS = {
     { id: 'nine-darter', scene: 'A nine-dart finish on the last dart.', blocking: 'A pub darts match: the board on the wall, the thrower steps to the oche, throws, and turns away before it lands; the caller shouts the score; the crowd swarm erupts.', needs: ['swarm', 'dartboard'] },
   ],
   judges: [
-    { id: 'panel', scene: 'A talent-show panel judges an act.', blocking: 'The act performs an over-the-top routine (dance, spin); the judges confer; one judge slams the button and stands.', needs: ['dance'] },
+    { id: 'bench', scene: 'A panel of judges hears a case in court.', blocking: 'Three judges sit at the bench; counsel paces and argues; the judges confer, heads together; the senior judge bangs the gavel and the room stands.', needs: ['sit', 'courtroom'] },
   ],
   runway: [
     { id: 'walk-off', scene: 'Two models walk off on a runway.', blocking: 'Models stride the runway; one stumbles; the other turns at the end with a pose; the photographer crowd flashes.', needs: ['stride'] },
@@ -140,7 +140,7 @@ export const VARIANTS = {
     { id: 'prize-veg', scene: 'Judging day for prize vegetables.', blocking: 'Growers stand beside their entries; the judge walks the row, crouches and leans in close to inspect each plant, measures with a tape and sniffs a bloom; the giant entry topples off its table.', needs: ['walk', 'lean-in', 'topple'] },
   ],
   makeover: [
-    { id: 'reveal', scene: 'A home makeover reveal.', blocking: 'The family walks in with hands over eyes; the host pulls the cover; they gasp, run in and touch everything.', needs: ['run'] },
+    { id: 'chair', scene: 'A makeover: a tired person in the make-up chair.', blocking: 'The subject sits in the make-up chair (a mirror ringed with bulbs); the stylists circle, brushing and spraying; the chair spins round to the mirror for the reveal and the subject gasps at themself.', needs: ['sit', 'spin'] },
   ],
   'breaking-news': [
     { id: 'live-cross', scene: 'A news anchor at a studio desk crosses live to a reporter at the scene.', blocking: 'Open on the anchor behind the desk, framed like a broadcast; cut to the reporter, who walks and talks past the scene; things go wrong behind them; the anchor keeps a straight face.', needs: ['walk'] },
@@ -261,7 +261,7 @@ export const VARIANTS = {
     { id: 'awkward', scene: 'An awkward conversation at a dive bar.', blocking: 'Two people on stools, a gap between them; one slides along; the bartender leans in to listen; a pool ball rolls off the table at the worst moment.', needs: ['slide', 'lean-in'] },
   ],
   'last-score': [
-    { id: 'recruitment', scene: 'An old veteran is pulled out of retirement for one last score.', blocking: 'A crew walks into a dive bar; the veteran does not turn round; they argue; the veteran stands slowly, finishes the drink, and walks out first.', needs: ['walk', 'stand'] },
+    { id: 'recruitment', scene: 'An old veteran is pulled out of retirement for one last score.', blocking: 'Open on the job (the change) before anything else, so the one-last-score joke frames it and does not replace it. The crew bursts through the front door of the veteran\'s house; the veteran, in an armchair, does not turn round; they argue; the veteran stands slowly, finishes the drink and walks out first. Everyone is a person: no robots in a heist crew.', needs: ['walk', 'stand'] },
     { id: 'the-job', scene: 'The veteran\'s last job, done the old way and the new way.', blocking: 'The veteran sneaks through the vault the long way; the young crew walk in through the new door; the veteran double-takes.', needs: ['sneak', 'double-take'] },
   ],
   'staff-meal': [

@@ -1048,7 +1048,7 @@ export function play(sc, clock) {
   }
 
   // ---------- titles ----------
-  const titles = (P.titles || []).map(x => { if (!TITLE[x.kind || 'title']) throw Error(`play.titles: unknown kind "${x.kind}"; use ${Object.keys(TITLE).join(', ')}`); return { ...x, t0: cue(x.at, 0), t1: x.until != null ? cue(x.until) : undefined }; });
+  const titles = (P.titles || []).map(x => { if (!TITLE[x.kind || 'title']) throw Error(`play.titles: unknown kind "${x.kind}"; use ${Object.keys(TITLE).join(', ')}`); return { ...x, t0: cue(x.at, 0), t1: x.until != null ? cue(x.until) : x.kind === 'bug' ? Infinity : undefined }; });
   titles.forEach((x, i) => { x.t1 ??= (titles.slice(i + 1).find(y => y.kind === x.kind)?.t0 ?? x.t0 + (x.kind === 'statement' ? 4 : 3)); });
   function labels(p, t, m) {
     for (const x of titles) if (t >= x.t0 && t < x.t1 + .6) TITLE[x.kind || 'title'](p, x, t, m, { bars, resolve: (id, at) => resolve(id, at) });
@@ -1170,6 +1170,25 @@ const TITLE = {
       }
     });
     if (x.sub) p.group(left, top + rows.length * size * 1.12 + 30, 1, smooth((t - x.t0 - .6) / .5) * out, () => lettered(p, x.sub, 0, 0, 30, '#b8b4ac'));
+  },
+  // A channel logo in the corner, as broadcast television carries throughout ("LIVE" optional).
+  bug(p, x, t, m, { bars }) {
+    const a = smooth((t - x.t0) / .5) * smooth((x.t1 + .5 - t) / .5) * .9, y = bars * 1080 + 40, w = 26 * String(x.text).length + 40;
+    p.group(1880 - w, y, 1, a, () => {
+      p.rect(0, 0, w, 52, x.panel || '#15171ccc'); p.rect(0, 48, w, 4, x.colour || '#d6402e');
+      p.text(x.text, 20, 8, 34, '#ffffff', { weight: 'bold' });
+      if (x.live) { p.rect(-96, 0, 86, 52, '#d6402e'); p.text('LIVE', -84, 8, 34, '#ffffff', { weight: 'bold' }); }
+    });
+  },
+  // An infomercial shout: a pulsing yellow flash with a price or phone line under it.
+  flash(p, x, t) {
+    const u = (t - x.t0) / .25, s = (u < 1 ? .4 + .6 * EASE.snap(u) : 1) * (1 + .05 * sin(t * 9)), a = clamp(u * 3) * smooth((x.t1 + .3 - t) / .3);
+    p.group(x.x ?? 1500, x.y ?? 300, s, a, () => {
+      const w = String(x.text).length * 46 + 80;
+      p.rect(-w / 2 - 8, -8, w + 16, 116, '#d6402e'); p.rect(-w / 2, 0, w, 100, '#ffd21a');
+      p.text(x.text, 0, 16, 66, '#c8102e', { weight: 'bold', align: 'center' });
+      if (x.sub) { const w2 = String(x.sub).length * 22 + 60; p.rect(-w2 / 2, 112, w2, 52, '#15171c'); p.text(x.sub, 0, 120, 34, '#ffffff', { weight: 'bold', align: 'center' }); }
+    });
   },
   stamp(p, x, t) {
     const u = (t - x.t0) / .28, s = u < 1 ? 2.2 - 1.2 * EASE.snap(u) : 1, a = clamp(u * 3) * smooth((x.t1 + .3 - t) / .3);
