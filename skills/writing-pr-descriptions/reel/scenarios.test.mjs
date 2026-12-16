@@ -1,3 +1,4 @@
+import { KINDS } from './native-cast.mjs';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -172,9 +173,9 @@ test('every pitch carries a music cue that the build accepts', async () => {
 test('every staged genre has scene variants whose needs the engine can meet', () => {
   // Held props (a toothbrush) and sets count too: the critic looks for a kind, a hold, an action or a set.
   const holds = [...readFileSync(new URL('./native-cast.mjs', import.meta.url), 'utf8').matchAll(/case '([a-z-]+)':/g)].map(m => m[1]);
-  const kinds = new Set([...Object.keys(PROPS), ...holds, ...Object.keys(SETS), 'swarm', 'crowd']);
+  const kinds = new Set([...Object.keys(PROPS), ...holds, ...Object.keys(KINDS), ...Object.keys(SETS), 'swarm', 'crowd']);
   const actions = new Set([...Object.keys(MOVES), ...Object.keys(GESTURES), 'turn', 'look', 'open', 'pop', 'rise', 'sink', 'topple', 'fall', 'launch',
-    'spin', 'drop', 'sit', 'stand', 'get-up', 'vanish', 'grow', 'shrink', 'flatten', 'cheer', 'double-take', 'glance', 'close', 'on', 'off', 'hush']);
+    'spin', 'drop', 'sit', 'stand', 'get-up', 'vanish', 'grow', 'shrink', 'flatten', 'cheer', 'double-take', 'glance', 'close', 'on', 'off', 'hush', 'change']);
   for (const id of Object.keys(PLAYS)) {
     assert.ok(VARIANTS[id]?.length, `${id} has variants`);
     for (const v of VARIANTS[id]) {

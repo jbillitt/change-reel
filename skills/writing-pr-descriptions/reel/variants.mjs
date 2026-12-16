@@ -60,7 +60,8 @@ export const VARIANTS = {
     { id: 'final-furlong', scene: 'The final furlong, called by two commentators.', blocking: 'A field of horses with jockeys (a stream swarm of figure horse) gallops along the rail past the grandstand; the favourite fades and an outsider on the inside line comes through. The commentators call it from the box; the crowd swarm stands and roars.', needs: ['swarm'] },
   ],
   'quiz-show': [
-    { id: 'buzzer', scene: 'A buzzer round where one contestant answers before the questions finish.', blocking: 'Contestants slam the buzzers; the host walks between podiums; one contestant leaps up on the winning answer and the lights flash.', needs: ['jump'] },
+    { id: 'buzzer', scene: 'A buzzer round where one contestant answers before the question finishes.', blocking: 'Gameshow set, studio audience clothed and seated as a crowd. The host stays at the podium and every contestant stays behind theirs from the first line to the last; nobody walks into shot. Buzzers slam, lights flash; the champion answers early and the host double-takes. Contestants are people (a nerd, a jock, a retiree): no robots.', needs: ['gameshow', 'startled'] },
+    { id: 'final-question', scene: 'The final question for the jackpot, under the lights.', blocking: 'The lights dim to one spotlight on the last contestant; the clock ticks on the screen; the host reads slowly; the contestant thinks, then answers; confetti and the audience on its feet.', needs: ['gameshow', 'think', 'swarm'] },
   ],
   infomercial: [
     { id: 'but-wait', scene: 'A late-night infomercial: the old way is a disaster in black and white.', blocking: 'A clumsy actor drops everything on the old way (topple); the presenter strides in with the new one and the studio audience gasps. Shopping-channel text throughout: a channel bug, a flash title (BUT WAIT!, CALL NOW!) with a price line, and a lower third naming the product.', needs: ['topple'] },
@@ -86,7 +87,8 @@ export const VARIANTS = {
     { id: 'gallery', scene: 'A museum audio guide that talks over the visitors.', blocking: 'Visitors shuffle from exhibit to exhibit as the guide drones; one wanders off to the new wing and finds the real thing.', needs: ['walk'] },
   ],
   'ghost-tour': [
-    { id: 'haunting', scene: 'A ghost tour where the ghost is the old code.', blocking: 'The guide leads a group through the ruin with a lamp; the ghost glides past; the group bolts and the guide carries on talking.', needs: ['run'] },
+    { id: 'haunting', scene: 'A ghost tour of a haunted house, where the ghost is the old code.', blocking: 'Haunted set. The guide (kind guide, lantern) leads a tour group of ordinary people (a nerd with a backpack, a couple, a biker) through the hall; the portraits watch; a ghost rises from behind a dust sheet; the tourists cling together and the guide carries on talking as if this happens every night.', needs: ['haunted', 'walk', 'startled'] },
+    { id: 'seance', scene: 'A seance in the haunted house asks the old code a question.', blocking: 'Haunted set. The group sits round a table holding hands, candles guttering; the medium rolls their eyes back; the chandelier sways; the ghost answers with a fact and everyone screams and runs.', needs: ['haunted', 'sit', 'run'] },
   ],
   kaiju: [
     { id: 'rampage', scene: 'A monster wades into the city; the new defence stops it.', blocking: 'The kaiju is a giant creature (a critter or blob at scale 6 or more, never an astronaut or alien), stomping between towers; ordinary people run as a crowd swarm; one ordinary person walks out and stops it with one gesture.', needs: ['stomp', 'swarm'] },
@@ -98,13 +100,15 @@ export const VARIANTS = {
     { id: 'demo', scene: 'An in-flight safety demonstration of the change.', blocking: 'Crew in the aisle point in sync to the exits; one demonstrates the old failure and drops; the passengers do not look up.', needs: ['fall'] },
   ],
   proclamation: [
-    { id: 'town-crier', scene: 'A town crier announces the change in the square.', blocking: 'The crier rings a bell on the steps; the townsfolk crowd in; one heckler argues and gets carried away by the crowd.', needs: ['crowd'] },
+    { id: 'balcony', scene: 'The proclamation from the balcony, to a packed square.', blocking: 'Townhall set. The square fills with a quiet, still crowd swarm facing the building (no dancing). Doors open; the herald steps out on the balcony ("at": [0, 3.4, -6.4]) in a sash, unrolls a scroll and reads; the crowd hushes, then a single cheer, then the whole square roars on the last line. Shoot up at the balcony from the crowd and down over the herald.', needs: ['townhall', 'swarm', 'scroll'] },
+    { id: 'town-crier', scene: 'A town crier announces the change in the square.', blocking: 'The crier rings a bell, unrolls a scroll and reads; passers-by stop, listen and gather; one asks a question and the crier answers from the scroll.', needs: ['walk', 'scroll'] },
   ],
   bard: [
     { id: 'tavern-poem', scene: 'A bard recites the change as a rhymed poem in a tavern (spoken verse, no singing; call it a poem).', blocking: 'The bard walks table to table declaiming couplets; drinkers chant the refrain line back; one drinker falls asleep and topples off the bench on the last line.', needs: ['walk', 'topple'] },
   ],
   'origin-story': [
-    { id: 'first-flight', scene: 'The hero discovers the new power.', blocking: 'A nobody trips, discovers they can fly (rise), wobbles into the air, crashes once, then flies.', needs: ['rise', 'fall'] },
+    { id: 'studio-interview', scene: 'A local hero in a cheap superhero suit is interviewed on the evening news.', blocking: 'Newsroom set. The anchor sits at the desk; the hero (kind hero: a homemade cape, mask and an emblem sewn on slightly wrong) sits opposite, very serious, and demonstrates the new power with a pose; the anchor keeps a straight face. Lower third names the hero.', needs: ['newsroom', 'sit'] },
+    { id: 'first-flight', scene: 'A nobody discovers the new power, and changes into the costume.', blocking: 'An ordinary person (a nerd) trips, discovers they can do the impossible, ducks behind a door and changes (looks + change) into a homemade hero suit, then strides out.', needs: ['stride'] },
   ],
   'spy-brief': [
     { id: 'gadget-lab', scene: 'The quartermaster demonstrates the gadget.', blocking: 'Q walks the agent past test benches; one gadget explodes behind them; the agent pockets the plain one.', needs: ['walk'] },
@@ -146,7 +150,7 @@ export const VARIANTS = {
     { id: 'live-cross', scene: 'A news anchor at a studio desk crosses live to a reporter at the scene.', blocking: 'Open on the anchor behind the desk, framed like a broadcast; cut to the reporter, who walks and talks past the scene; things go wrong behind them; the anchor keeps a straight face.', needs: ['walk'] },
   ],
   'red-string': [
-    { id: 'conspiracy', scene: 'A conspiracy wall that is, in fact, correct.', blocking: 'The theorist runs from pin to pin with string; a sceptic walks in; the last pin connects and the sceptic sits down slowly.', needs: ['run', 'sit'] },
+    { id: 'conspiracy', scene: 'A conspiracy wall that is, in fact, correct.', blocking: 'In colour, at night, under one hanging lamp: a conspiracy-board crammed with photos, notes and red string. The theorist is manic (manic, with until): wide-eyed, sweating, jabbing pins, words tumbling out, running from pin to pin and stretching new string; the friend backs away slowly, then realises the theorist is right.', needs: ['manic', 'conspiracy-board'] },
   ],
   arcade: [
     { id: 'high-score', scene: 'A high-score attempt at an arcade cabinet.', blocking: 'A crowd gathers behind a player; the score climbs; the player jumps on the last level and the crowd cheers.', needs: ['jump', 'crowd'] },
@@ -158,7 +162,7 @@ export const VARIANTS = {
     { id: 'one-more-thing', scene: 'A keynote with one more thing.', blocking: 'The presenter strides the stage; the audience swarm leans in; a giant prop rises from the floor and the crowd erupts.', needs: ['stride', 'swarm'] },
   ],
   'perp-walk': [
-    { id: 'press-gauntlet', scene: 'The old code is walked past the press.', blocking: 'Officers lead the culprit down the steps; reporters surge; the culprit shouts a technical defence over their shoulder.', needs: ['walk', 'crowd'] },
+    { id: 'press-gauntlet', scene: 'The old code is walked past the press, one perp at a time.', blocking: 'Street at night. A line of prisoners (kind prisoner, cuffed, heads down) is led one by one by officers from the station door to a van between two banks of press with flashing phones. The camera tracks slowly sideways along the line of perps (move track or lead) so each face is seen in turn; flashes pop as each passes; the last one looks up into the lens.', needs: ['walk', 'phone-flash', 'prisoner'] },
   ],
   'house-flip': [
     { id: 'demo-day', scene: 'A house flip: the hosts show a couple round the house they want to buy.', blocking: 'The agent leads the couple through the front door into the home; the host swings at a wall; the wall falls; the co-host points out it held the roof up while the couple look at each other.', needs: ['topple', 'home'] },
@@ -185,16 +189,16 @@ export const VARIANTS = {
     { id: 'storm-chasers', scene: 'Storm chasers reporting from a field.', blocking: 'Two chasers run to a better spot; the wind knocks one down; the other keeps talking.', needs: ['run', 'fall'] },
   ],
   'planetary-defence': [
-    { id: 'intercept', scene: 'An asteroid intercept.', blocking: 'Operators lean over consoles; the interceptor launches; a crowd outside watches the sky and cheers.', needs: ['launch'] },
+    { id: 'intercept', scene: 'An asteroid intercept, at planet scale.', blocking: 'Space set, no people: the planet fills the bottom of frame, the asteroid tumbles in; a ring of defence satellites (dishes) turns to face it; a single bright beam fires; the asteroid splits and the pieces miss. A slow push in, then a wide hold. Narration only (a calm controller voice-over).', needs: ['space'] },
   ],
   roofing: [
-    { id: 'leak', scene: 'A roofer fixes the leak while the client watches.', blocking: 'The roofer climbs up, walks the ridge, slips and catches themselves; the client below points at the wrong place.', needs: ['walk'] },
+    { id: 'leak', scene: 'Two roofers lay new tiles while they talk.', blocking: 'Rooftop set, a sky behind, never a flat tan background. The roofers kneel on the roof laying tiles row by row (lay-tile with a tile held, until the scene ends) and hammering them in (hammer); they keep working the whole time and only look up to make a point; a stack of tiles beside them shrinks; the client calls up from the ladder.', needs: ['lay-tile', 'hammer'] },
   ],
   'shop-encounter': [
     { id: 'small-talk', scene: 'An awkward chat with a shop assistant.', blocking: 'The customer tries to leave three times; the assistant follows them round the aisles with one more thing.', needs: ['walk'] },
   ],
   petrol: [
-    { id: 'pump-mixup', scene: 'The wrong fuel, nearly.', blocking: 'A driver grabs a nozzle; the attendant runs out waving; they swap pumps.', needs: ['run'] },
+    { id: 'pump-mixup', scene: 'Filling up at the petrol station: the wrong fuel, nearly.', blocking: 'Forecourt set. Open on the car driving in and pulling up at the pump (the car moves; the driver is seated inside it, hidden until they get out, never floating). The driver gets out at the door, walks to the pump, takes the nozzle (hold nozzle) and fills the car (pour); the attendant runs out from the kiosk waving; the driver swaps nozzles just in time and they both breathe out.', needs: ['run', 'nozzle'] },
   ],
   'brushing-teeth': [
     { id: 'routine', scene: 'One flatmate brushes their teeth at the mirror while the other leans in the doorway and explains the change.', blocking: 'The brusher keeps brushing with a real toothbrush, nodding, spitting and pointing with it; the talker paces the doorway. The brusher answers only with foam and gestures until the last line.', needs: ['toothbrush', 'mirror', 'walk'] },
@@ -248,8 +252,16 @@ export const VARIANTS = {
     { id: 'discovery', scene: 'A groundbreaking discovery at 3 am.', blocking: 'A scientist runs between benches; the collider glows; they shout "it works"; their colleague walks in with coffee, unimpressed.', needs: ['run'] },
     { id: 'press-conference', scene: 'The discovery announced to a room of reporters.', blocking: 'The scientists walk to the lectern; a reporter swarm leans in; one reporter asks the only question that matters.', needs: ['walk', 'crowd'] },
   ],
+  'small-town-soap': [
+    { id: 'diner-confession', scene: 'A small-town soap: a confession over coffee and pie in the diner at dusk.', blocking: 'Diner set. Slow, deliberate, strange: the waitress pours coffee too slowly (pour); a sheriff and a stranger in a booth stare at each other far too long; the jukebox plays; a slow push in on the stranger, who says the plain fact as if it were a dark secret; a cut to the red curtains, where someone dances alone, slowly. Melodramatic organ-and-synth score, long pauses.', needs: ['diner', 'pour', 'sit'] },
+    { id: 'curtain-room', scene: 'The soap\'s dream sequence in the curtained back room.', blocking: 'Diner set at the curtains. One figure stands perfectly still and speaks the change backwards-sounding and slow; another dances in a slow circle; the camera does not move; then a hard cut back to the booth and someone wakes with a start.', needs: ['diner', 'dance', 'startled'] },
+  ],
+  'angry-mob': [
+    { id: 'torches', scene: 'An angry mob at the town hall demands the old way back.', blocking: 'Townhall set at night. A villager mob swarm with torches and pitchforks marches across the square (march) and bangs on the big doors; the doors open; a small official in a sash steps out, blinks at the torches, and explains the change calmly with one fact; the mob lowers its pitchforks, mutters, and shuffles home.', needs: ['townhall', 'swarm', 'march'] },
+  ],
   'move-in': [
-    { id: 'roommates', scene: 'Move-in day: two roommates meet and argue over the room.', blocking: 'Parents carry boxes in; roommate one claims the top bunk; roommate two walks in with a much bigger box.', needs: ['carry', 'walk'] },
+    { id: 'removal-van', scene: 'Move-in day: the van arrives.', blocking: 'Home or dorm exterior. A van reverses in and stops; its back doors open on a load of boxes, a sofa and a lamp. Movers (kind mover) carry boxes (carry) past the camera; a tracking shot (move lead) follows the new tenant walking in through the front door with the movers behind.', needs: ['carry', 'van'] },
+    { id: 'roommates', scene: 'Move-in day: two roommates meet and argue over the room.', blocking: 'Parents carry boxes in; the two roommates (a nerd and a jock) claim the same bed, then the same shelf; one solves it with a fact.', needs: ['carry'] },
   ],
   birthday: [
     { id: 'present', scene: 'Someone opens a birthday present that is not what they wanted.', blocking: 'The family gathers; the birthday person shakes the box, opens it slowly, and the lid lifts with a glow; their face drops, then lifts on the twist.', needs: ['present', 'open'] },
