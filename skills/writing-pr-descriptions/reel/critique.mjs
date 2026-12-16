@@ -5,6 +5,7 @@ import { MOVES } from './native-play.mjs';
 
 // Gestures big enough to read in a wide shot; a nod or a talk is not a beat.
 // Doing the job counts as moving: a roofer laying tiles is not a talking head.
+const NO_CARRY = { football: 'a football is kicked; roll it "to" a player, and only a keeper picks it up.', 'golf-ball': 'a golf ball is hit, not carried.', 'pool-table': 'nobody carries a pool table.' };
 const WORK = new Set(['hammer', 'saw', 'stir', 'sweep', 'dig', 'paint', 'scrub', 'knead', 'lay-tile', 'pour', 'manic', 'type', 'brush', 'pump']);
 const BIG = new Set(['pipe', 'topple', 'fall', 'jump', 'spin', 'drop', 'launch', 'run', 'panic', 'double-take', 'recoil', 'dance', 'cheer',
   'flatten', 'lunge', 'swing', 'kick', 'kneel', 'stagger', 'parry', 'grow', 'shrink', 'rise', 'sink', 'sit', 'stand', 'get-up', 'carry', 'pump', 'bow', 'stomp', 'tremble', 'slump', 'facepalm', 'open', 'vanish', 'pop']);
@@ -66,6 +67,17 @@ export function critique(spec, variant) {
     notes.push(`The reel has ${speakers.size} on-screen speaker(s) and ${voices.size} voice(s). Give it at least two voices, and at least one character who talks on screen.`);
   for (const [id, v] of speakers) if (!v.moved)
     notes.push(`"${id}" speaks but never moves. Give them a walk, an entrance, or a physical beat.`);
+  // Props a role would not pick up: a football is kicked, and only a keeper handles it.
+  for (const x of plays) {
+    const play = x.p;
+    const kinds = new Map((play.props || []).map(p => [p.id, p.kind])), people = new Map((play.cast || []).map(c => [c.id, c]));
+    for (const a of play.action || []) {
+      if (a.do !== 'carry' || !a.target) continue;
+      const kind = kinds.get(a.target), who = people.get(a.who);
+      const keeper = /keep|goalie/i.test(`${a.who} ${who?.role || ''}`);
+      if (NO_CARRY[kind] && !keeper) notes.push(`${where(x)}: "${a.who}" carries the ${kind}: ${NO_CARRY[kind]}`);
+    }
+  }
   if (big < 2)
     notes.push('No physical comedy or action beat. Land the turn on something the eye can see: a fall, a double-take, a spin, a crowd that erupts.');
   for (const s of spec.scenes) for (const l of s.lines || []) for (const sentence of (l.say || l.text || '').split(/(?<=[.!?])\s+/))

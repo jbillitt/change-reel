@@ -21,6 +21,7 @@ const rad = d => d * PI / 180;
 const hash = (s, k = 0) => { let h = 2166136261 ^ k; for (const c of String(s)) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return ((h >>> 0) % 10000) / 10000; };
 // Props whose own builder turns a wheel or teeth with `spin`.
 const SPINS_A_PART = new Set(['vault', 'gear']);
+const REST_HOLD = { sign: [.75, .32, 0], flag: [.6, .3, 0], torch: [.7, .25, 0], pitchfork: [.4, .25, 0], staff: [.3, .2, 0], lantern: [.5, .2, 0], spade: [.2, .2, 0], broom: [.25, .2, 0] };
 const COMBAT = new Set(['lunge', 'parry', 'swing', 'thrust', 'slash', 'block']), ATTACKS = new Set(['lunge', 'swing', 'thrust', 'slash']);
 const EASE = {
   linear: u => clamp(u), smooth, snap: u => 1 - (1 - clamp(u)) ** 4,
@@ -521,6 +522,9 @@ export function play(sc, clock) {
       elbowL: .14, elbowR: .14, legL: 0, legR: 0, kneeL: 0, kneeR: 0, mouth: 0, blink: 0, pupil: [0, 0], doubt: 0, surprise: 0, squash: keyed(e.keys.squash, t, 1), scale: keyed(e.keys.scale, t, 1),
       fall: keyed(e.keys.fall, t, 0), roll: keyed(e.keys.roll, t, 0), hinge: keyed(e.keys.hinge, t, 0), glow: keyed(e.keys.glow, t, 0),
       power: keyed(e.keys.power, t, e.spec.power ?? 0), spin: keyed(e.keys.spin, t, 0), jitter: [0, 0, 0] };
+    // Long held things (a placard, a torch, a flag) rest held out in front, so they never sit inside the body.
+    const rest = REST_HOLD[e.spec.hold];
+    if (e.isActor && rest) { s.armR = rest; s.elbowR = .5; }
     s.pos = add(s.pos, [0, keyed(e.keys.y, t, 0), 0]);
     // Scripted orientation (a half-pipe run, a wipeout): roll pitches a rider along x, yaw replaces facing.
     for (const o of e.orient || []) if (t >= o.t0 && t < o.t1) { const r = o.fn((t - o.t0) / (o.t1 - o.t0), t); if (r.yaw != null) s.face = r.yaw; s.roll += r.roll || 0; s.fall += r.fall || 0; }

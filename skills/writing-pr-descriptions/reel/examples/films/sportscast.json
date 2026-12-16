@@ -117,12 +117,13 @@
                 -8
               ],
               "face": -60,
-              "hold": "sign",
+              "hold": "card",
               "kit": {
                 "shirt": "#141414",
                 "shorts": "#141414",
                 "socks": "#141414"
-              }
+              },
+              "cardColour": "#f4d21a"
             }
           ],
           "props": [
@@ -422,8 +423,7 @@
                 "word": "adds"
               },
               "who": "saga",
-              "do": "carry",
-              "target": "ball"
+              "do": "pump"
             },
             {
               "at": {
