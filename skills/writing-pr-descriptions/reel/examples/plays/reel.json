@@ -5,7 +5,7 @@
   "chapters": false,
   "look": "paper",
   "scenario": { "world": "post room", "telling": "before and after", "design": "play" },
-  "music": { "style": "lofi" },
+  "music": { "style": "lofi", "emotion": ["curious", "calm", "warm"], "arrangement": "build", "colour": "musicbox", "ending": "ring" },
   "scenes": [
     {
       "type": "frame",

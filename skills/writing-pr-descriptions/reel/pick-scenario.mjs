@@ -12,7 +12,9 @@ import {
   PATTERNS, WORLDS, TELLINGS, GENRES, LOOK_STYLES, SET_MOODS, PLAYS, PLAY_FILM_FOR,
   GENRE_BRIEFS, CAST_ARCHETYPES, EVENT_MECHANICS, COMPOSITIONS, STORYBOARDS, TAG_KEYWORDS,
   EVENT_STAGING, FRAMING_RULES, LOOK_RULES, TWISTS, REGISTERS,
+  MUSIC_STYLES_FOR, MUSIC_EMOTION_FOR_EVENT, MUSIC_ARRANGEMENT_FOR, MUSIC_ENDING_FOR, MUSIC_COLOURS_FOR,
 } from './scenarios.mjs';
+import { MUSIC_STYLES } from './build-reel.mjs';
 
 export const HISTORY = join(homedir(), '.cache', 'pr-reel', 'history.json');
 
@@ -118,6 +120,7 @@ const recentCasts = new Set(recent.slice(-4).map((r) => r.cast).filter(Boolean))
 const recentEvents = new Set(recent.slice(-4).map((r) => r.event).filter(Boolean));
 const recentComps = new Set(recent.slice(-4).map((r) => r.composition).filter(Boolean));
 const recentTwists = new Set(recent.slice(-6).map((r) => r.twist).filter(Boolean));
+const recentMusic = new Set(recent.slice(-3).map((r) => r.music).filter(Boolean));
 
 // A small seeded generator: the same seed, pattern and context always deal the same hand.
 let state = createHash('sha1').update(`${seed}|${patterns.join(',')}|${humour}|${size || ''}|${tags.join(',')}`).digest().readUInt32LE(0) || 1;
@@ -189,7 +192,27 @@ const BUILD = 'Stage every story scene as a play ("world": { "play": ... }) on t
 
 const usedWorlds = new Set(), usedGenres = new Set(), usedSets = new Set();
 const usedCasts = new Set(), usedEvents = new Set(), usedComps = new Set();
-const usedLooks = new Set(), usedBoards = new Set(), usedTwists = new Set();
+const usedLooks = new Set(), usedBoards = new Set(), usedTwists = new Set(), usedMusic = new Set();
+
+// The score for a pitch: a style that suits the pattern (the wildcard reaches outside it), an emotional arc from the
+// event, an arrangement from the composition, an ending from the twist, and a colour voice for the arc's middle.
+function musicCue(role, event, comp, twist) {
+  const suits = patterns.flatMap((p) => MUSIC_STYLES_FOR[p] || []);
+  const pool = role === 'wildcard' ? MUSIC_STYLES.filter((s) => !suits.includes(s)) : suits.length ? suits : MUSIC_STYLES;
+  const style = choose(pool.map((id) => ({ id })), recentMusic, usedMusic, () => true, (x) => rnd() + (suits.indexOf(x.id) === 0 ? 0.6 : 0)).id;
+  const emotion = MUSIC_EMOTION_FOR_EVENT[event.id] || ['curious', 'warm', 'warm'];
+  const colours = MUSIC_COLOURS_FOR[emotion[1]];
+  const music = {
+    style, emotion, arrangement: MUSIC_ARRANGEMENT_FOR[comp.id] || 'through', ending: MUSIC_ENDING_FOR[twist.id] || (emotion[2] === 'triumphant' ? 'button' : 'ring'),
+    colour: colours[Math.floor(rnd() * colours.length)],
+  };
+  if (emotion[2] === 'triumphant' && ['pop', 'funk', 'arcade', 'jazz', 'rocksteady'].includes(style)) music.lift = true;
+  const moves = emotion.filter((x, i) => x !== emotion[i - 1]);
+  music.brief = `${/^[aeiou]/.test(style) ? 'An' : 'A'} ${style} bed that ${moves.length > 1 ? 'moves ' + moves.join(' to ') : 'stays ' + moves[0]}: colour parts on ${music.colour}, arranged ${music.arrangement}, ending on a ${music.ending}`
+    + `${music.lift ? ', with the last hook lifted a tone' : ''}. Put the "music" object in reel.json as it is (without this brief), and give a scene `
+    + '"music": { "energy", "emotion" } where the story turns harder than its kind of scene suggests.';
+  return music;
+}
 
 // Each pitch is built outwards from its event, so the parts agree: the event decides how many performers it
 // needs and which compositions can shoot it, the composition narrows the mood, and the mood narrows the look.
@@ -254,6 +277,7 @@ const hand = Array.from({ length: n }, (_, i) => {
     composition: { id: comp.id, label: comp.label, brief: comp.brief },
     twist: { id: twist.id, brief: twist.brief },
     ambient_cue: temporal.ambient,
+    music: musicCue(role, event, comp, twist),
     note: 'or a set from native-sets.mjs that stages this world better',
   };
   c.build = BUILD;
@@ -286,5 +310,5 @@ console.log(JSON.stringify({
   candidates: hand,
   invent,
   avoided: [...avoid],
-  note: 'Pick the candidate that explains this diff best, or invent a better world from the invent brief. Record the pick as reel.json "scenario": { world, telling, set, genre, cast, event, composition, twist } (ids; leave out what does not apply) and set "look". Draw the world; never fall back to a boxes-and-arrows system diagram.',
+  note: 'Pick the candidate that explains this diff best, or invent a better world from the invent brief. Record the pick as reel.json "scenario": { world, telling, set, genre, cast, event, composition, twist } (ids; leave out what does not apply), set "look", and copy play.music (without its brief) to reel.json "music". Draw the world; never fall back to a boxes-and-arrows system diagram.',
 }, null, 2));

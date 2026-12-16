@@ -528,3 +528,39 @@ export const PLAY_FILM_FOR = {
   config: 'courtroom', permission: 'courtroom', order: 'western', validate: 'noir', errors: 'noir', 'add-field': 'noir',
   remove: 'fantasy', deps: 'space', refactor: 'keynote', observe: 'keynote', 'ui-state': 'keynote', translate: 'keynote',
 };
+// ---- the music cue ----------------------------------------------------------------------------------------------
+// The director's brief deals the score too. A pattern suggests the styles whose character suits it; the event sets the
+// emotional arc (opening, middle, close); the composition sets how the colour parts are arranged; the twist decides how
+// the piece ends. The wildcard reaches outside the pattern's styles. See music_procedural.py's story layer.
+export const MUSIC_STYLES_FOR = {
+  reroute: ['garage', 'pop', 'funk'], gate: ['fighter', 'techno', 'jazz'], validate: ['jazz', 'rocksteady', 'pop'],
+  translate: ['rumba', 'jazz', 'pop'], cache: ['arcade', 'deephouse', 'funk'], retry: ['arcade', 'fighter', 'lofi'],
+  queue: ['rocksteady', 'deephouse', 'pop'], fanout: ['funk', 'arcade', 'techno'], migrate: ['powermetal', 'garage', 'arcade'],
+  remove: ['lofi', 'jazz', 'rocksteady'], 'add-field': ['pop', 'funk', 'jazz'], errors: ['fighter', 'jazz', 'garage'],
+  idempotent: ['deephouse', 'techno', 'lofi'], ratelimit: ['techno', 'arcade', 'fighter'], order: ['rocksteady', 'funk', 'garage'],
+  permission: ['jazz', 'fighter', 'garage'], refactor: ['lofi', 'jazz', 'deephouse'], deps: ['rocksteady', 'lofi', 'pop'],
+  perf: ['arcade', 'techno', 'powermetal'], observe: ['garage', 'techno', 'deephouse'], 'ui-state': ['pop', 'arcade', 'funk'],
+  config: ['lofi', 'jazz', 'rocksteady'],
+};
+export const MUSIC_EMOTION_FOR_EVENT = {
+  'exponential-pileup': ['playful', 'tense', 'triumphant'], 'lights-reveal': ['curious', 'tense', 'warm'],
+  'prop-switcheroo': ['curious', 'playful', 'warm'], 'synchronised-regroup': ['calm', 'curious', 'triumphant'],
+  'foreground-wipe-reveal': ['curious', 'curious', 'warm'], 'silent-mishap': ['playful', 'calm', 'playful'],
+  'chain-reaction': ['curious', 'playful', 'triumphant'], 'deadpan-camera-glance': ['calm', 'playful', 'calm'],
+  'doorway-ambush': ['tense', 'tense', 'warm'], 'overhead-reorg': ['curious', 'calm', 'triumphant'],
+  'freeze-and-bypass': ['tense', 'curious', 'triumphant'], 'countdown-cutoff': ['curious', 'tense', 'triumphant'],
+};
+export const MUSIC_ARRANGEMENT_FOR = {
+  'locked-tableau': 'refrain', 'overhead-geometry': 'build', 'handheld-doc': 'through', 'noir-chiaroscuro': 'breath',
+  'ots-duel': 'refrain', 'miniature-diorama': 'through', 'tracking-procession': 'build', 'foreground-peep': 'breath',
+  'heroic-crane': 'build', 'dolly-twist': 'breath',
+};
+export const MUSIC_ENDING_FOR = {
+  'show-the-limit': 'button', 'held-beat': 'ring', 'one-take': 'ring', bookend: 'ring', 'consequence-first': 'stinger',
+  'real-number': 'button', 'scale-jump': 'stinger', 'light-is-the-verb': 'button', 'running-reaction': 'stinger',
+};
+// Colour voices that suit each emotion's counter-melody and teaser; the style still vetoes what does not belong in it.
+export const MUSIC_COLOURS_FOR = {
+  calm: ['harp', 'musicbox', 'slowstrings'], warm: ['flute', 'celesta', 'strings'], curious: ['celesta', 'marimba', 'harp'],
+  playful: ['pizz', 'glock', 'marimba'], tense: ['tremolo', 'bells', 'pizz'], triumphant: ['horn', 'brass', 'glock'],
+};

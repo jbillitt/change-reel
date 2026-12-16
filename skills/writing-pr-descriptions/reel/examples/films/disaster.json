@@ -6,7 +6,7 @@
   "chapters": false,
   "look": "studio",
   "scenario": { "world": "disaster", "telling": "absurd escalation", "design": "play" },
-  "music": { "style": "arcade" },
+  "music": { "style": "arcade", "emotion": ["playful", "tense", "triumphant"], "arrangement": "build", "colour": "glock", "ending": "button", "lift": true },
   "scenes": [
     {
       "type": "frame",

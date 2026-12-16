@@ -5,7 +5,7 @@ A Claude Code plugin that writes pull request descriptions a reviewer can read i
 - **Diagram, when the change earns one.** A gate decides. If it passes, you get an animated Mermaid diagram with colour that encodes added, changed and removed parts, and motion that traces one request's journey.
 - **Short, plain prose.** About 80% ASD-STE100: one idea per sentence, active voice, no filler.
 - **Review-request DMs.** A Slack-ready ask of 60 words or fewer.
-- **Change reels.** A narrated 20-60 s video (1920x1080, 30 fps) that explains the change as motion design. A Rust renderer draws it with a bounded pool of workers, a local voice reads it, and each reel gets its own short song with a hook. Nothing leaves your machine.
+- **Change reels.** A narrated 20-60 s video (1920x1080, 30 fps) that explains the change as motion design. A Rust renderer draws it with a bounded pool of workers, a local voice reads it, and each reel gets its own short song with a hook that follows the story: quiet where it rests, colour instruments for its mood, and a written ending. Nothing leaves your machine.
 - **UI recordings.** With your consent, Claude records the changed flow in Chrome and attaches it as MP4.
 
 ## Install

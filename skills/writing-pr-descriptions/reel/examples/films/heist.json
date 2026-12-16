@@ -6,7 +6,7 @@
   "chapters": false,
   "look": "studio",
   "scenario": { "world": "heist", "telling": "caper", "design": "play" },
-  "music": { "style": "funk" },
+  "music": { "style": "funk", "emotion": ["tense", "playful", "triumphant"], "arrangement": "breath", "ending": "stinger", "lift": true },
   "scenes": [
     {
       "type": "frame",

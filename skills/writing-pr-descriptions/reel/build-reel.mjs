@@ -36,6 +36,44 @@ export const TRANSITIONS = ['cut', 'push', 'push-up', 'blur', 'zoom', 'iris', 'w
 export const MUSIC_STYLES = ['jazz', 'lofi', 'garage', 'fighter', 'rocksteady', 'rumba', 'powermetal', 'deephouse', 'techno',
   'pop', 'funk', 'arcade'];
 const MUSIC_TAKES = ['warm', 'tight', 'open'];
+// The story layer of music_procedural.py: what each scene feels like, how the colour parts are arranged, the
+// instrument that colours them, and how the piece ends.
+export const MUSIC_EMOTIONS = ['calm', 'warm', 'curious', 'playful', 'tense', 'triumphant'];
+export const MUSIC_ARRANGEMENTS = ['through', 'refrain', 'build', 'breath'];
+export const MUSIC_ENDINGS = ['button', 'ring', 'stinger'];
+export const MUSIC_COLOURS = ['glock', 'celesta', 'musicbox', 'bells', 'marimba', 'harp', 'pizz', 'strings', 'slowstrings',
+  'tremolo', 'brass', 'horn', 'mutetrumpet', 'choir', 'flute', 'warmpad', 'organ'];
+const emotionOk = (e) => e === undefined || MUSIC_EMOTIONS.includes(e)
+  || (Array.isArray(e) && e.length >= 1 && e.length <= 3 && e.every((x) => MUSIC_EMOTIONS.includes(x)));
+
+// The story as the music reads it: each scene's energy (0-1) and emotion, and when someone is speaking. Energy comes
+// from what the scene is (a play, the code panel, the checklist, the closing card), where it sits in the reel (rising
+// to a peak about 70% of the way through), and the play's own events: a blackout drops it, a crowd arriving lifts it.
+// A scene's "music": { "energy", "emotion" } overrides both.
+export function storyArc(spec, total, open = 0) {
+  const m = typeof spec.music === 'object' ? spec.music : {};
+  const arcOf = Array.isArray(m.emotion) ? m.emotion : m.emotion ? [m.emotion] : [];
+  const emotionAt = (pos) => arcOf.length ? arcOf[Math.min(arcOf.length - 1, Math.floor(pos * arcOf.length))] : undefined;
+  const shape = (pos) => (pos < 0.72 ? 0.35 + 0.65 * pos / 0.72 : 1 - 0.5 * (pos - 0.72) / 0.28);
+  const scenes = [];
+  if (open > 0) scenes.push({ t0: 0, t1: open, energy: 0.6, emotion: emotionAt(0) });
+  for (const sc of spec.scenes) {
+    const play = sc.world?.play;
+    let e = sc.native === 'code' ? 0.32 : sc.native === 'check' ? 0.62 : sc.type === 'card' ? 0.85 : play ? 0.55 : 0.5;
+    if (play) {
+      const acts = play.action || [];
+      if (acts.some((a) => a.who === 'lights' && ['dim', 'set'].includes(a.do))) e -= 0.3;
+      if ((play.props || []).some((p) => p.appear?.curve === 'exponential')) e += 0.2;
+      if (acts.some((a) => ['panic', 'run', 'cheer', 'launch', 'jump'].includes(a.do))) e += 0.1;
+    }
+    const pos = ((sc.start + sc.end) / 2) / Math.max(total, 1);
+    e = sc.music?.energy ?? Math.min(1, Math.max(0, e + 0.3 * (shape(pos) - 0.6)));
+    scenes.push({ t0: sc.start, t1: sc.end, energy: Math.round(e * 100) / 100, emotion: sc.music?.emotion ?? emotionAt(pos) });
+  }
+  const speech = spec.scenes.flatMap((sc) => (sc.lines || []).filter((l) => l.len).map((l) => [l.start, l.start + l.len]));
+  const brief = Object.fromEntries(['arrangement', 'colour', 'ending', 'lift'].filter((k) => m[k] !== undefined).map((k) => [k, m[k]]));
+  return { scenes, speech, ...brief };
+}
 
 // The same seed always picks the same look, so a PR's reel keeps its style across rebuilds.
 export function pickLook(spec) {
@@ -55,8 +93,21 @@ export function validate(spec) {
   need(spec.music === undefined || str(spec.music) || (spec.music && MUSIC_STYLES.includes(spec.music.style)
     && (spec.music.bpm === undefined || (typeof spec.music.bpm === 'number' && spec.music.bpm >= 60 && spec.music.bpm <= 180))
     && (spec.music.take === undefined || MUSIC_TAKES.includes(spec.music.take))
-    && (spec.music.synth === undefined || typeof spec.music.synth === 'boolean')),
-    'music', `must be a MusicGen prompt, or { "style": one of ${MUSIC_STYLES.join(', ')}, "seed"?, "bpm"?, "take"?: ${MUSIC_TAKES.join('|')}, "synth"? }`);
+    && (spec.music.synth === undefined || typeof spec.music.synth === 'boolean')
+    && emotionOk(spec.music.emotion)
+    && (spec.music.arrangement === undefined || MUSIC_ARRANGEMENTS.includes(spec.music.arrangement))
+    && (spec.music.ending === undefined || MUSIC_ENDINGS.includes(spec.music.ending))
+    && (spec.music.colour === undefined || MUSIC_COLOURS.includes(spec.music.colour))
+    && (spec.music.lift === undefined || typeof spec.music.lift === 'boolean')),
+    'music', `must be a MusicGen prompt, or { "style": one of ${MUSIC_STYLES.join(', ')}, "seed"?, "bpm"?, "take"?: ${MUSIC_TAKES.join('|')}, "synth"?, `
+    + `"emotion"?: one of ${MUSIC_EMOTIONS.join('|')} or a list of up to three (opening, middle, close), "arrangement"?: ${MUSIC_ARRANGEMENTS.join('|')}, `
+    + `"ending"?: ${MUSIC_ENDINGS.join('|')}, "colour"?: ${MUSIC_COLOURS.join('|')}, "lift"?: true }`);
+  (spec.scenes || []).forEach((s, i) => {
+    if (s.music === undefined) return;
+    need(s.music && typeof s.music === 'object' && (s.music.energy === undefined || (typeof s.music.energy === 'number' && s.music.energy >= 0 && s.music.energy <= 1))
+      && (s.music.emotion === undefined || MUSIC_EMOTIONS.includes(s.music.emotion)),
+    `scenes[${i}].music`, `must be { "energy"?: 0-1, "emotion"?: one of ${MUSIC_EMOTIONS.join(', ')} }`);
+  });
   need(spec.look === undefined || LOOKS.includes(spec.look) || NAMED_ONLY.includes(spec.look), 'look', 'must be one of ' + LOOKS.concat(NAMED_ONLY).join(', '));
   if (spec.humour !== undefined) {
     need(spec.tone === 'humour', 'humour', 'only allowed with tone: humour');
@@ -261,6 +312,24 @@ export function pickEngine(asked, { phonon, chatterbox, refsReady }) {
   return engine;
 }
 
+// The finished soundtrack: voice, effects and music summed, then set to -14 LUFS with true peaks under -1.5 dBTP, the
+// level video platforms play at. Two passes: the first measures, the second applies one fixed gain (linear), so the
+// voice keeps its dynamics instead of being levelled word by word.
+function masterMix(stems, ffmpeg, proj, total) {
+  const ins = stems.flatMap((c) => ['-i', c.src]);
+  const sum = stems.map((c, i) => `[${i}:a]aresample=44100,aformat=channel_layouts=stereo,volume=${c.volume ?? 1}[m${i}]`).join(';')
+    + `;${stems.map((_, i) => `[m${i}]`).join('')}amix=inputs=${stems.length}:normalize=0,atrim=0:${total}`;
+  const probe = spawnSync('ffmpeg', ['-hide_banner', '-nostats', ...ins, '-filter_complex', sum + ',loudnorm=I=-14:TP=-1.5:LRA=11:print_format=json', '-f', 'null', '-'],
+    { cwd: proj, encoding: 'utf8' });
+  const m = (probe.stderr || '').match(/\{[^{}]*"input_i"[^{}]*\}/);
+  const j = m && JSON.parse(m[0]);
+  const measured = j && Number.isFinite(Number(j.input_i)) && Number(j.input_i) > -60
+    ? `:measured_I=${j.input_i}:measured_TP=${j.input_tp}:measured_LRA=${j.input_lra}:measured_thresh=${j.input_thresh}:offset=${j.target_offset}:linear=true` : '';
+  // The limiter after it keeps sample peaks 2 dB down: AAC overshoots a wave that already touches -1.5 dBTP.
+  ffmpeg(ins, `${sum},loudnorm=I=-14:TP=-1.5:LRA=11${measured},aresample=44100,alimiter=limit=0.79:attack=1:release=60:level=false[out]`, 'audio/final.wav');
+  return 'audio/final.wav';
+}
+
 // An opt-in voice server on this machine with an OpenAI-style speech endpoint.
 async function speakHttp(jobs) {
   const url = new URL(process.env.REEL_TTS_URL || 'http://127.0.0.1:3900/v1/audio/speech');
@@ -428,8 +497,9 @@ async function main() {
         const cuts = spec.scenes.slice(1).map((s) => `${s.start.toFixed(2)}:${s.tin}`).concat(OPEN ? [`${OPEN.toFixed(2)}:${spec.scenes[0].tin}`] : []);
         musicIn = join(proj, 'audio', 'bed.wav');
         const bedInfo = join(proj, 'audio', 'bed.json');
+        writeFileSync(join(proj, 'audio', 'arc.json'), JSON.stringify(storyArc(spec, total, OPEN)));
         run(VENV_PY, [join(here, 'music_procedural.py'), spec.music.style, String(total), musicIn,
-          '--seed', musicSeed, '--cues', cuts.join(','),
+          '--seed', musicSeed, '--cues', cuts.join(','), '--arc', join(proj, 'audio', 'arc.json'),
           '--events', bedInfo, ...(spec.music.bpm ? ['--bpm', String(spec.music.bpm)] : []),
           ...(spec.music.take ? ['--take', spec.music.take] : []),
           // Played on recorded instruments when set-up fetched them; the script synthesises if it cannot load them.
@@ -445,10 +515,12 @@ async function main() {
     }
 
     if (musicIn) {
-      // Loop and fade the bed, then duck it under the voice with a sidechain compressor.
-      const fade = `afade=t=in:d=0.8,afade=t=out:st=${Math.max(0, total - 2)}:d=2`;
+      // Loop and fade the bed, then duck it under the voice with a sidechain compressor. A procedural bed writes its
+      // own ending and already dips in the voice's band while anyone speaks, so it gets a lighter duck and no fade.
+      const procedural = typeof spec.music === 'object';
+      const fade = procedural ? `afade=t=out:st=${Math.max(0, total - 0.3)}:d=0.3` : `afade=t=in:d=0.8,afade=t=out:st=${Math.max(0, total - 2)}:d=2`;
       ffmpeg(['-stream_loop', '-1', '-i', musicIn, ...(voiceWav ? ['-i', voiceWav] : [])], voiceWav
-        ? `[0:a]aresample=44100,atrim=0:${total},${fade}[bed];[1:a]aresample=44100[vo];[bed][vo]sidechaincompress=threshold=0.015:ratio=9:attack=25:release=420[out]`
+        ? `[0:a]aresample=44100,atrim=0:${total},${fade}[bed];[1:a]aresample=44100[vo];[bed][vo]sidechaincompress=threshold=0.015:ratio=${procedural ? 5 : 9}:attack=25:release=420[out]`
         : `[0:a]aresample=44100,atrim=0:${total},${fade}[out]`, 'audio/music.wav');
     }
 
@@ -526,7 +598,8 @@ async function main() {
 
     const look = pickLook(spec);
     // Finished stems, all from t = 0: the renderer only sums and limits them.
-    const stems = [voiceWav && { src: voiceWav }, kept.length && { src: 'audio/sfx.wav' }, musicIn && { src: 'audio/music.wav', volume: 0.3 }].filter(Boolean);
+    let stems = [voiceWav && { src: voiceWav }, kept.length && { src: 'audio/sfx.wav' }, musicIn && { src: 'audio/music.wav', volume: 0.3 }].filter(Boolean);
+    if (stems.length && !snapAt) stems = [{ src: masterMix(stems, ffmpeg, proj, total) }];
     await render({ spec, bed, look, genres: HUMOUR.filter((g) => g !== 'traffic-news'), proj, out: resolve(outPath), total, clips: stems, snapAt, run, env });
     console.log(`reel: ${total}s, ${n} lines, look ${look} -> ${outPath}`);
     // Log every dealt axis, so pick-scenario.mjs deals something else next time. Snapshots are drafts, not logged,
@@ -536,7 +609,8 @@ async function main() {
       let h = [];
       try { h = JSON.parse(readFileSync(hist, 'utf8')); } catch { h = []; }
       const { world, telling, set, genre, cast, event, composition, twist } = spec.scenario;
-      h.push({ pr: spec.pr || spec.title, world, telling, set, genre, cast, event, composition, twist, look: spec.look, at: new Date().toISOString() });
+      h.push({ pr: spec.pr || spec.title, world, telling, set, genre, cast, event, composition, twist, look: spec.look,
+        music: typeof spec.music === 'object' ? spec.music.style : undefined, at: new Date().toISOString() });
       writeFileSync(hist, JSON.stringify(h.slice(-50), null, 1));
     }
   } finally {

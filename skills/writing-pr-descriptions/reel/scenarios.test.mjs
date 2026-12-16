@@ -148,3 +148,15 @@ test('what the last reels used is not dealt again', () => {
     }
   } finally { rmSync(home, { recursive: true, force: true }); }
 });
+test('every pitch carries a music cue that the build accepts', async () => {
+  const { MUSIC_STYLES, MUSIC_EMOTIONS, MUSIC_ARRANGEMENTS, MUSIC_ENDINGS, MUSIC_COLOURS } = await import('./build-reel.mjs');
+  const { MUSIC_STYLES_FOR } = await import('./scenarios.mjs');
+  for (const p of Object.keys(PATTERNS)) assert.ok(MUSIC_STYLES_FOR[p]?.every((s) => MUSIC_STYLES.includes(s)), p);
+  const out = JSON.parse(execFileSync(process.execPath, [join(here, 'pick-scenario.mjs'), '--pattern', 'cache', '--seed', 'm1', '--no-history'], { encoding: 'utf8' }));
+  for (const c of out.candidates) {
+    const m = c.play.music;
+    assert.ok(MUSIC_STYLES.includes(m.style) && MUSIC_ARRANGEMENTS.includes(m.arrangement) && MUSIC_ENDINGS.includes(m.ending) && MUSIC_COLOURS.includes(m.colour), JSON.stringify(m));
+    assert.ok(m.emotion.length === 3 && m.emotion.every((e) => MUSIC_EMOTIONS.includes(e)));
+    if (c.pitch_role === 'wildcard') assert.ok(!MUSIC_STYLES_FOR.cache.includes(m.style), m.style);
+  }
+});

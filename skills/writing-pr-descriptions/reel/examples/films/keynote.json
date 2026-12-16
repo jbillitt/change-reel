@@ -6,7 +6,7 @@
   "chapters": false,
   "look": "studio",
   "scenario": { "world": "keynote", "telling": "breaking out of the slide", "design": "play" },
-  "music": { "style": "pop" },
+  "music": { "style": "pop", "emotion": ["calm", "curious", "triumphant"], "arrangement": "refrain", "ending": "button", "lift": true },
   "scenes": [
     {
       "type": "frame",
