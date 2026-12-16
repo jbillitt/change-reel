@@ -21,6 +21,7 @@ const rad = d => d * PI / 180;
 const hash = (s, k = 0) => { let h = 2166136261 ^ k; for (const c of String(s)) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return ((h >>> 0) % 10000) / 10000; };
 // Props whose own builder turns a wheel or teeth with `spin`.
 const SPINS_A_PART = new Set(['vault', 'gear']);
+const COMBAT = new Set(['lunge', 'parry', 'swing', 'thrust', 'slash', 'block']), ATTACKS = new Set(['lunge', 'swing', 'thrust', 'slash']);
 const EASE = {
   linear: u => clamp(u), smooth, snap: u => 1 - (1 - clamp(u)) ** 4,
   back: u => { u = clamp(u); const c = 1.9; return 1 + (c + 1) * (u - 1) ** 3 + c * (u - 1) ** 2; },
@@ -355,6 +356,20 @@ export function play(sc, clock) {
       else if (d === 'flatten') key('squash', a.at, a.to ?? .15, a.for ?? .12, 'snap');
       else if (d === 'restore') key('squash', a.at, 1, a.for ?? .4, 'back');
       else if (GESTURES[d]) {
+        // Stage combat: an attack or a parry with a target squares up to them, and an attack closes to blade reach.
+        if (a.target && COMBAT.has(d)) {
+          const o = entities.get(a.target);
+          if (o) {
+            const op = o.segs ? positionAt(o, a.at) : o.start ?? [o.spec.at?.[0] ?? 0, 0, o.spec.at?.at(-1) ?? 0];
+            e.turns.push({ at: a.at - .2, dur: .2, face: a.target });
+            const gap = hypot(op[0] - pos[0], op[2] - pos[2]);
+            if (ATTACKS.has(d) && gap > 1.5) {
+              const to = mixv(pos, [op[0], pos[1], op[2]], (gap - 1.2) / gap);
+              e.segs.push({ t0: a.at - .35, t1: a.at + .1, from: pos, to, travel: gap - 1.2, kind: 'stride', ease: 'in' });
+              pos = to;
+            }
+          }
+        }
         const freeLeft = s.hold && s.hold !== 'none' && !s.holdLeft &&
           (['wave','point','talk','salute','scratch-head','facepalm'].includes(d) || (d === 'think' && s.hold !== 'card'));
         const lifts = d === 'carry' && a.target;
@@ -431,6 +446,13 @@ export function play(sc, clock) {
       for (const c of a.carries || []) if (c.target === e.id && c.at <= t && t < c.until) return { by: a, at: c.at };
     return null;
   }
+  function lastCarry(e, t) {
+    let best = null;
+    for (const a of entities.values())
+      for (const c of a.carries || []) if (c.target === e.id && c.until <= t && (!best || c.until > best.until)) best = { by: a, until: c.until };
+    return best;
+  }
+  const handsAt = (a, t) => { const c = state(a, t); return add(c.pos, [sin(c.face) * .42, .82 * (a.spec.scale ?? 1), cos(c.face) * .42]); };
   const memo = new Map();
   function state(e, t) {
     const cached = memo.get(e.id);
@@ -441,6 +463,9 @@ export function play(sc, clock) {
       power: keyed(e.keys.power, t, e.spec.power ?? 0), spin: keyed(e.keys.spin, t, 0), jitter: [0, 0, 0] };
     s.pos = add(s.pos, [0, keyed(e.keys.y, t, 0), 0]);
     const lift = !e.isActor && carrierOf(e, t);
+    // Once let go, a prop rests where it left the hands (at its own height); a hand-off starts from the last hands.
+    const prev = !e.isActor && lastCarry(e, lift ? lift.at : t);
+    if (prev) { const h = handsAt(prev.by, prev.until); s.pos = [h[0], s.pos[1], h[2]]; if (lift && prev.until >= lift.at - .05) s.pos = h; }
     if (lift) {
       const c = state(lift.by, t), u = smooth(min(1, (t - lift.at) / .25));
       const hands = add(c.pos, [sin(c.face) * .42, .82 * (lift.by.spec.scale ?? 1), cos(c.face) * .42]);
