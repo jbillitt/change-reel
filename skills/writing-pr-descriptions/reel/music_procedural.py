@@ -25,7 +25,7 @@ from scipy.ndimage import maximum_filter1d, uniform_filter1d
 
 SR = 44100
 STYLES = ["jazz", "lofi", "garage", "fighter", "rocksteady", "rumba", "powermetal", "deephouse", "techno",
-          "pop", "funk", "arcade"]
+          "pop", "funk", "arcade", "medieval"]
 TAKES = ("warm", "tight", "open")
 ap = argparse.ArgumentParser()
 ap.add_argument("style", choices=STYLES)
@@ -54,6 +54,11 @@ spec_rng, drum_rng, lead_rng, keys_rng, hum_rng, noise_rng, var_rng = [
     np.random.default_rng(s) for s in np.random.SeedSequence(int.from_bytes(seed[:4], "big")).spawn(7)]
 # Choose a whole ensemble once, using different bytes from the score. All take tables run warm, tight, open.
 take = TAKES.index(A.take) if A.take else seed[4] % len(TAKES)
+# Medieval rides the rumba's dance form (a lively strophic tune over a plucked accompaniment), re-dressed after
+# Bayeux Brawlers: Dorian mode, no jazz chords, lute and harp, recorder and bagpipe, tabor and tambourine, a drone.
+MEDIEVAL = A.style == "medieval"
+if MEDIEVAL:
+    A.style = "rumba"
 N = int((A.seconds + 0.5) * SR)
 cues = [(float(t), float(d or 0)) for t, _, d in (c.strip().partition(":") for c in A.cues.split(",") if c.strip())]
 
@@ -436,6 +441,21 @@ def clave(vel=0.3):
     return vel * (np.sin(2 * np.pi * 2500 * t) + 0.3 * np.sin(2 * np.pi * 5100 * t)) * np.exp(-t / 0.018)
 
 
+if MEDIEVAL:
+    def conga(f=260, vel=0.3, slap=False):
+        """A tabor: a low rope-tensioned skin with a snare string buzzing across it."""
+        t = tvec(0.4)
+        body = np.sin(np.cumsum(2 * np.pi * f * 0.55 * (1 + 0.2 * np.exp(-t / 0.012)) / SR)) * np.exp(-t / (0.07 if slap else 0.14))
+        buzz = sg.sosfilt(SN_BP, noise_rng.standard_normal(len(t))) * np.exp(-t / 0.05) * (0.35 if slap else 0.18)
+        return vel * 1.2 * (body + buzz)
+
+    def clave(vel=0.3):
+        """A tambourine: a shake of small jingles."""
+        t = tvec(0.18)
+        j = sum(np.sin(2 * np.pi * f * t) * np.exp(-t / 0.05) for f in (5200, 6900, 8300))
+        return vel * 0.5 * (j / 3 + 0.4 * sg.sosfilt(sos_hp(6000), noise_rng.standard_normal(len(t))) * np.exp(-t / 0.04))
+
+
 def dist_bass(f, dur, vel=0.6):
     t = tvec(dur + 0.03)
     tone = np.tanh(3 * (saw(f, t) + 0.7 * saw(f * 1.006, t)))
@@ -708,6 +728,14 @@ VOICES = {
     "funk": song_voices((36, 33, 37)[take], (7, 28, 7)[take], 61, (0, 4)),
     "arcade": song_voices((38, 34, 39)[take], (80, 28, 81)[take], (62, 61, 48)[take]),
 }[A.style]
+if MEDIEVAL:
+    # General MIDI: acoustic bass, nylon (the lute), harp, bagpipe.
+    VOICES = {
+        "ebass": (0, 32, 90, 0.08, 0.21, 0.0),
+        ("guitar", "keys"): (0, 46, 84, 0.10, 0.21, 0.0),
+        ("guitar", "fx"): (0, 109, 70, 0.10, 0.22, 0.0),
+        "guitar": (0, 24, 92, 0.09, 0.26, 0.0),
+    }
 
 # Drum kits in bank 120: never use kit 24 (Simmons 1980s electronic toms/snare) or kit 25 keys 41-50 / 62-64
 # (mapped to 187 Hz / 750 Hz test-tone sines in GeneralUser GS). Acoustic percussion routes cleanly to PERC_KIT.
@@ -1244,7 +1272,9 @@ key = int(spec_rng.choice({"jazz": [53, 58, 51, 55, 50, 56, 48], "lofi": [53, 55
                            "powermetal": [40, 38, 42, 43, 45, 39], "deephouse": [48, 50, 52, 53, 55, 46],
                            "techno": [45, 43, 41, 46, 48, 40], "pop": [48, 50, 52, 53, 55, 57],
                            "funk": [50, 52, 53, 55, 48, 57], "arcade": [48, 50, 52, 53, 55]}[ST]))
-TEMPO_RANGE = {"jazz": (98, 118), "lofi": (70, 86), "garage": (128, 136), "fighter": (138, 154),
+if MEDIEVAL:
+    SCALE["rumba"], TONIC["rumba"], DOM_Q["rumba"] = DORIAN, (0, "min"), "min"
+TEMPO_RANGE = (92, 108) if MEDIEVAL else {"jazz": (98, 118), "lofi": (70, 86), "garage": (128, 136), "fighter": (138, 154),
                "rocksteady": (72, 84), "rumba": (112, 125), "powermetal": (160, 180),
                "deephouse": (122, 126), "techno": (127, 134), "pop": (104, 122), "funk": (102, 116),
                "arcade": (136, 158)}[ST]
@@ -2999,6 +3029,17 @@ if ARC:
     e_t = np.interp(np.arange(N) / SR, (np.arange(bars + 1) + 0.5) * bar, [energy(b) for b in range(bars + 1)])
     dark = sg.sosfiltfilt(sos_lp(1900, 2), mix, axis=0)
     mix = dark + (0.55 + 0.45 * e_t)[:, None] * (mix - dark)
+if MEDIEVAL:
+    # The drone: a bagpipe's tonic and fifth under everything, breathing slowly, swelling in and out with the piece.
+    t = np.arange(N) / SR
+    d = np.zeros(N)
+    for m, g in ((key - 12, 1.0), (key - 5, 0.6)):
+        f = hz(m) * (1 + 0.002 * np.sin(2 * np.pi * 4.8 * t))
+        ph = np.cumsum(2 * np.pi * f / SR)
+        d += g * sum(np.sin(k * ph) / k ** 1.3 for k in range(1, 9))
+    d = sg.sosfilt(sos_lp(1800), d) * (0.85 + 0.15 * np.sin(2 * np.pi * 0.11 * t))
+    d *= np.clip(t / 2.5, 0, 1) * np.clip((N / SR - t) / 2.0, 0, 1)
+    mix = mix + (0.16 * rms(mix) / max(rms(d), 1e-9)) * d[:, None]
 if SPEECH:
     # Make room for the words: the bed dips about 5 dB in the voice's band while someone speaks, nowhere else.
     g = np.zeros(N)
@@ -3041,5 +3082,5 @@ if A.events:
         json.dump({"style": ST, "bpm": bpm, "key": key, "third": SCALE[ST][2], "swing": float(SWING), "home": home, "bars": bars,
                    "form": form, "stages": [x[1] for x in plan],
                    "accents": accents, "events": sorted(events, key=lambda e: e["t"])}, f)
-print(f"{A.out}: {ST}, {bpm:.1f} bpm, key {key}, form {form}, lead {voice}, {TAKES[take]} take, {'recorded' if SF else 'synthesised'} instruments, "
+print(f"{A.out}: {'medieval' if MEDIEVAL else ST}, {bpm:.1f} bpm, key {key}, form {form}, lead {voice}, {TAKES[take]} take, {'recorded' if SF else 'synthesised'} instruments, "
       f"{on_beat}/{len(cues)} cuts on the beat, {A.seconds:.1f}s")

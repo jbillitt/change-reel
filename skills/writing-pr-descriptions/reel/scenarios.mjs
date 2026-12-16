@@ -593,19 +593,20 @@ export const MUSIC_STYLES_FOR = {
 // second. Every style suits some sets, so a run of reels hears all twelve.
 export const MUSIC_STYLES_FOR_SET = {
   stage: ['pop', 'funk', 'jazz'], office: ['lofi', 'deephouse', 'jazz'], desert: ['rumba', 'rocksteady', 'fighter'], savanna: ['rumba', 'lofi', 'rocksteady'],
-  street: ['garage', 'funk', 'techno'], space: ['garage', 'techno', 'deephouse'], vault: ['garage', 'jazz', 'techno'], castle: ['powermetal', 'fighter', 'rumba'],
+  street: ['garage', 'funk', 'techno'], space: ['garage', 'techno', 'deephouse'], vault: ['garage', 'jazz', 'techno'], castle: ['medieval', 'powermetal', 'fighter'],
   courtroom: ['jazz', 'garage', 'rocksteady'], city: ['garage', 'deephouse', 'funk'], meadow: ['lofi', 'rumba', 'pop'], interrogation: ['garage', 'jazz', 'techno'],
-  ruin: ['powermetal', 'garage', 'fighter'], bigtop: ['rumba', 'funk', 'arcade'], fairground: ['arcade', 'pop', 'rumba'], rooftop: ['rocksteady', 'lofi', 'funk'],
+  ruin: ['medieval', 'garage', 'powermetal'], bigtop: ['rumba', 'funk', 'arcade'], fairground: ['arcade', 'pop', 'rumba'], rooftop: ['rocksteady', 'lofi', 'funk'],
   shop: ['lofi', 'rocksteady', 'pop'], forecourt: ['rocksteady', 'funk', 'garage'], bathroom: ['lofi', 'deephouse', 'pop'], photo: ['deephouse', 'pop', 'funk'],
-  catwalk: ['deephouse', 'techno', 'garage'], ranch: ['rocksteady', 'rumba', 'fighter'], battlefield: ['powermetal', 'fighter', 'techno'], lab: ['garage', 'arcade', 'deephouse'],
+  catwalk: ['deephouse', 'techno', 'garage'], ranch: ['rocksteady', 'rumba', 'fighter'], battlefield: ['medieval', 'powermetal', 'fighter'], lab: ['garage', 'arcade', 'deephouse'],
   home: ['lofi', 'jazz', 'rocksteady'], bar: ['rocksteady', 'jazz', 'deephouse'], skatepark: ['powermetal', 'fighter', 'techno'], haunted: ['garage', 'lofi', 'jazz'],
   diner: ['jazz', 'garage', 'rocksteady'], townhall: ['powermetal', 'rumba', 'fighter'], newsroom: ['techno', 'funk', 'deephouse'], bunker: ['garage', 'techno', 'powermetal'],
   arcade: ['arcade', 'techno', 'fighter'], gameshow: ['pop', 'arcade', 'funk'], golf: ['jazz', 'lofi', 'rumba'], highway: ['rocksteady', 'garage', 'powermetal'],
   dorm: ['lofi', 'pop', 'deephouse'], kitchen: ['funk', 'rumba', 'jazz'], factory: ['techno', 'powermetal', 'funk'], pitch: ['powermetal', 'pop', 'fighter'],
-  tent: ['rumba', 'lofi', 'garage'], outpost: ['garage', 'deephouse', 'techno'],
+  tent: ['medieval', 'rumba', 'lofi'], outpost: ['garage', 'deephouse', 'techno'],
 };
 // Some genres have a sound everyone expects; honour it over the set and the pattern.
 export const MUSIC_FOR_GENRE = {
+  'rpg-quest': { style: 'medieval', emotion: ['curious', 'tense', 'triumphant'], colour: 'flute' }, bard: { style: 'medieval', emotion: ['warm', 'playful', 'warm'], colour: 'harp' },
   'true-crime': { style: 'jazz', emotion: ['calm', 'curious', 'calm'], colour: 'warmpad' }, trailer: { style: 'powermetal', emotion: ['tense', 'tense', 'triumphant'], colour: 'choir' },
   'heist-montage': { style: 'techno', emotion: ['tense', 'tense', 'triumphant'], colour: 'tremolo' }, urbex: { style: 'garage', emotion: ['curious', 'tense', 'tense'], colour: 'celesta' },
   'wes-symmetry': { style: 'pop', emotion: ['calm', 'playful', 'warm'], colour: 'glock' }, catwalk: { style: 'deephouse', emotion: ['calm', 'playful', 'triumphant'], colour: 'warmpad' },
