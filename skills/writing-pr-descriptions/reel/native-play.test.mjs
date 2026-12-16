@@ -432,13 +432,14 @@ test('a spun vault turns its wheel, not its body, and a carried prop rides in th
   assert.ok(box.matrix(5.5)[12] < -1, 'and walks off with the carrier');
 });
 
-test('a swarm is one crowd object that grows, cheers and reaches the renderer as samples', () => {
+test('a swarm is one crowd layout (body, head, arms) that grows, cheers and reaches the renderer as samples', () => {
   const props = [{ id: 'fans', kind: 'swarm', figure: 'person', members: 50000, layout: 'stands', cols: 250, at: [0, 10], face: 180,
     appear: { at: 1, until: 3, curve: 'exponential' } }];
   const action = [{ at: 4, who: 'fans', do: 'cheer', to: .4 }, { at: 5, who: 'fans', do: 'hush' }];
   const sc = scene({ cast: [{ id: 'ana', at: [0, 0] }], props, action, shots: [{ at: 0, on: 'ana', size: 'wide' }] });
   const crowd = play(sc, clock).objects.filter(o => o.crowd);
-  assert.equal(crowd.length, 1);
+  assert.equal(crowd.length, 4, 'body, head and two arms');
+  assert.ok(crowd.every(o => o.crowd === crowd[0].crowd && o.shown === crowd[0].shown), 'every part lands on the same members');
   assert.equal(crowd[0].crowd.count, 50000);
   assert.equal(crowd[0].shown(.5), 0);
   assert.ok(crowd[0].shown(2) > 0 && crowd[0].shown(2) < 25000, 'exponential: most arrive late');
