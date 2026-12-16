@@ -283,10 +283,12 @@ export const SETS = {
     for (let i = -4; i <= 4; i++) b.part(n, 'box', 'matte', '#f8fbff', [i * 1.5, 3.4, -1], [.2, .03, 5], undefined, 3.4);
     for (const x of [-3.4, 0, 3.4]) for (const s of [-1, 1]) place(b, 'shelf', [x + s * .25, -1.6], { id: `aisle${x}${s}`, face: s * 90, width: 3.4 });
     place(b, 'fridge', [-6, -4.9]); place(b, 'fridge', [-4.9, -4.9]);
-    place(b, 'counter', [4.8, 3], { width: 2.6, face: -90 });
-    place(b, 'shelf', [6.6, 3], { id: 'behind', face: -90, width: 3 });
+    // The till counter faces the shop floor; the clerk stands between it and the cigarette shelf on the back wall.
+    place(b, 'counter', [4.6, 3], { width: 2.6, face: -90 });
+    place(b, 'shelf', [6.75, 3], { id: 'behind', face: -90, width: 3 });
     place(b, 'door', [-6.85, 4], { face: 90 });
-    return { mood: 'office', extent: 9 };
+    return { mood: 'office', extent: 9, marks: { clerk: [5.8, 3], till: [3.5, 3], door: [-6.2, 4], aisle: [1.7, -1.6], fridges: [-5.4, -3.8] },
+      obstacles: [[4.6, 3, .5, 1.4], [6.75, 3, .3, 1.6], ...[-3.4, 0, 3.4].map(x => [x, -1.6, .55, 1.8])] };
   },
   // A petrol forecourt after dark: two islands under the canopy, the kiosk lit like an aquarium.
   forecourt(b, o) {
