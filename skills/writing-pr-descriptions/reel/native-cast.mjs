@@ -84,6 +84,7 @@ const SWARM_FIGURES = {
   soldier: { shape: 'lathe', material: 'cloth', colour: '#7a3a30', head: true, size: [1.8, 1.8, 1.8], spacing: .9, segments: 12,
     profile: [[0, 0], [.1, 0], [.13, .08], [.11, .44], [.17, .5], [.18, .7], [.13, .76], [.05, .78], [.05, .8], [0, .8]] },
   ball: { shape: 'sphere', material: 'enamel', colour: '#f8f8f4', size: [.1, .1, .1], spacing: .3, segments: 6 },
+  car: { shape: 'box', material: 'lacquer', colour: '#b83a2a', size: [1.7, .65, 4.2], at: [0, .62, 0], spacing: 2.8, segments: 4, kit: 'car' },
 };
 
 // Extra parts worn or carried by every member of a swarm. Each part is its own crowd draw with the
@@ -104,6 +105,9 @@ const SWARM_KITS = {
     { shape: 'box', material: 'metal', colour: '#d4d8de', size: [.045, .78, .012], at: [.27, 1.42, .2] },
     { shape: 'box', material: 'metal', colour: '#b08a3a', size: [.2, .035, .045], at: [.27, 1.02, .2] },
     { shape: 'cylinder', material: 'cloth', colour: '#3a2a1e', size: [.02, .14, .02], at: [.27, .94, .2] }],
+  car: [{ shape: 'box', material: 'lacquer', colour: '#1e2630', size: [1.5, .55, 2.1], at: [0, 1.2, -.25] },
+    ...[[-1, -1], [-1, 1], [1, -1], [1, 1]].map(([x, z]) => ({ shape: 'cylinder', material: 'matte', colour: '#141414', size: [.34, .24, .34], at: [x * .8, .34, z * 1.35], rot: [0, 0, PI / 2] })),
+    { shape: 'box', material: 'matte', colour: '#fff2c8', size: [1.4, .12, .04], at: [0, .72, 2.1] }],
   cap: [{ shape: 'sphere', material: 'cloth', colour: '#2c3a5a', size: [.15, .07, .15], at: [0, 1.66, 0] },
     { shape: 'box', material: 'cloth', colour: '#2c3a5a', size: [.2, .015, .12], at: [0, 1.64, .13] }],
   umbrella: [{ shape: 'lathe', material: 'cloth', colour: '#e8e4dc', size: [.55, .22, .55], at: [.15, 2.0, 0], profile: [[0, 1], [.2, .9], [.6, .45], [1, 0], [.98, -.02], [0, .02]] },
@@ -737,7 +741,8 @@ Object.assign(PROPS, {
       seed: Math.floor(hash(o.id) * 997), variation: o.variation ?? .6, bob: o.bob ?? 0, speed: o.speed ?? 1 };
     part.shown = o.shown;
     part.bob = o.bobAt;
-    const kit = o.kit ?? (o.figure === 'soldier' ? 'spear' : null);
+    if (fig.at) part.local = { at: fig.at.map(v => v * s) };
+    const kit = o.kit ?? fig.kit ?? (o.figure === 'soldier' ? 'spear' : null);
     if (kit && !SWARM_KITS[kit]) throw Error(`swarm.kit must be one of ${Object.keys(SWARM_KITS).join(', ')}`);
     const body = fig.head ? BODY(fig.size[1]) : [];
     for (const k of [...body, ...(kit ? SWARM_KITS[kit] : [])]) {
