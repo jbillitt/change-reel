@@ -552,6 +552,13 @@ function hairdo(b, head, k, pose) {
   }
 }
 
+// A node at the hand that cancels the hand's rotation, so a long prop stays upright in the world.
+function upright(b, hand) {
+  return b.node(hand, t => {
+    const m = hand.at(t), c = [0, 1, 2].map(j => { const v = [m[j * 4], m[j * 4 + 1], m[j * 4 + 2]], l = Math.hypot(...v) || 1; return v.map(x => x / l); });
+    return [c[0][0], c[1][0], c[2][0], 0, c[0][1], c[1][1], c[2][1], 0, c[0][2], c[1][2], c[2][2], 0, 0, 0, .04, 1];
+  });
+}
 // A held object hangs from the hand node, pointing forward.
 function held(b, hand, what, k) {
   const { part, node, lamp } = b;
@@ -562,8 +569,13 @@ function held(b, hand, what, k) {
     case 'card': part(h, 'box', 'enamel', k.cardColour || '#2a5ad8', [0, -.06, .03], [.085, .055, .004], [-.4, 0, 0]); break;
     case 'mug': part(h, 'lathe', 'enamel', k.mugColour || '#f4f4ef', [0, -.08, .04], [.09, .14, .09], undefined, 0, 'mug'); break;
     case 'clipboard': part(h, 'box', 'wood', '#9a6a3a', [0, -.05, .1], [.24, .32, .02], [-.6, 0, 0]); part(h, 'box', 'paper', '#fbfbf2', [0, -.04, .115], [.2, .26, .01], [-.6, 0, 0]); break;
-    case 'sword': part(h, 'box', 'metal', '#dfe4ea', [0, 0, .5], [.05, .02, .9]); part(h, 'box', 'metal', '#c9a24a', [0, 0, .04], [.22, .04, .04]); break;
-    case 'staff': part(h, 'cylinder', 'wood', '#6b4a2b', [0, .3, .02], [.03, 1.5, .03]); part(h, 'sphere', 'glass', '#9fd8ff', [0, 1.08, .02], [.09, .09, .09], undefined, 2.2); lamp(h, [0, 1.08, .02], [.5, .8, 1.4], 6, 6); break;
+    // Held by the grip: pommel behind the fist, guard in front, then the blade to its point.
+    case 'sword': part(h, 'cylinder', 'cloth', '#3a2618', [0, 0, .01], [.017, .15, .017], [PI / 2, 0, 0]); part(h, 'sphere', 'metal', '#c9a24a', [0, 0, -.08], [.03, .03, .03]);
+      part(h, 'box', 'metal', '#c9a24a', [0, 0, .1], [.2, .03, .035]); part(h, 'box', 'metal', '#dfe4ea', [0, 0, .53], [.05, .011, .82]);
+      part(h, 'box', 'metal', '#b8bec6', [0, .006, .53], [.012, .004, .78]); part(h, 'box', 'metal', '#dfe4ea', [0, 0, .94], [.0354, .011, .0354], [0, PI / 4, 0]); break;
+    // A staff stays upright whatever the arm does, held a third of the way down.
+    case 'staff': { const up = upright(b, hand); part(up, 'cylinder', 'wood', '#6b4a2b', [0, -.15, .04], [.028, 1.5, .028]); part(up, 'lathe', 'wood', '#5a3a22', [0, .6, .04], [.07, .14, .07], undefined, 0, 'cone');
+      part(up, 'sphere', 'glass', '#9fd8ff', [0, .72, .04], [.08, .08, .08], undefined, 2.2); lamp(up, [0, .72, .04], [.5, .8, 1.4], 6, 6); break; }
     case 'torch': part(h, 'cylinder', 'wood', '#5a3a22', [0, .15, 0], [.035, .5, .035]); part(h, 'sphere', 'matte', '#ffb347', [0, .44, 0], [.08, .14, .08], undefined, t => 3 + .6 * sin(t * 23)); lamp(h, [0, .5, 0], [2.2, 1.2, .45], 9, 8, t => .85 + .15 * sin(t * 23)); break;
     case 'lantern': part(h, 'box', 'metal', '#2a2420', [0, -.15, 0], [.14, .02, .14]); part(h, 'cylinder', 'glass', '#ffe6a8', [0, -.25, 0], [.06, .18, .06]); part(h, 'sphere', 'matte', '#ffd27a', [0, -.25, 0], [.04, .07, .04], undefined, 4); lamp(h, [0, -.25, 0], [2.2, 1.5, .7], 7, 7); break;
     case 'sign': part(h, 'cylinder', 'wood', '#8a6a4a', [0, .3, 0], [.025, .9, .025]); part(h, 'box', 'paper', k.signColour || '#fbfbf2', [0, .85, 0], [.6, .4, .02]); break;
