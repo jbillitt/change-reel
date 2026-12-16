@@ -64,6 +64,10 @@ Done this round: golf swing and hole in one, dribble, round football, two typist
 
 Round 3 (also done, re-rendered and published): sportscast stadium (`terrace` prop under each `stands` swarm) and fans in team shirts; typing hands reach the keys; pints go to the lips when sipping.
 
+Background render queue (scratchpad `reelq/`, under %TEMP%\claude\s\567221972398\scratchpad): `worker.mjs` renders every queued spec in `status.json` (critic-gated, no --draft) to `v3/<name>-<stamp>.mp4` plus a contact sheet; `serve.mjs` serves http://127.0.0.1:8765/ where films slot in as they finish. Restart: `node serve.mjs <dir>` and `node worker.mjs <dir>`; queue more by appending `{name, spec, caption, status:'queued'}`. It cannot publish to the artefact (only Claude's publish tool can): next session, copy finished `v3/` files into the artefact and its REMADE rows. Feedback marked done: golf, sportscast, enhance, dive bar. Eureka has a newer note, still open. Shakespeare now asks for `music.style: 'medieval'`.
+Angry mob: the doors open and light spills out, but the clerk (now starting inside at z -7.8, walking `through`) still does not appear; check whether the town-hall wall or floor height hides him.
+Storyboarding new specs (the ~22 genre reworks, the ~40 un-rendered genres) needs a Claude session: author gen3 specs from variants.mjs, run the critic, then add them to the queue.
+
 Still to do (newest notes first):
 - Shakespeare: medieval music (set `music.style: 'medieval'` in the film), the parcel zooms for no reason (a pop/scale key on the prop), the fight teleports (combat closes to 1.2 m in one jump; ease it as a step-in), and more celebration gestures.
 - Traffic news: cars are two boxes. Build varied car bodies (hatchback, van, saloon, lorry; wheels, windows, lights) for the `car` swarm figure and kit.
