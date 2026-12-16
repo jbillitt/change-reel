@@ -196,9 +196,9 @@
                 "line": 0
               },
               "who": "ball",
-              "do": "roll",
-              "to": "saga",
-              "speed": 3.8
+              "do": "dribble",
+              "with": "saga",
+              "for": 2.3
             },
             {
               "at": {

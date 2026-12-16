@@ -9,6 +9,13 @@ const NO_CARRY = { football: 'a football is kicked; roll it "to" a player, and o
 const WORK = new Set(['hammer', 'saw', 'stir', 'sweep', 'dig', 'paint', 'scrub', 'knead', 'lay-tile', 'pour', 'manic', 'type', 'brush', 'pump']);
 const BIG = new Set(['pipe', 'topple', 'fall', 'jump', 'spin', 'drop', 'launch', 'run', 'panic', 'double-take', 'recoil', 'dance', 'cheer',
   'flatten', 'lunge', 'swing', 'kick', 'kneel', 'stagger', 'parry', 'grow', 'shrink', 'rise', 'sink', 'sit', 'stand', 'get-up', 'carry', 'pump', 'bow', 'stomp', 'tremble', 'slump', 'facepalm', 'open', 'vanish', 'pop']);
+// A line that promises an action on screen: someone must do it within a line either side, or the words and the picture disagree.
+const PROMISES = [
+  [/\b(typ(e|ing)|keyboard|hack(ing)?|i'?m in)\b/i, ['type']], [/\b(tee off|drive|fore|swing)\b/i, ['golf-swing', 'swing']], [/\bputt/i, ['putt']],
+  [/\b(sip|drink|cheers|pint)\b/i, ['drink']], [/\b(kick|shoot|shot on goal|pass(es)? (it|the ball|wide|to))\b/i, ['kick', 'roll', 'dribble']], [/\bdribbl/i, ['dribble']],
+  [/\bunwrap|\bopen (it|the (box|present|parcel))/i, ['unwrap', 'open']], [/\bjuggl/i, ['juggle']], [/\b(toast|raise a glass)\b/i, ['drink', 'toast']],
+  [/\b(dance|dancing)\b/i, ['dance']], [/\b(bow)\b/i, ['bow']], [/\bself-destruct|explode/i, ['explode', 'burst', 'smoke']],
+];
 const TURNS = new Set(['turn', 'look', 'glance', 'double-take']);
 const words = s => (s || '').split(/\s+/).filter(Boolean).length;
 
@@ -67,6 +74,16 @@ export function critique(spec, variant) {
     notes.push(`The reel has ${speakers.size} on-screen speaker(s) and ${voices.size} voice(s). Give it at least two voices, and at least one character who talks on screen.`);
   for (const [id, v] of speakers) if (!v.moved)
     notes.push(`"${id}" speaks but never moves. Give them a walk, an entrance, or a physical beat.`);
+  for (const x of plays) {
+    const acts = x.p.action || [], lines = x.s.lines || [];
+    lines.forEach((l, i) => {
+      for (const [re, does] of PROMISES) {
+        if (!re.test(l.say || l.text || '')) continue;
+        const near = acts.some(a => does.includes(a.do) && (typeof a.at !== 'object' || a.at.line == null || Math.abs(a.at.line - i) <= 1));
+        if (!near) notes.push(`${where(x)}: line ${i} says "${(l.say || l.text).slice(0, 40)}…" but nobody does ${does.join(' or ')} near it. Key moments must happen on screen.`);
+      }
+    });
+  }
   // Props a role would not pick up: a football is kicked, and only a keeper handles it.
   for (const x of plays) {
     const play = x.p;

@@ -541,7 +541,7 @@ export const SETS = {
     ground(b, '#3e7a34', 'cloth');
     b.part(n, 'box', 'cloth', '#5aa048', [0, .003, -10], [14, .006, 60]);
     b.part(n, 'cylinder', 'cloth', '#7ac060', [0, .006, -30], [7, .006, 6]);
-    place(b, 'golf-flag', [0, -30]); place(b, 'bunker', [-6, -26], { radius: 2.6 }); place(b, 'bunker', [5, -34], { radius: 2 });
+    place(b, 'golf-flag', [0, -30]); b.part(n, 'cylinder', 'matte', '#0e0f0c', [0, .004, -30], [.06, .01, .06]);  // the cup place(b, 'bunker', [-6, -26], { radius: 2.6 }); place(b, 'bunker', [5, -34], { radius: 2 });
     const r = rand(61);
     for (let i = 0; i < 18; i++) place(b, 'tree', [(i % 2 ? 1 : -1) * (11 + r() * 8), 10 - i * 4], { style: r() > .4 ? 'round' : 'pine', scale: .9 + r() * .5 });
     b.part(n, 'box', 'stone', '#b8b0a0', [9, .004, 0], [1.6, .008, 50]);
@@ -551,7 +551,7 @@ export const SETS = {
     for (const x of [-12, 12]) b.part(n, 'box', 'cloth', '#2e6228', [x, .002, -10], [10, .004, 70]);
     b.part(n, 'box', 'cloth', '#6ab858', [0, .08, 7], [5, .16, 4]);
     for (const x of [-1.2, 1.2]) b.part(n, 'sphere', 'enamel', '#e83a2a', [x, .22, 6], [.07, .07, .07]);
-    place(b, 'golf-ball', [.2, .16, 6.4]);
+    place(b, 'tee', [0, .16, 6]);  // films bring their own ball, sat on this tee at y .22
     for (const x of [-7.6, 7.6]) { for (let z = 10; z > -40; z -= 4) b.part(n, 'cylinder', 'enamel', '#f4f0e8', [x, .4, z], [.025, .8, .025]); b.part(n, 'box', 'cloth', '#f4f0e8', [x, .72, -15], [.02, .02, 50]); }
     place(b, 'house', [0, -52], { width: 12, colour: '#f0ece2', roof: '#3a5a3a' });
     for (let i = 0; i < 3; i++) place(b, 'cloud', [-30 + i * 28, 18, -70], { scale: 3.6 });

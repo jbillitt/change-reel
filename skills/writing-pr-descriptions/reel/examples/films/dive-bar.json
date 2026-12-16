@@ -216,6 +216,44 @@
               },
               "who": "bff",
               "do": "cheer"
+            },
+            {
+              "at": {
+                "line": 0,
+                "end": true
+              },
+              "who": "rust",
+              "do": "drink"
+            },
+            {
+              "at": {
+                "line": 1,
+                "word": "Yes"
+              },
+              "who": "bff",
+              "do": "drink"
+            },
+            {
+              "at": {
+                "line": 3
+              },
+              "who": "bff",
+              "do": "drink"
+            },
+            {
+              "at": {
+                "line": 4
+              },
+              "who": "rust",
+              "do": "drink"
+            },
+            {
+              "at": {
+                "line": 6,
+                "end": true
+              },
+              "who": "bff",
+              "do": "drink"
             }
           ],
           "shots": [
@@ -270,13 +308,16 @@
               "at": {
                 "line": 3
               },
-              "on": "rust",
-              "size": "medium-close",
-              "lens": 50,
+              "on": [
+                "bff",
+                "rust"
+              ],
+              "size": "medium",
+              "lens": 40,
               "from": [
-                -0.3,
-                1.5,
-                0.9
+                -0.5,
+                1.45,
+                2.2
               ]
             },
             {
@@ -314,12 +355,12 @@
                 "line": 6
               },
               "on": "bff",
-              "size": "close",
-              "lens": 70,
+              "size": "medium",
+              "lens": 50,
               "from": [
-                0.4,
-                1.5,
-                0.2
+                0.3,
+                1.45,
+                1.2
               ]
             },
             {

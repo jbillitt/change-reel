@@ -290,10 +290,11 @@ export const VARIANTS = {
     { id: 'explorers', scene: 'Urban explorers creep through an abandoned factory.', blocking: 'Two explorers sneak between pillars with torches; something falls; they run; it was a pigeon.', needs: ['sneak', 'run'] },
   ],
   golf: [
+    // Every golf shot is a real one: driver off a tee with a full two-handed swing (golf-swing), the ball flying on an `arc`. It either drops for a hole in one, or misses and the golfer walks to the green to putt it in.
     { id: 'the-open', scene: 'The final hole at a big tournament, called by two hushed commentators.', blocking: 'The player walks to the ball, lines up and chips; the ball rolls to the cup; the gallery crowd erupts.', needs: ['walk', 'crowd'] },
-    { id: 'bunker', scene: 'A golfer stuck in a bunker, again and again.', blocking: 'Three swings, each sending sand everywhere (escalation); the caddie walks over and hands them the new club; one swing and it lands.', needs: ['walk'] },
+    { id: 'bunker', scene: 'A golfer stuck in a bunker, again and again.', blocking: 'Three swings, each sending sand everywhere (escalation); the caddie walks over and hands them the new club; one golf-swing and it lands; a putt finishes it.', needs: ['walk', 'golf-swing', 'putt'] },
     { id: 'driving-range', scene: 'A driving range with a million balls.', blocking: 'A swarm of golf balls fills the range; two golfers argue about technique; the cart driver walks into the line of fire.', needs: ['swarm', 'walk'] },
-    { id: 'caddie', scene: 'A caddie who knows better.', blocking: 'The golfer reaches for the wrong club; the caddie hands them the right one; the golfer ignores them and slices into the trees.', needs: ['walk'] },
+    { id: 'caddie', scene: 'A caddie who knows better.', blocking: 'The golfer reaches for the wrong club; the caddie hands them the right one; the golfer ignores them, tees up, golf-swings, and the ball arcs onto the green and drops: a hole in one.', needs: ['walk', 'golf-swing'] },
   ],
   trucker: [
     { id: 'lost', scene: 'A trucker gets lost on the highway at night.', blocking: 'The truck rolls past the same sign twice; the trucker climbs down, turns the map round; a hitch-hiker walks up with directions.', needs: ['truck', 'walk'] },

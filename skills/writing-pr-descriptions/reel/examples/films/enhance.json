@@ -120,7 +120,11 @@
                 "line": 1
               },
               "who": "tech",
-              "do": "type"
+              "do": "type",
+              "until": {
+                "line": 1,
+                "word": "rust-resizer"
+              }
             },
             {
               "at": {
@@ -191,34 +195,6 @@
             },
             {
               "at": {
-                "line": 6
-              },
-              "who": "hack",
-              "do": "run",
-              "to": [
-                1.8,
-                0.7
-              ],
-              "face": 200
-            },
-            {
-              "at": {
-                "line": 6,
-                "word": "in"
-              },
-              "who": "hack",
-              "do": "type"
-            },
-            {
-              "at": {
-                "line": 6,
-                "word": "in"
-              },
-              "who": "tech",
-              "do": "type"
-            },
-            {
-              "at": {
                 "line": 7
               },
               "who": "tech",
@@ -254,6 +230,55 @@
               },
               "who": "hack",
               "do": "shrug"
+            },
+            {
+              "at": {
+                "line": 6
+              },
+              "who": "tech",
+              "do": "walk",
+              "to": [
+                0.34,
+                0.32
+              ],
+              "face": 180,
+              "for": 0.7
+            },
+            {
+              "at": {
+                "line": 6
+              },
+              "who": "hack",
+              "do": "run",
+              "to": [
+                -0.34,
+                0.32
+              ],
+              "face": 180
+            },
+            {
+              "at": {
+                "line": 6,
+                "word": "keyboard"
+              },
+              "who": "hack",
+              "do": "type",
+              "until": {
+                "line": 7,
+                "word": "RESIZED"
+              }
+            },
+            {
+              "at": {
+                "line": 6,
+                "word": "keyboard"
+              },
+              "who": "tech",
+              "do": "type",
+              "until": {
+                "line": 7,
+                "end": true
+              }
             }
           ],
           "shots": [

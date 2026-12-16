@@ -322,12 +322,22 @@ export function play(sc, clock) {
         legs.forEach(([p, q], i) => {
           const run = hypot(q[0] - p[0], q[2] - p[2]), t = span * run / total;
           const heading = run > .05 ? atan2(q[0] - p[0], q[2] - p[2]) : null;
-          e.segs.push({ t0: at, t1: at + t, from: p, to: q, travel: run, kind: d, backwards: a.backwards, strafe: a.strafe, ease: path.length > 1 ? (i === 0 ? 'in' : i === legs.length - 1 ? 'out' : 'linear') : a.ease });
+          e.segs.push({ t0: at, t1: at + t, from: p, to: q, travel: run, kind: d, backwards: a.backwards, strafe: a.strafe, ease: path.length > 1 ? (i === 0 ? 'in' : i === legs.length - 1 ? 'out' : 'linear') : a.ease,
+            // `arc`: a struck ball's flight, rising to that height above the straight line and falling back.
+            ...(a.arc ? { curve: u => { const r = mixv(p, q, u); r[1] += 4 * a.arc * u * (1 - u); return r; } } : {}) });
           if (heading != null && !a.backwards && !a.strafe) e.turns.push({ at, dur: .3, face: heading });
           at += t;
         });
         if (a.face != null) e.turns.push({ at: at, dur: .4, face: typeof a.face === 'number' ? rad(a.face) : a.face });
         pos = to;
+      } else if (d === 'dribble') {
+        // A ball at a runner's feet: pushed a stride ahead on each touch and caught again, never left behind.
+        const o = entities.get(a.with), t0 = a.at, t1 = a.until ?? a.at + (a.for ?? 2), from = pos;
+        if (!o) throw Error(`play.action: ${e.id} dribble needs \`with\`: a cast id`);
+        const at = t => { const p = o.segs ? positionAt(o, t) : o.start, h = facing(o, t), reach = .42 + .3 * abs(sin((t - t0) * 5.5));
+          const q = [p[0] + reach * sin(h), 0, p[2] + reach * cos(h)], k = smooth(clamp((t - t0) / .3)); return mixv(from, q, k); };
+        e.segs.push({ t0, t1, from, to: feet(o, t1), travel: 1, kind: 'roll', curve: u => at(t0 + u * (t1 - t0)) });
+        pos = at(t1);
       } else if (d === 'turn') e.turns.push({ at: a.at, dur: a.for ?? .45, face: typeof a.face === 'number' ? rad(a.face) : a.face ?? a.target });
       else if (d === 'look') e.looks.push({ at: a.at, target: a.target ?? a.to ?? 'camera', until: a.until });
       else if (d === 'glance' || d === 'double-take') {
@@ -526,6 +536,8 @@ export function play(sc, clock) {
     const rest = REST_HOLD[e.spec.hold];
     if (e.isActor && rest) { s.armR = rest; s.elbowR = .5; }
     s.pos = add(s.pos, [0, keyed(e.keys.y, t, 0), 0]);
+    // How much of a drink has gone, a fifth a sip, for the glass to show.
+    s.drunk = 0; for (const g of e.gestures || []) if (g.do === 'drink' && t > g.at) s.drunk += .2 * smooth(clamp((t - g.at - .7) / .6));
     // Scripted orientation (a half-pipe run, a wipeout): roll pitches a rider along x, yaw replaces facing.
     for (const o of e.orient || []) if (t >= o.t0 && t < o.t1) { const r = o.fn((t - o.t0) / (o.t1 - o.t0), t); if (r.yaw != null) s.face = r.yaw; s.roll += r.roll || 0; s.fall += r.fall || 0; }
     const last = (e.orient || []).findLast(o => t >= o.t1);
@@ -1141,6 +1153,24 @@ export const GESTURES = {
   lunge: { dur: .8, attack: .1, pose: (s, u, e) => { const k = sin(clamp(u / .75) * PI) * e; s.armR = mixv(s.armR, [1.6, .05, 0], e); s.lean += .38 * k; s.crouch += .14 * k; s.legL += .7 * k; s.kneeL += .5 * k; s.legR -= .45 * k; s.twist -= .25 * k; } },
   parry: { dur: .6, attack: .06, pose: (s, u, e) => { s.armR = mixv(s.armR, [2.2, .7, .5], e); s.lean -= .12 * e; s.crouch += .06 * e; } },
   swing: { dur: .9, attack: .08, pose: (s, u, e) => { const k = smooth(clamp((u - .15) / .45)); s.armR = mixv(s.armR, [lerp(2.9, .7, k), lerp(.3, -.2, k), 0], e); s.lean += lerp(-.15, .3, k) * e; s.twist += lerp(.35, -.35, k) * e; } },
+  // A golfer's full swing, both hands on the grip, arms straight: address, backswing, strike at 1.62 s, follow-through.
+  'golf-swing': { dur: 3.2, attack: .3, bend: [.06, .1], pose: (s, u, e) => {
+    const back = u < 1.4 ? smooth(clamp((u - .5) / .9)) : 1 - smooth(clamp((u - 1.4) / .24)), thru = smooth(clamp((u - 1.62) / .5));
+    // The hands go round and up over the trail shoulder, not straight overhead: the torso turns, the arms swing across.
+    const pitch = .42 + 1.85 * back + 1.85 * thru;
+    s.armR = mixv(s.armR, [pitch, -.36 + 1.0 * back - .8 * thru, 0], e); s.armL = mixv(s.armL, [pitch, -.36 - .8 * back + 1.0 * thru, 0], e);
+    s.twist += (.95 * back - .95 * thru) * e; s.lean += .32 * (1 - .7 * thru) * e; s.crouch += .07 * e;
+    s.head[1] += .3 * (1 - thru) * e; s.head[0] -= .4 * thru * e; } },
+  // A putt: bent over the ball, arms hanging together, a short pendulum stroke at .9 s.
+  putt: { dur: 2.4, attack: .3, bend: [.12, .16], pose: (s, u, e) => {
+    const k = u < .7 ? smooth(clamp((u - .2) / .5)) : u < .9 ? 1 - 2 * smooth(clamp((u - .7) / .2)) : -1;
+    s.armR = mixv(s.armR, [.32 + .22 * k, -.4, 0], e); s.armL = mixv(s.armL, [.32 + .22 * k, -.4, 0], e);
+    s.lean += .45 * e; s.crouch += .1 * e; s.head[1] += .35 * e; } },
+  // A sip: the glass comes up to the mouth, tips, the head goes back, and it comes down again a little emptier.
+  drink: { dur: 2.2, attack: .35, bend: [.3, 2.15], pose: (s, u, e, g, actor) => {
+    if (actor?.critter) { s.lean += .5 * e; s.head[1] += .5 * e; return; }
+    const k = smooth(clamp((u - .35) / .35)) * (1 - smooth(clamp((u - 1.45) / .4)));
+    s.armR = mixv(s.armR, [.95, -.3, 0], e); s.sip = (s.sip || 0) + k * e; s.head[1] -= .22 * k * e; } },
   kick: { dur: .7, attack: .05, pose: (s, u, e) => { const k = sin(clamp(u / .6) * PI) * e; s.legR -= 1.3 * k; s.lean -= .22 * k; s.armL = mixv(s.armL, [.4, .9, 0], k); s.armR = mixv(s.armR, [.4, .9, 0], k); } },
   kneel: { dur: 2.4, attack: .35, pose: (s, u, e) => { s.crouch += .38 * e; s.legL += 1.5 * e; s.kneeL += 1.6 * e; s.legR -= .1 * e; s.kneeR += 1.5 * e; s.head[1] -= .1 * e; } },
   stagger: { dur: 1.2, attack: .05, pose: (s, u, e) => { s.lean -= (.25 + .12 * osc(u, 2.2)) * e; s.sway += .2 * e * osc(u, 1.6); s.armL = mixv(s.armL, [.6, .6, 0], e); s.armR = mixv(s.armR, [.6, .6, 0], e); s.head[1] -= .15 * e; } },

@@ -307,8 +307,8 @@ export function character(b, root, k, pose) {
         const palm = part(hand, 'anatomy', k.gloves ? 'cloth' : 'skin', k.gloves || k.skin, undefined, [side,1,1], undefined, 0, 'hand');
         palm.bend = t => grip ? -1.25 : pose(t).gun || 0;
       }
-      if (right && k.hold && k.hold !== 'none') held(b, hand, k.hold, k);
-      if (!right && k.holdLeft) held(b, hand, k.holdLeft, k);
+      if (right && k.hold && k.hold !== 'none') held(b, hand, k.hold, k, pose, right);
+      if (!right && k.holdLeft) held(b, hand, k.holdLeft, k, pose, right);
       let lastPose, solved;
       const angles = t => {
         const p = pose(t);
@@ -371,7 +371,7 @@ export function character(b, root, k, pose) {
       part(shoulder, 'cylinder', 'metal', '#9aa1ab', [0, -.25, 0], [.05, .5, .05]);
       const hand = node(shoulder, M([0, -.52, 0]));
       part(hand, 'torus', 'metal', '#9aa1ab', [0, 0, 0], [.09, .12, .09], [PI / 2, 0, 0]);
-      if (right && k.hold && k.hold !== 'none') held(b, hand, k.hold, k);
+      if (right && k.hold && k.hold !== 'none') held(b, hand, k.hold, k, pose, right);
       const hip = node(root, t => { const p = pose(t); return M([side * .16, .62 + p.bob - p.crouch, 0], [-(right ? p.legR : p.legL), 0, 0]); });
       part(hip, 'cylinder', 'metal', '#8b929c', [0, -.28, 0], [.06, .56, .06]);
       part(hip, 'box', 'enamel', k.outfit, [0, -.58, .04], [.16, .08, .26]);
@@ -636,7 +636,7 @@ function pixelPicture(b, n, [x, y, z], w, h, name) {
   rows.forEach((row, r) => [...row].forEach((ch, c) => b.part(n, 'box', 'matte', PICTURE_COLOURS[ch], [x - w / 2 + dx * (c + .5), y + h / 2 - dy * (r + .5), z], [dx, dy, .004], undefined, 1.1)));
 }
 // A held object hangs from the hand node, pointing forward.
-function held(b, hand, what, k) {
+function held(b, hand, what, k, pose, right) {
   const { part, node, lamp } = b;
   const h = node(hand, M([0, -.04, .04]));
   switch (what) {
@@ -660,8 +660,24 @@ function held(b, hand, what, k) {
     case 'tile': part(h, 'box', 'stone', '#8a3a2a', [0, -.02, .1], [.22, .015, .3]); break;
     case 'pitchfork': part(h, 'cylinder', 'wood', '#6a4a2a', [0, .25, 0], [.02, 1.5, .02]); part(h, 'box', 'metal', '#8a8e94', [0, .98, 0], [.2, .025, .025]);
       for (const x of [-.09, 0, .09]) part(h, 'cylinder', 'metal', '#8a8e94', [x, 1.1, 0], [.008, .24, .008]); break;
-    case 'pint': part(h, 'lathe', 'glass', '#d89a2a', [0, -.1, .05], [.045, .16, .045], undefined, 0, [[0, 0], [.85, 0], [1, 1], [0, 1]]); part(h, 'cylinder', 'cloth', '#f8f4e8', [0, .07, .05], [.046, .02, .046]); break;
+    case 'pint': {
+      // A glass stays upright whatever the arm does: undo the arm's swing and the body's lean, then tip it only to sip.
+      // The beer inside drops with each sip (pose.drunk) and the head sits on top of it.
+      const side = right ? -1 : 1, arm = p => (right ? p.armR : p.armL) || [0, 0, 0];
+      const level = pose ? node(node(node(hand, t => M([0, -.05, .02], [arm(pose(t))[0], 0, 0])), t => M([0, 0, 0], [0, 0, -side * arm(pose(t))[1]])),
+        t => M([0, 0, .05], [-(pose(t).lean || 0) - 1.15 * (pose(t).sip || 0), 0, 0])) : h;
+      part(level, 'lathe', 'glass', '#eef6f4', [0, 0, 0], [.048, .17, .048], undefined, 0, [[0, 0], [.85, 0], [1, 1], [0, 1]]);
+      const fill = t => Math.max(.08, 1 - (pose ? pose(t).drunk || 0 : 0));
+      const beer = node(level, t => M([0, -.075, 0], [0, 0, 0], [1, fill(t), 1]));
+      part(beer, 'cylinder', 'enamel', k.beerColour || '#c9861e', [0, .07, 0], [.041, .14, .041]);
+      const head = node(level, t => M([0, -.075 + .14 * fill(t) + .008, 0], [.06 * Math.sin(t * 7) * (pose ? pose(t).sip || 0 : 0), 0, 0]));
+      part(head, 'cylinder', 'cloth', '#f8f4e8', [0, 0, 0], [.043, .018, .043]); break; }
     // A golf club hangs head-down from the grip.
+    // A driver: a long shaft and a big round head; a putter: shorter, with a flat blade.
+    case 'driver': part(h, 'cylinder', 'cloth', '#1a1a1a', [0, -.06, 0], [.016, .2, .016]); part(h, 'cylinder', 'metal', '#c8ccd2', [0, -.6, 0], [.008, .9, .008]);
+      part(h, 'sphere', 'enamel', '#22252a', [0, -1.06, .06], [.055, .045, .07]); break;
+    case 'putter': part(h, 'cylinder', 'cloth', '#1a1a1a', [0, -.06, 0], [.016, .2, .016]); part(h, 'cylinder', 'metal', '#c8ccd2', [0, -.48, 0], [.008, .66, .008]);
+      part(h, 'box', 'metal', '#b8bcc4', [0, -.82, .03], [.02, .035, .12]); break;
     case 'club': part(h, 'cylinder', 'cloth', '#1a1a1a', [0, -.06, 0], [.016, .2, .016]); part(h, 'cylinder', 'metal', '#c8ccd2', [0, -.55, 0], [.008, .8, .008]);
       part(h, 'box', 'metal', '#9aa0a8', [0, -.97, .04], [.03, .06, .1]); break;
     // A staff stays upright whatever the arm does, held a third of the way down.
@@ -866,8 +882,11 @@ Object.assign(PROPS, {
   goal(b, n, o) { const w = o.width || 7.3, h = 2.44; for (const x of [-w / 2, w / 2]) b.part(n, 'cylinder', 'enamel', '#f8f8f4', [x, h / 2, 0], [.06, h, .06]); b.part(n, 'cylinder', 'enamel', '#f8f8f4', [0, h, 0], [.06, w, .06], [0, 0, PI / 2]); const net = b.part(n, 'box', 'cloth', '#e8e8e4', [0, h / 2, -1], [w, h, .02]); net.opacity = .15; for (const x of [-w / 2, w / 2]) { const side = b.part(n, 'box', 'cloth', '#e8e8e4', [x, h / 2, -.5], [.02, h, 1]); side.opacity = .15; } return h; },
   // Bigger than regulation (16 cm, not 11) so it reads beside stylised players; black patches on white.
   football(b, n, o) { const r = o.radius ?? .16, k = r / .11; b.part(n, 'sphere', 'enamel', '#f8f8f4', [0, r, 0], [r, r, r]);
-    for (const [x, y, z] of [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1], [.6, .6, .6], [-.6, -.6, .6], [.6, -.6, -.6], [-.6, .6, -.6]]) {
-      const l = Math.hypot(x, y, z); b.part(n, 'sphere', 'matte', '#1a1a1a', [x / l * r * .93, r + y / l * r * .93, z / l * r * .93], [.035 * k, .035 * k, .035 * k]); }
+    // Flat black patches lying on the skin: discs on the six axes, small sunk caps between them. Nothing pokes out.
+    for (const [x, y, z] of [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]]) {
+      const w = .42 * r, t = .05 * r; b.part(n, 'sphere', 'matte', '#1a1a1a', [x * r * .975, r + y * r * .975, z * r * .975], [x ? t : w, y ? t : w, z ? t : w]); }
+    for (const [x, y, z] of [[1, 1, 1], [-1, -1, 1], [1, -1, -1], [-1, 1, -1], [1, 1, -1], [-1, 1, 1], [1, -1, 1], [-1, -1, -1]]) {
+      const l = Math.sqrt(3), c = .86 * r; b.part(n, 'sphere', 'matte', '#1a1a1a', [x / l * c, r + y / l * c, z / l * c], [.2 * r, .2 * r, .2 * r]); }
     return 2 * r; },
   // A raised commentary box: a desk, two seats and two microphones above the touchline.
   'commentary-box'(b, n, o) { b.part(n, 'box', 'wood', '#3a3e46', [0, 1.4, 0], [3.4, 2.8, 2.2]); b.part(n, 'box', 'wood', '#2a2e36', [0, 2.86, .2], [3.4, .12, 1.8]); b.part(n, 'box', 'lacquer', '#1a1c20', [0, 3.3, .9], [3.2, .5, .5]); for (const x of [-.7, .7]) b.part(n, 'cylinder', 'metal', '#c8ccd0', [x, 3.7, .95], [.02, .3, .02]); b.part(n, 'box', 'matte', o.colour || '#2a6ad8', [0, 2.2, 1.11], [3.4, .5, .02], undefined, 1.4); return 2.92; },
@@ -894,6 +913,7 @@ Object.assign(PROPS, {
   beaker(b, n, o) { b.part(n, 'lathe', 'glass', '#cfe8ff', [0, 0, 0], [.08, .22, .08], undefined, 0, [[0, 0], [1, 0], [1, 1], [.9, 1], [.9, .05], [0, .05]]); b.part(n, 'cylinder', 'matte', o.colour || '#5affb4', [0, .07, 0], [.07, .12, .07], undefined, t => (o.glow ?? 1.6) * (1 + .3 * sin(t * 4 + (o.phase || 0)))); return .22; },
   collider(b, n, o) { const r = o.radius || 2.4; b.part(n, 'torus', 'metal', '#9aa4b0', [0, r + .4, 0], [r, r, r]); const ring = b.node(n, t => M([0, r + .4, 0], [0, 0, t * 2 * (o.speed ?? 1)])); for (let i = 0; i < 8; i++) b.part(ring, 'sphere', 'matte', o.colour || '#5ad8ff', [r * cos(i * PI / 4), r * sin(i * PI / 4), .1], [.12, .12, .12], undefined, t => 3 + 4 * o.on(t)); b.part(n, 'box', 'metal', '#5a6068', [0, .2, 0], [r * 1.4, .4, 1]); b.lamp(n, [0, r + .4, 1], [1.2, 2.2, 3], o.power ?? 10, 7, o.on); return 2 * r + .4; },
   'golf-flag'(b, n, o) { b.part(n, 'cylinder', 'enamel', '#f4f0e8', [0, 1.1, 0], [.015, 2.2, .015]); const c = b.node(n, t => M([0, 2, 0], [0, .2 * sin(t * 2.2), 0])); b.part(c, 'box', 'cloth', o.colour || '#e83a2a', [.25, -.12, 0], [.5, .32, .01]); b.part(n, 'cylinder', 'matte', '#0a0a0a', [0, .002, 0], [.07, .004, .07]); return 2.2; },
+  tee(b, n, o) { b.part(n, 'cylinder', 'wood', o.colour || '#f4f0e8', [0, .025, 0], [.008, .05, .008]); b.part(n, 'cylinder', 'wood', o.colour || '#f4f0e8', [0, .052, 0], [.02, .008, .02]); return .06; },
   'golf-ball'(b, n, o) { b.part(n, 'sphere', 'enamel', o.colour || '#f8f8f4', [0, .021, 0], [.021, .021, .021]); return .045; },
   bunker(b, n, o) { b.part(n, 'cylinder', 'stone', '#e8d8a8', [0, .002, 0], [o.radius || 3, .01, (o.radius || 3) * .6]); return .02; },
   'golf-cart'(b, n, o) { const c = o.colour || '#f4f0e8'; b.part(n, 'box', 'lacquer', c, [0, .45, 0], [1.1, .35, 2]); b.part(n, 'box', 'cloth', '#2a4a3a', [0, .75, .1], [1, .3, .5]); b.part(n, 'box', 'lacquer', c, [0, 1.8, 0], [1.2, .06, 1.8]); for (const x of [-.5, .5]) for (const z of [-.8, .8]) { b.part(n, 'cylinder', 'metal', '#c8ccd0', [x, 1.3, z * .9], [.02, 1, .02]); b.part(n, 'cylinder', 'lacquer', '#141414', [x * 1.05, .2, z], [.2, .12, .2], [0, 0, PI / 2]); } return 1.85; },
