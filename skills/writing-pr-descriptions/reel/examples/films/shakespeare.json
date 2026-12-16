@@ -1,0 +1,713 @@
+{
+ "title": "The Tragedy of the Resize",
+ "pr": "resize: move behind a flag to rust-resizer",
+ "hook": "Two lords. One image. And a feature flag between them.",
+ "coldOpen": false,
+ "look": "studio",
+ "scenario": {
+  "world": "court-drama",
+  "genre": "shakespeare",
+  "variant": "duel",
+  "set": "castle",
+  "event": "showdown",
+  "composition": "ots-duel"
+ },
+ "music": {
+  "style": "rocksteady",
+  "emotion": [
+   "tense",
+   "tense",
+   "triumphant"
+  ],
+  "arrangement": "refrain",
+  "colour": "harp",
+  "ending": "button"
+ },
+ "scenes": [
+  {
+   "type": "frame",
+   "id": "duel",
+   "voice": "bf_emma",
+   "hold": 1.2,
+   "world": {
+    "play": {
+     "set": "castle",
+     "mood": "torch",
+     "rehearse": true,
+     "eyelines": true,
+     "cast": [
+      {
+       "id": "saga",
+       "kind": "wizard",
+       "at": [
+        -8,
+        1.2
+       ],
+       "face": 90,
+       "voice": "bm_george",
+       "hold": "none"
+      },
+      {
+       "id": "bff",
+       "kind": "royal",
+       "at": [
+        1.8,
+        -2.2
+       ],
+       "face": -30,
+       "voice": "am_adam",
+       "hold": "sword"
+      },
+      {
+       "id": "rust",
+       "kind": "knight",
+       "at": [
+        10,
+        0.6
+       ],
+       "face": -90,
+       "outfit": "#b5562e",
+       "voice": "af_nova"
+      },
+      {
+       "id": "court",
+       "kind": "person",
+       "count": 8,
+       "layout": "arc",
+       "at": [
+        0,
+        0.5
+       ],
+       "spread": 6,
+       "sweep": 120,
+       "face": 0
+      }
+     ],
+     "props": [
+      {
+       "id": "request",
+       "kind": "parcel",
+       "at": [
+        -8,
+        0.95,
+        1.6
+       ],
+       "colour": "#e6c27a"
+      },
+      {
+       "id": "stand",
+       "kind": "barrel",
+       "at": [
+        3.6,
+        2.6
+       ]
+      },
+      {
+       "id": "crop",
+       "kind": "parcel",
+       "at": [
+        3.6,
+        1.02,
+        2.6
+       ],
+       "colour": "#7ab0e6"
+      }
+     ],
+     "action": [
+      {
+       "at": 0.1,
+       "who": "saga",
+       "do": "carry",
+       "target": "request",
+       "until": {
+        "line": 7,
+        "word": "image"
+       }
+      },
+      {
+       "at": {
+        "line": 0,
+        "word": "One"
+       },
+       "who": "saga",
+       "do": "walk",
+       "to": [
+        -2.6,
+        1
+       ],
+       "face": 30
+      },
+      {
+       "at": {
+        "line": 1,
+        "word": "Who"
+       },
+       "who": "court",
+       "do": "turn",
+       "face": "saga"
+      },
+      {
+       "at": {
+        "line": 2
+       },
+       "who": "bff",
+       "do": "stride",
+       "to": [
+        -0.4,
+        -0.6
+       ],
+       "face": -110
+      },
+      {
+       "at": {
+        "line": 2,
+        "word": "save"
+       },
+       "who": "bff",
+       "do": "swing"
+      },
+      {
+       "at": {
+        "line": 2,
+        "word": "RESIZED"
+       },
+       "who": "bff",
+       "do": "bow"
+      },
+      {
+       "at": {
+        "line": 3
+       },
+       "who": "rust",
+       "do": "march",
+       "to": [
+        2.6,
+        0.6
+       ],
+       "face": -100
+      },
+      {
+       "at": {
+        "line": 3,
+        "word": "flag"
+       },
+       "who": "bff",
+       "do": "double-take",
+       "target": "rust"
+      },
+      {
+       "at": {
+        "line": 3,
+        "word": "flag"
+       },
+       "who": "court",
+       "do": "startled"
+      },
+      {
+       "at": {
+        "line": 3,
+        "word": "height"
+       },
+       "who": "rust",
+       "do": "point",
+       "target": "request"
+      },
+      {
+       "at": {
+        "line": 4
+       },
+       "who": "bff",
+       "do": "turn",
+       "face": "rust"
+      },
+      {
+       "at": {
+        "line": 4,
+        "word": "fight"
+       },
+       "who": "bff",
+       "do": "lunge"
+      },
+      {
+       "at": {
+        "line": 4,
+        "word": "fight"
+       },
+       "who": "rust",
+       "do": "parry"
+      },
+      {
+       "at": {
+        "line": 4,
+        "end": true
+       },
+       "who": "bff",
+       "do": "walk",
+       "to": [
+        0.2,
+        1.6
+       ],
+       "strafe": true,
+       "for": 0.9
+      },
+      {
+       "at": {
+        "line": 4,
+        "end": true
+       },
+       "who": "rust",
+       "do": "walk",
+       "to": [
+        2.4,
+        -0.6
+       ],
+       "strafe": true,
+       "for": 0.9
+      },
+      {
+       "at": {
+        "line": 5
+       },
+       "who": "bff",
+       "do": "swing"
+      },
+      {
+       "at": {
+        "line": 5,
+        "word": "three"
+       },
+       "who": "rust",
+       "do": "parry"
+      },
+      {
+       "at": {
+        "line": 5,
+        "word": "all"
+       },
+       "who": "rust",
+       "do": "lunge"
+      },
+      {
+       "at": {
+        "line": 5,
+        "word": "all",
+        "offset": 0.25
+       },
+       "who": "bff",
+       "do": "stagger"
+      },
+      {
+       "at": {
+        "line": 5,
+        "word": "all",
+        "offset": 0.25
+       },
+       "who": "court",
+       "do": "cheer",
+       "stagger": 0.06
+      },
+      {
+       "at": {
+        "line": 6
+       },
+       "who": "bff",
+       "do": "kneel"
+      },
+      {
+       "at": {
+        "line": 6,
+        "word": "crops"
+       },
+       "who": "bff",
+       "do": "topple",
+       "dir": "back",
+       "for": 1.1
+      },
+      {
+       "at": {
+        "line": 6,
+        "word": "crops"
+       },
+       "who": "court",
+       "do": "bow",
+       "stagger": 0.05
+      },
+      {
+       "at": {
+        "line": 7
+       },
+       "who": "saga",
+       "do": "walk",
+       "to": [
+        1.6,
+        2.8
+       ],
+       "face": -130
+      },
+      {
+       "at": {
+        "line": 7,
+        "word": "image"
+       },
+       "who": "rust",
+       "do": "carry",
+       "target": "request"
+      },
+      {
+       "at": {
+        "line": 7,
+        "word": "crops"
+       },
+       "who": "bff",
+       "do": "get-up",
+       "for": 0.6
+      },
+      {
+       "at": {
+        "line": 8
+       },
+       "who": "bff",
+       "do": "sceptical"
+      },
+      {
+       "at": {
+        "line": 9
+       },
+       "who": "rust",
+       "do": "walk",
+       "to": [
+        8,
+        -5
+       ]
+      },
+      {
+       "at": {
+        "line": 10
+       },
+       "who": "saga",
+       "do": "turn",
+       "face": "bff"
+      },
+      {
+       "at": {
+        "line": 10,
+        "word": "status"
+       },
+       "who": "saga",
+       "do": "nod"
+      },
+      {
+       "at": {
+        "line": 11
+       },
+       "who": "bff",
+       "do": "walk",
+       "to": [
+        2.9,
+        2.0
+       ],
+       "face": 60
+      },
+      {
+       "at": {
+        "line": 11,
+        "word": "crops"
+       },
+       "who": "bff",
+       "do": "carry",
+       "target": "crop"
+      },
+      {
+       "at": {
+        "line": 12
+       },
+       "who": "bff",
+       "do": "turn",
+       "face": "saga"
+      },
+      {
+       "at": {
+        "line": 13,
+        "word": "you"
+       },
+       "who": "bff",
+       "do": "pump"
+      },
+      {
+       "at": {
+        "line": 13,
+        "word": "you"
+       },
+       "who": "court",
+       "do": "cheer",
+       "stagger": 0.04
+      }
+     ],
+     "shots": [
+      {
+       "at": 0,
+       "on": [
+        0,
+        1,
+        -1
+       ],
+       "size": "extreme-wide",
+       "lens": 24,
+       "angle": "high",
+       "move": "crane-down"
+      },
+      {
+       "at": {
+        "line": 1
+       },
+       "on": "saga",
+       "size": "medium",
+       "side": 25,
+       "lens": 50,
+       "move": "push"
+      },
+      {
+       "at": {
+        "line": 2
+       },
+       "on": "bff",
+       "size": "full",
+       "lens": 35,
+       "move": "track"
+      },
+      {
+       "at": {
+        "line": 3
+       },
+       "on": "rust",
+       "size": "full",
+       "lens": 35,
+       "move": "track"
+      },
+      {
+       "at": {
+        "line": 3,
+        "word": "flag"
+       },
+       "on": "bff",
+       "size": "close",
+       "side": -15,
+       "lens": 85
+      },
+      {
+       "at": {
+        "line": 4
+       },
+       "on": [
+        "bff",
+        "rust"
+       ],
+       "size": "full",
+       "lens": 32,
+       "move": "orbit"
+      },
+      {
+       "at": {
+        "line": 5,
+        "word": "all"
+       },
+       "on": "bff",
+       "size": "medium",
+       "side": 40,
+       "lens": 50,
+       "move": "whip"
+      },
+      {
+       "at": {
+        "line": 6
+       },
+       "on": "bff",
+       "size": "full",
+       "lens": 45,
+       "move": "push"
+      },
+      {
+       "at": {
+        "line": 6,
+        "word": "crops"
+       },
+       "on": "bff",
+       "size": "wide",
+       "angle": "high",
+       "lens": 28
+      },
+      {
+       "at": {
+        "line": 7
+       },
+       "on": [
+        "saga",
+        "bff"
+       ],
+       "size": "medium",
+       "lens": 45
+      },
+      {
+       "at": {
+        "line": 8
+       },
+       "on": "bff",
+       "size": "close",
+       "lens": 85
+      },
+      {
+       "at": {
+        "line": 9
+       },
+       "on": "rust",
+       "size": "full",
+       "lens": 40
+      },
+      {
+       "at": {
+        "line": 10
+       },
+       "on": "saga",
+       "size": "medium-close",
+       "side": 20,
+       "lens": 65
+      },
+      {
+       "at": {
+        "line": 11
+       },
+       "on": "bff",
+       "size": "full",
+       "lens": 40,
+       "move": "track"
+      },
+      {
+       "at": {
+        "line": 13
+       },
+       "on": "bff",
+       "size": "full",
+       "angle": "low",
+       "lens": 28,
+       "move": "crane-up"
+      }
+     ],
+     "titles": [
+      {
+       "kind": "chapter",
+       "at": 0.3,
+       "until": 2.8,
+       "text": [
+        "Act one",
+        "The flag at the fork"
+       ]
+      },
+      {
+       "kind": "tag",
+       "at": {
+        "line": 1
+       },
+       "until": {
+        "line": 1,
+        "end": true,
+        "offset": 0.4
+       },
+       "on": "saga",
+       "text": "media-ui saga"
+      },
+      {
+       "kind": "tag",
+       "at": {
+        "line": 2
+       },
+       "until": {
+        "line": 2,
+        "end": true,
+        "offset": 0.4
+       },
+       "on": "bff",
+       "text": "Media BFF"
+      },
+      {
+       "kind": "tag",
+       "at": {
+        "line": 3
+       },
+       "until": {
+        "line": 3,
+        "end": true,
+        "offset": 0.4
+       },
+       "on": "rust",
+       "text": "rust-resizer"
+      }
+     ]
+    }
+   },
+   "lines": [
+    {
+     "say": "Two lords. One image. And a feature flag between them."
+    },
+    {
+     "who": "saga",
+     "say": "A resize! Who will take it?"
+    },
+    {
+     "who": "bff",
+     "say": "I will, as always. I save the image, and I set its status to RESIZED."
+    },
+    {
+     "who": "rust",
+     "say": "Not while the resize feature flag is on. Give me the image id, the width and the height."
+    },
+    {
+     "who": "bff",
+     "say": "Then we fight!"
+    },
+    {
+     "who": "rust",
+     "say": "I need three numbers. That is all."
+    },
+    {
+     "who": "bff",
+     "say": "I am undone! Tell the crops... that I loved them.",
+     "pause": 0.5
+    },
+    {
+     "who": "saga",
+     "say": "Rust takes the image. You still do the crops."
+    },
+    {
+     "who": "bff",
+     "say": "...The crops?"
+    },
+    {
+     "who": "rust",
+     "say": "I send back nothing. An empty reply."
+    },
+    {
+     "who": "saga",
+     "say": "Then I add the image id and the status myself."
+    },
+    {
+     "who": "bff",
+     "say": "And the crops stay with me."
+    },
+    {
+     "who": "bff",
+     "say": "And if the flag goes off?"
+    },
+    {
+     "who": "saga",
+     "say": "Then every resize comes back to you.",
+     "pause": 0.6
+    }
+   ]
+  },
+  {
+   "type": "card",
+   "text": "Exeunt, resized.",
+   "sub": "Flag on: rust-resizer. Flag off: Media BFF. Crops: always Media BFF."
+  }
+ ]
+}

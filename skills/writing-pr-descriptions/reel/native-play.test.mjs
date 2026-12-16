@@ -431,3 +431,22 @@ test('a spun vault turns its wheel, not its body, and a carried prop rides in th
   assert.ok(box.matrix(2.5)[13] > box.matrix(1.9)[13] + .2, 'it is lifted');
   assert.ok(box.matrix(5.5)[12] < -1, 'and walks off with the carrier');
 });
+
+test('a swarm is one crowd object that grows, cheers and reaches the renderer as samples', () => {
+  const props = [{ id: 'fans', kind: 'swarm', figure: 'person', members: 50000, layout: 'stands', cols: 250, at: [0, 10], face: 180,
+    appear: { at: 1, until: 3, curve: 'exponential' } }];
+  const action = [{ at: 4, who: 'fans', do: 'cheer', to: .4 }, { at: 5, who: 'fans', do: 'hush' }];
+  const sc = scene({ cast: [{ id: 'ana', at: [0, 0] }], props, action, shots: [{ at: 0, on: 'ana', size: 'wide' }] });
+  const crowd = play(sc, clock).objects.filter(o => o.crowd);
+  assert.equal(crowd.length, 1);
+  assert.equal(crowd[0].crowd.count, 50000);
+  assert.equal(crowd[0].shown(.5), 0);
+  assert.ok(crowd[0].shown(2) > 0 && crowd[0].shown(2) < 25000, 'exponential: most arrive late');
+  assert.equal(crowd[0].shown(3.5), 50000);
+  assert.ok(crowd[0].bob(4.6) > .3 && crowd[0].bob(5.9) < .05, 'cheers, then hushes');
+  const staged = world(sc, { ...clock, castSeed: 1 });
+  const mesh = staged.meshes.findIndex(m => m.crowd);
+  assert.equal(mesh, 0, 'crowds come first: the renderer addresses them by a short index');
+  assert.throws(() => play(scene({ props: [{ ...props[0], members: 2e6 }] }), clock), /members/);
+});
+

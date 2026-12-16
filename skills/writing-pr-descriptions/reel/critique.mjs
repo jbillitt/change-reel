@@ -1,0 +1,83 @@
+// The staging critic: reads a reel's plays before anything renders and rejects lazy blocking.
+// A play is a scene, not a line-up: people cross the set, turn to each other, and something
+// physical happens. Each note names the scene and says what to change.
+import { MOVES } from './native-play.mjs';
+
+// Gestures big enough to read in a wide shot; a nod or a talk is not a beat.
+const BIG = new Set(['topple', 'fall', 'jump', 'spin', 'drop', 'launch', 'run', 'panic', 'double-take', 'recoil', 'dance', 'cheer',
+  'flatten', 'lunge', 'swing', 'kick', 'kneel', 'stagger', 'parry', 'grow', 'shrink', 'rise', 'sink', 'sit', 'stand', 'get-up', 'carry', 'pump', 'bow', 'stomp', 'tremble', 'slump', 'facepalm', 'open', 'vanish', 'pop']);
+const TURNS = new Set(['turn', 'look', 'glance', 'double-take']);
+const words = s => (s || '').split(/\s+/).filter(Boolean).length;
+
+// The camera looks down -z at a play by default, so a face within this many degrees of 0 is aimed at the lens.
+const LENS_CONE = 35;
+
+export function critique(spec, variant) {
+  const notes = [];
+  const plays = spec.scenes.map((s, i) => ({ s, i, p: s.world?.play })).filter(x => x.p);
+  const speakers = new Map();
+  const where = (x) => `scene ${x.i + 1}${x.s.id ? ` (${x.s.id})` : ''}`;
+  let big = 0;
+
+  for (const x of plays) {
+    const { s, p } = x;
+    const acts = p.action || [];
+    const groups = new Map((p.cast || []).filter(c => c.count).map(c => [c.id, c]));
+    const of = id => acts.filter(a => (Array.isArray(a.who) ? a.who : [a.who]).includes(id));
+    const lines = (s.lines || []).filter(l => l.who);
+    const talkers = [...new Set(lines.map(l => l.who))];
+    for (const l of lines) {
+      const c = (p.cast || []).find(c => c.id === l.who);
+      speakers.set(l.who, { voice: c?.voice || l.voice, moved: speakers.get(l.who)?.moved || false });
+    }
+    for (const id of talkers) {
+      const mine = of(id);
+      const travels = mine.some(a => a.do in MOVES);
+      if (travels || mine.some(a => BIG.has(a.do))) speakers.get(id).moved = true;
+      const c = (p.cast || []).find(c => c.id === id);
+      const face = ((((c?.face ?? 0) % 360) + 540) % 360) - 180;
+      if (talkers.length > 1 && Math.abs(face) < LENS_CONE && !mine.some(a => TURNS.has(a.do) || a.do in MOVES))
+        notes.push(`${where(x)}: "${id}" talks to the camera and never turns. Face them to whoever they talk to, or move them.`);
+    }
+    big += acts.filter(a => BIG.has(a.do)).length;
+    const travels = acts.filter(a => a.do in MOVES).length;
+    const spoken = lines.length + (s.lines || []).filter(l => !l.who).length;
+    if (spoken >= 2 && travels === 0)
+      notes.push(`${where(x)}: nobody crosses the set. Give at least one entrance, exit, chase or walk to a mark.`);
+    if (spoken && acts.length < spoken * 1.5)
+      notes.push(`${where(x)}: ${acts.length} actions for ${spoken} lines. Stage every line with a move, a turn, a gesture or a prop, about two per line.`);
+    const shots = p.shots || [];
+    const sizes = new Set(shots.map(t => t.size));
+    if (spoken >= 2 && (shots.length < 3 || sizes.size < 2))
+      notes.push(`${where(x)}: ${shots.length} shot(s) in ${sizes.size} size(s). Cut at least three times, across wide, medium and close.`);
+    if (spoken >= 3 && !shots.some(t => t.move))
+      notes.push(`${where(x)}: the camera never moves. Add a push, track or orbit on the turn.`);
+    for (const g of groups.values()) if (!of(g.id).length && g.count > 3)
+      notes.push(`${where(x)}: the crowd "${g.id}" stands still. March it, scatter it, or make it react.`);
+  }
+
+  if (!plays.length) return notes;
+  // A narrator is a voice; the reel still needs two of them, and somebody on screen who talks.
+  const narrators = spec.scenes.filter(s => (s.lines || []).some(l => !l.who)).map(s => s.voice || spec.voice).filter(Boolean);
+  const voices = new Set([...[...speakers.values()].map(v => v.voice), ...narrators].filter(Boolean));
+  if (!speakers.size || voices.size < 2)
+    notes.push(`The reel has ${speakers.size} on-screen speaker(s) and ${voices.size} voice(s). Give it at least two voices, and at least one character who talks on screen.`);
+  for (const [id, v] of speakers) if (!v.moved)
+    notes.push(`"${id}" speaks but never moves. Give them a walk, an entrance, or a physical beat.`);
+  if (big < 2)
+    notes.push('No physical comedy or action beat. Land the turn on something the eye can see: a fall, a double-take, a spin, a crowd that erupts.');
+  for (const s of spec.scenes) for (const l of s.lines || []) for (const sentence of (l.say || l.text || '').split(/(?<=[.!?])\s+/))
+    if (words(sentence) > 22) notes.push(`Line "${sentence.slice(0, 50)}…" has ${words(sentence)} words. Keep a sentence to 20 words or fewer (ASD-STE100).`);
+
+  // A dealt scene variant can name what its staging needs, so a sportscast is not two people at a desk.
+  for (const need of variant?.needs || []) {
+    const all = plays.flatMap(x => x.p.action || []);
+    const things = plays.flatMap(x => [...(x.p.cast || []), ...(x.p.props || [])]);
+    const ok = need === 'swarm' ? things.some(t => t.kind === 'swarm')
+      : need === 'crowd' ? things.some(t => t.kind === 'swarm' || t.count > 3)
+      : need in MOVES ? all.some(a => a.do === need)
+      : all.some(a => a.do === need) || things.some(t => t.kind === need);
+    if (!ok) notes.push(`The scene "${variant.id}" needs "${need}" and the reel has none.`);
+  }
+  return notes;
+}

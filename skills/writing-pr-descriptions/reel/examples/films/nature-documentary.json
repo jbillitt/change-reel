@@ -1,80 +1,495 @@
 {
-  "title": "The great migration",
-  "pr": "db: move orders to v2 in batches",
-  "hook": "The records are on the move.",
-  "coldOpen": false,
-  "chapters": false,
-  "look": "studio",
-  "scenario": { "world": "nature-documentary", "telling": "nature documentary", "design": "play" },
-  "music": { "style": "garage" },
-  "scenes": [
-    {
-      "type": "frame",
-      "id": "migration",
-      "voice": "bm_george",
-      "hold": 1.4,
-      "world": {
-        "play": {
-          "set": "savanna",
-          "mood": "golden",
-          "cast": [
-            { "id": "batch1", "kind": "gnu", "count": 12, "layout": "herd", "at": [-10, 1], "spread": 1.3, "face": 90 },
-            { "id": "batch2", "kind": "gnu", "count": 11, "layout": "herd", "at": [-11, 4.5], "spread": 1.3, "face": 90 },
-            { "id": "kevin", "kind": "gnu", "at": [-8.5, 6.8], "face": 90 }
-          ],
-          "props": [
-            { "id": "v1", "kind": "rack", "at": [-15, -2.5], "face": 30 },
-            { "id": "v2", "kind": "rack", "at": [15, -2.5], "face": -30 }
-          ],
-          "action": [
-            { "at": { "line": 2, "word": "cross" }, "who": "batch1", "do": "walk", "by": [24, 0], "for": 6.5, "stagger": 0.12, "order": "random" },
-            { "at": { "line": 3 }, "who": "batch2", "do": "walk", "by": [24, 0], "for": 6.5, "stagger": 0.1, "order": "random" },
-            { "at": { "line": 3 }, "who": "kevin", "do": "run", "to": [4, -2.6], "for": 1.8 },
-            { "at": { "line": 3, "word": "drink" }, "who": "kevin", "do": "nod", "for": 1.2 },
-            { "at": { "line": 4, "word": "matter" }, "who": "kevin", "do": "glance", "for": 0.8 },
-            { "at": { "line": 4, "word": "sent" }, "who": "kevin", "do": "run", "to": [-8.5, 6.8], "for": 1.3, "backwards": true },
-            { "at": { "line": 4, "word": "checkpoint", "offset": 0.3 }, "who": "kevin", "do": "run", "to": [13, 1.5], "for": 3.2 },
-            { "at": { "line": 6 }, "who": "lights", "do": "set", "for": 3.5, "light": { "key_color": [1.9, 0.95, 0.6] } }
-          ],
-          "shots": [
-            { "at": 0, "on": ["v1", "v2"], "size": "wide", "lens": 35, "angle": "high", "move": "push" },
-            { "at": { "line": 1 }, "on": "v2", "size": "full", "lens": 85, "side": -25, "move": "push" },
-            { "at": { "line": 2, "word": "cross" }, "on": "batch1", "size": "wide", "lens": 90, "side": -90, "move": "track" },
-            { "at": { "line": 3 }, "on": "kevin", "size": "full", "lens": 180, "side": -70, "move": "track" },
-            { "at": { "line": 3, "word": "drink", "offset": 0.15 }, "on": "kevin", "size": "medium", "lens": 135, "side": -35 },
-            { "at": { "line": 4, "word": "sent" }, "on": "kevin", "size": "wide", "lens": 135, "side": -90, "move": "track" },
-            { "at": { "line": 5 }, "on": "v2", "size": "wide", "lens": 60, "side": -20, "move": "drift" },
-            { "at": { "line": 6 }, "on": ["v1", "v2"], "size": "wide", "lens": 35, "side": 10, "move": "crane-up" }
-          ],
-          "titles": [
-            { "kind": "title", "at": 0.3, "until": { "line": 0, "end": true }, "text": "The Great Migration", "sub": "a data documentary" },
-            { "kind": "tag", "at": { "line": 0, "word": "old" }, "until": { "line": 0, "end": true }, "on": "v1", "text": "orders_v1", "lift": 0.2 },
-            { "kind": "tag", "at": { "line": 1, "word": "new" }, "until": { "line": 1, "end": true }, "on": "v2", "text": "orders_v2", "lift": 0.2 },
-            { "kind": "count", "at": { "line": 2, "word": "counted" }, "until": { "line": 2, "end": true, "offset": 0.6 }, "from": 0, "to": 1000, "for": 1.2, "sub": "batch 1 counted", "x": 1830, "y": 150 },
-            { "kind": "tag", "at": { "line": 4, "word": "checkpoint" }, "until": { "line": 4, "end": true }, "on": "kevin", "text": "resume from batch 7", "lift": 0.3 },
-            { "kind": "tag", "at": { "line": 5, "word": "updates" }, "until": { "line": 5, "end": true }, "on": "kevin", "text": "ON CONFLICT (id) DO UPDATE", "lift": 0.3 },
-            { "kind": "count", "at": { "line": 6, "word": "counts" }, "until": { "line": 6, "end": true, "offset": 1.2 }, "from": 0, "to": 24000, "for": 1.4, "sub": "rows in orders_v1", "x": 860, "y": 150 },
-            { "kind": "count", "at": { "line": 6, "word": "counts", "offset": 0.01 }, "until": { "line": 6, "end": true, "offset": 1.2 }, "from": 0, "to": 24000, "for": 1.4, "sub": "rows in orders_v2", "x": 1830, "y": 150 }
-          ],
-          "samples": 8
-        }
+ "title": "The great migration",
+ "pr": "db: move orders to v2 in batches",
+ "hook": "The records are on the move.",
+ "coldOpen": false,
+ "chapters": false,
+ "look": "studio",
+ "scenario": {
+  "world": "nature-documentary",
+  "telling": "nature documentary",
+  "design": "play"
+ },
+ "music": {
+  "style": "garage"
+ },
+ "scenes": [
+  {
+   "type": "frame",
+   "id": "migration",
+   "voice": "bm_george",
+   "hold": 1.4,
+   "world": {
+    "play": {
+     "set": "savanna",
+     "mood": "golden",
+     "cast": [
+      {
+       "id": "batch1",
+       "kind": "gnu",
+       "count": 12,
+       "layout": "herd",
+       "at": [
+        -10,
+        1
+       ],
+       "spread": 1.3,
+       "face": 90
       },
-      "lines": [
-        { "say": "Every few years, the records leave the old database." },
-        { "say": "They cannot all go at once. The new one would be trampled.", "pause": 0.3 },
-        { "say": "So they cross in batches, and each batch is counted on the far bank.", "pause": 0.2 },
-        { "say": "One of them has stopped for a drink.", "pause": 0.5 },
-        { "say": "No matter. Its batch is sent again, from the last checkpoint.", "pause": 0.6 },
-        { "say": "Each write updates the record if it is already there, so a record that crosses twice still lands once.", "pause": 0.2 },
-        { "say": "By dusk, the counts on both banks match. The old database can rest.", "pause": 0.4 }
-      ]
+      {
+       "id": "batch2",
+       "kind": "gnu",
+       "count": 11,
+       "layout": "herd",
+       "at": [
+        -11,
+        4.5
+       ],
+       "spread": 1.3,
+       "face": 90
+      },
+      {
+       "id": "kevin",
+       "kind": "gnu",
+       "at": [
+        -8.5,
+        6.8
+       ],
+       "face": 90,
+       "voice": "am_michael"
+      }
+     ],
+     "props": [
+      {
+       "id": "v1",
+       "kind": "rack",
+       "at": [
+        -15,
+        -2.5
+       ],
+       "face": 30
+      },
+      {
+       "id": "v2",
+       "kind": "rack",
+       "at": [
+        15,
+        -2.5
+       ],
+       "face": -30
+      }
+     ],
+     "action": [
+      {
+       "at": {
+        "line": 2,
+        "word": "cross"
+       },
+       "who": "batch1",
+       "do": "walk",
+       "by": [
+        24,
+        0
+       ],
+       "for": 6.5,
+       "stagger": 0.12,
+       "order": "random"
+      },
+      {
+       "at": {
+        "line": 3
+       },
+       "who": "batch2",
+       "do": "walk",
+       "by": [
+        24,
+        0
+       ],
+       "for": 6.5,
+       "stagger": 0.1,
+       "order": "random"
+      },
+      {
+       "at": {
+        "line": 3
+       },
+       "who": "kevin",
+       "do": "run",
+       "to": [
+        4,
+        -2.6
+       ],
+       "for": 1.8
+      },
+      {
+       "at": {
+        "line": 3,
+        "word": "drink"
+       },
+       "who": "kevin",
+       "do": "nod",
+       "for": 1.2
+      },
+      {
+       "at": {
+        "line": 4,
+        "word": "matter"
+       },
+       "who": "kevin",
+       "do": "glance",
+       "for": 0.8
+      },
+      {
+       "at": {
+        "line": 4,
+        "word": "sent"
+       },
+       "who": "kevin",
+       "do": "run",
+       "to": [
+        -8.5,
+        6.8
+       ],
+       "for": 1.3,
+       "backwards": true
+      },
+      {
+       "at": {
+        "line": 4,
+        "word": "checkpoint",
+        "offset": 0.3
+       },
+       "who": "kevin",
+       "do": "run",
+       "to": [
+        13,
+        1.5
+       ],
+       "for": 3.2
+      },
+      {
+       "at": {
+        "line": 6
+       },
+       "who": "lights",
+       "do": "set",
+       "for": 3.5,
+       "light": {
+        "key_color": [
+         1.9,
+         0.95,
+         0.6
+        ]
+       }
+      },
+      {
+       "at": {
+        "line": 1
+       },
+       "who": "batch1",
+       "do": "shake-head"
+      },
+      {
+       "at": {
+        "line": 5
+       },
+       "who": "kevin",
+       "do": "double-take",
+       "target": "batch1"
+      },
+      {
+       "at": {
+        "line": 6
+       },
+       "who": "kevin",
+       "do": "walk",
+       "to": [
+        11,
+        3
+       ]
+      },
+      {
+       "at": {
+        "line": 7
+       },
+       "who": "kevin",
+       "do": "turn",
+       "face": 0
+      },
+      {
+       "at": {
+        "line": 7,
+        "word": "one"
+       },
+       "who": "kevin",
+       "do": "jump"
+      }
+     ],
+     "shots": [
+      {
+       "at": 0,
+       "on": [
+        "v1",
+        "v2"
+       ],
+       "size": "wide",
+       "lens": 35,
+       "angle": "high",
+       "move": "push"
+      },
+      {
+       "at": {
+        "line": 1
+       },
+       "on": "v2",
+       "size": "full",
+       "lens": 85,
+       "side": -25,
+       "move": "push"
+      },
+      {
+       "at": {
+        "line": 2,
+        "word": "cross"
+       },
+       "on": "batch1",
+       "size": "wide",
+       "lens": 90,
+       "side": -90,
+       "move": "track"
+      },
+      {
+       "at": {
+        "line": 3
+       },
+       "on": "kevin",
+       "size": "full",
+       "lens": 180,
+       "side": -70,
+       "move": "track"
+      },
+      {
+       "at": {
+        "line": 3,
+        "word": "drink",
+        "offset": 0.15
+       },
+       "on": "kevin",
+       "size": "medium",
+       "lens": 135,
+       "side": -35
+      },
+      {
+       "at": {
+        "line": 4,
+        "word": "sent"
+       },
+       "on": "kevin",
+       "size": "wide",
+       "lens": 135,
+       "side": -90,
+       "move": "track"
+      },
+      {
+       "at": {
+        "line": 5
+       },
+       "on": "v2",
+       "size": "wide",
+       "lens": 60,
+       "side": -20,
+       "move": "drift"
+      },
+      {
+       "at": {
+        "line": 6
+       },
+       "on": [
+        "v1",
+        "v2"
+       ],
+       "size": "wide",
+       "lens": 35,
+       "side": 10,
+       "move": "crane-up"
+      },
+      {
+       "at": {
+        "line": 7
+       },
+       "on": "kevin",
+       "size": "medium",
+       "lens": 55,
+       "move": "push"
+      }
+     ],
+     "titles": [
+      {
+       "kind": "title",
+       "at": 0.3,
+       "until": {
+        "line": 0,
+        "end": true
+       },
+       "text": "The Great Migration",
+       "sub": "a data documentary"
+      },
+      {
+       "kind": "tag",
+       "at": {
+        "line": 0,
+        "word": "old"
+       },
+       "until": {
+        "line": 0,
+        "end": true
+       },
+       "on": "v1",
+       "text": "orders_v1",
+       "lift": 0.2
+      },
+      {
+       "kind": "tag",
+       "at": {
+        "line": 1,
+        "word": "new"
+       },
+       "until": {
+        "line": 1,
+        "end": true
+       },
+       "on": "v2",
+       "text": "orders_v2",
+       "lift": 0.2
+      },
+      {
+       "kind": "count",
+       "at": {
+        "line": 2,
+        "word": "counted"
+       },
+       "until": {
+        "line": 2,
+        "end": true,
+        "offset": 0.6
+       },
+       "from": 0,
+       "to": 1000,
+       "for": 1.2,
+       "sub": "batch 1 counted",
+       "x": 1830,
+       "y": 150
+      },
+      {
+       "kind": "tag",
+       "at": {
+        "line": 4,
+        "word": "checkpoint"
+       },
+       "until": {
+        "line": 4,
+        "end": true
+       },
+       "on": "kevin",
+       "text": "resume from batch 7",
+       "lift": 0.3
+      },
+      {
+       "kind": "tag",
+       "at": {
+        "line": 5,
+        "word": "updates"
+       },
+       "until": {
+        "line": 5,
+        "end": true
+       },
+       "on": "kevin",
+       "text": "ON CONFLICT (id) DO UPDATE",
+       "lift": 0.3
+      },
+      {
+       "kind": "count",
+       "at": {
+        "line": 6,
+        "word": "counts"
+       },
+       "until": {
+        "line": 6,
+        "end": true,
+        "offset": 1.2
+       },
+       "from": 0,
+       "to": 24000,
+       "for": 1.4,
+       "sub": "rows in orders_v1",
+       "x": 860,
+       "y": 150
+      },
+      {
+       "kind": "count",
+       "at": {
+        "line": 6,
+        "word": "counts",
+        "offset": 0.01
+       },
+       "until": {
+        "line": 6,
+        "end": true,
+        "offset": 1.2
+       },
+       "from": 0,
+       "to": 24000,
+       "for": 1.4,
+       "sub": "rows in orders_v2",
+       "x": 1830,
+       "y": 150
+      }
+     ],
+     "samples": 8
+    }
+   },
+   "lines": [
+    {
+     "say": "Every few years, the records leave the old database."
     },
     {
-      "type": "card",
-      "transition": "dip",
-      "text": "Batches, checkpoints, upserts.",
-      "sub": "Every record crosses. None lands twice.",
-      "start_here": "db/migrate-orders.ts"
+     "say": "They cannot all go at once. The new one would be trampled.",
+     "pause": 0.3
+    },
+    {
+     "say": "So they cross in batches, and each batch is counted on the far bank.",
+     "pause": 0.2
+    },
+    {
+     "say": "One of them has stopped for a drink.",
+     "pause": 0.5
+    },
+    {
+     "say": "No matter. Its batch is sent again, from the last checkpoint.",
+     "pause": 0.6
+    },
+    {
+     "say": "Each write updates the record if it is already there, so a record that crosses twice still lands once.",
+     "pause": 0.2
+    },
+    {
+     "say": "By dusk, the counts on both banks match. The old database can rest.",
+     "pause": 0.4
+    },
+    {
+     "who": "kevin",
+     "say": "I crossed twice. It still counts as one.",
+     "pause": 0.6
     }
-  ]
+   ]
+  },
+  {
+   "type": "card",
+   "transition": "dip",
+   "text": "Batches, checkpoints, upserts.",
+   "sub": "Every record crosses. None lands twice.",
+   "start_here": "db/migrate-orders.ts"
+  }
+ ]
 }

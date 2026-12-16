@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Deals seeded scenario candidates for a change reel, so reels vary instead of repeating the examples.
-//   node reel/pick-scenario.mjs --pattern reroute[,cache] --seed "$PR" [--humour] [--n 3] [--size small|medium|large]
+//   node reel/pick-scenario.mjs --pattern reroute[,cache] --seed "$PR" [--n 3] [--size small|medium|large]
 //     [--tags auth,billing] [--summary "PR title"] [--when 2026-10-30T22:30:00] [--avoid coffee-stand,pan]
 //   node reel/pick-scenario.mjs --list     # the whole catalogue, with the number of combinations
 // Worlds, sets, looks and creative axes from the last reels built on this machine are avoided automatically (--no-history turns it off).
@@ -12,15 +12,16 @@ import {
   PATTERNS, WORLDS, TELLINGS, GENRES, LOOK_STYLES, SET_MOODS, PLAYS, PLAY_FILM_FOR,
   GENRE_BRIEFS, CAST_ARCHETYPES, EVENT_MECHANICS, COMPOSITIONS, STORYBOARDS, TAG_KEYWORDS,
   EVENT_STAGING, FRAMING_RULES, LOOK_RULES, TWISTS, REGISTERS,
-  MUSIC_STYLES_FOR, MUSIC_EMOTION_FOR_EVENT, MUSIC_ARRANGEMENT_FOR, MUSIC_ENDING_FOR, MUSIC_COLOURS_FOR,
+  COMIC_ENGINES, MUSIC_STYLES_FOR, MUSIC_EMOTION_FOR_EVENT, MUSIC_ARRANGEMENT_FOR, MUSIC_ENDING_FOR, MUSIC_COLOURS_FOR,
 } from './scenarios.mjs';
 import { MUSIC_STYLES } from './build-reel.mjs';
+import { VARIANTS } from './variants.mjs';
 
 export const HISTORY = join(homedir(), '.cache', 'pr-reel', 'history.json');
 
 const args = process.argv.slice(2), opt = (k) => { const i = args.indexOf('--' + k); return i < 0 ? undefined : args[i + 1]; };
 const has = (k) => args.includes('--' + k);
-// Every story scene is a play: the humour frames that only exist as flat overlays are not dealt.
+// Every story scene is a play.
 const STAGED = GENRES.filter((g) => PLAYS[g.id]);
 const PAIRS = Object.entries(SET_MOODS).flatMap(([set, moods]) => moods.map((mood) => ({ set, mood })));
 const SIZES = new Set(['small', 'medium', 'large']);
@@ -34,14 +35,15 @@ if (has('list')) {
     '', '## Tellings', ...TELLINGS.map((t) => `- \`${t.id}\`: ${t.telling}`),
     '', '## Looks (how the plays are drawn)', ...LOOK_STYLES.map((l) => `- \`${l.id}\`: ${l.brief}`),
     '', '## Sets and moods', ...Object.entries(SET_MOODS).map(([set, moods]) => `- \`${set}\`: ${moods.join(', ')}`),
-    '', '## Humour frames', ...STAGED.map((g) => `- \`${g.id}\`: ${g.frame} (${PLAYS[g.id].set}, ${PLAYS[g.id].mood})`),
+    '', '## Genres and their scenes', ...STAGED.flatMap((g) => [`- \`${g.id}\`: ${g.frame} (${PLAYS[g.id].set}, ${PLAYS[g.id].mood})`,
+      ...(VARIANTS[g.id] || []).map((v) => `  - \`${v.id}\`: ${v.scene} ${v.blocking}`)]),
     '', '## Cast archetypes', ...CAST_ARCHETYPES.map((c) => `- \`${c.id}\` (${c.actors}): ${c.brief}`),
     '', '## Event mechanics', ...EVENT_MECHANICS.map((e) => `- \`${e.id}\` (${e.fits.join(', ')}): ${e.brief}`),
     '', '## Compositions', ...COMPOSITIONS.map((c) => `- \`${c.id}\`: ${c.brief}`),
     '', '## Twists', ...TWISTS.map((t) => `- \`${t.id}\`: ${t.brief}`),
     '', '## Registers for an invented world', ...REGISTERS.map((r) => `- \`${r.id}\`: ${r.brief}`),
     '', `Standard: ${WORLDS.length} worlds x ${TELLINGS.length} tellings x ${LOOK_STYLES.length} looks x ${PAIRS.length} set-and-mood pairs x ${CAST_ARCHETYPES.length} casts x ${EVENT_MECHANICS.length} events x ${COMPOSITIONS.length} compositions.`,
-    `Humour: ${WORLDS.length} worlds x ${STAGED.length} frames x ${LOOK_STYLES.length} looks x ${CAST_ARCHETYPES.length} casts x ${EVENT_MECHANICS.length} events x ${COMPOSITIONS.length} compositions.`,
+    `Scenes: ${STAGED.length} genres with ${STAGED.reduce((n, g) => n + (VARIANTS[g.id]?.length || 0), 0)} staged variants x ${COMIC_ENGINES.length} comic engines.`,
     'All before inventing a world that is not listed.'];
   console.log(out.join('\n'));
   process.exit(0);
@@ -49,7 +51,9 @@ if (has('list')) {
 
 // --pattern takes the main pattern first, then any others the diff also shows: reroute,cache
 const patterns = (opt('pattern') || '').split(',').map((p) => p.trim()).filter(Boolean);
-const pattern = patterns[0], humour = has('humour'), n = Number(opt('n') || 3);
+const pattern = patterns[0], n = Number(opt('n') || 3);
+// Humour is not a separate mode any more: every pitch is a genre scene with a comic engine.
+if (has('humour')) console.error('--humour is no longer needed: every pitch is a genre scene with a comic engine. Ignoring it.');
 const size = opt('size');
 if (size && !SIZES.has(size)) { console.error(`unknown --size ${size}; one of: small, medium, large`); process.exit(2); }
 for (const p of patterns) if (!PATTERNS[p]) { console.error(`unknown --pattern ${p}; one of: ${Object.keys(PATTERNS).join(', ')}`); process.exit(2); }
@@ -123,7 +127,7 @@ const recentTwists = new Set(recent.slice(-6).map((r) => r.twist).filter(Boolean
 const recentMusic = new Set(recent.slice(-3).map((r) => r.music).filter(Boolean));
 
 // A small seeded generator: the same seed, pattern and context always deal the same hand.
-let state = createHash('sha1').update(`${seed}|${patterns.join(',')}|${humour}|${size || ''}|${tags.join(',')}`).digest().readUInt32LE(0) || 1;
+let state = createHash('sha1').update(`${seed}|${patterns.join(',')}|${size || ''}|${tags.join(',')}`).digest().readUInt32LE(0) || 1;
 const rnd = () => { state ^= state << 13; state ^= state >>> 17; state ^= state << 5; return (state >>> 0) / 4294967296; };
 const shuffle = (a) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 // Prefer what has not been seen lately, but never run dry.
@@ -159,23 +163,6 @@ function choose(all, stale, used, ok, scorer) {
 // The most performers a cast archetype puts on screen; crowds and extras are set dressing, not performers.
 const castMax = (c) => Math.max(...c.actors.match(/\d+/g).map(Number));
 
-function pickPairForWorld(world, role, usedSets, fallbackPairs, moodOk) {
-  const candidates = world.sets.filter((s) => SET_MOODS[s] && !avoid.has(s) && !usedSets.has(s));
-  const home = candidates.flatMap((set) => SET_MOODS[set].map((mood) => ({ set, mood }))).filter((p) => moodOk(p.mood));
-  const pool = [home, fallbackPairs.filter((p) => moodOk(p.mood)), fallbackPairs].find((t) => t.length);
-  const scored = pool.map((p) => {
-    let s = rnd();
-    if (!recentSets.has(p.set)) s += 1.5;
-    if (!usedSets.has(p.set)) s += 2;
-    // The time of the run leans every pitch towards a fitting mood, and the wildcard hardest.
-    if (temporal.mood_affinity.includes(p.mood)) s += role === 'wildcard' ? 2.2 : 0.9;
-    return [p, s];
-  }).sort((a, b) => b[1] - a[1]);
-  const chosen = scored[0]?.[0] || fallbackPairs[0];
-  usedSets.add(chosen.set);
-  return chosen;
-}
-
 const worldPool = WORLDS.filter((w) => !avoid.has(w.id));
 const activeWorlds = worldPool.length >= n ? worldPool : WORLDS;
 const tellings = shuffle(TELLINGS);
@@ -190,7 +177,7 @@ const BUILD = 'Stage every story scene as a play ("world": { "play": ... }) on t
   + 'The code hunk ("native": "code" with a code-diff block) and the reviewer checklist ("native": "check" with "checks") are clean 2D panels between the plays. '
   + 'Set the reel\'s "look" to this look: it draws the plays and colours the panels. Shape: reel/examples/plays/reel.json.';
 
-const usedWorlds = new Set(), usedGenres = new Set(), usedSets = new Set();
+const usedWorlds = new Set(), usedGenres = new Set(), usedEngines = new Set();
 const usedCasts = new Set(), usedEvents = new Set(), usedComps = new Set();
 const usedLooks = new Set(), usedBoards = new Set(), usedTwists = new Set(), usedMusic = new Set();
 
@@ -221,7 +208,7 @@ const hand = Array.from({ length: n }, (_, i) => {
   const w = pickUnique(activeWorlds, usedWorlds, (x) => scoreWorld(x, role));
   const event = pickUnique(eventPool, usedEvents, (e) => rnd() + 2.5 * fit(e.fits));
   const staging = EVENT_STAGING[event.id];
-  const cast = choose(CAST_ARCHETYPES, recentCasts, usedCasts, (c) => castMax(c) >= staging.needs && !(humour && !castMax(c)), (c) => {
+  const cast = choose(CAST_ARCHETYPES, recentCasts, usedCasts, (c) => castMax(c) >= Math.max(staging.needs, 2), (c) => {
     let s = rnd();
     if (size && c.sizes.includes(size)) s += 2;
     if (role === 'wildcard' && WILDCARD_CASTS.has(c.id)) s += 3;
@@ -237,8 +224,8 @@ const hand = Array.from({ length: n }, (_, i) => {
   const moodOk = (mood) => !FRAMING_RULES[comp.id]?.moods || FRAMING_RULES[comp.id].moods.includes(mood);
 
   const c = { pitch_role: role, world: w.id, scene: w.world, map: w.map };
-  let p, learn = PLAY_FILM_FOR[pattern] || 'mockumentary';
-  if (humour) {
+  let learn = PLAY_FILM_FOR[pattern] || 'mockumentary';
+  {
     const g = choose(genrePool, new Set(), usedGenres, (x) => moodOk(PLAYS[x.id].mood), (x) => {
       let s = rnd();
       if (role === 'high-concept-cinema' && GENRE_BRIEFS[x.id]) s += 2.5;
@@ -250,14 +237,16 @@ const hand = Array.from({ length: n }, (_, i) => {
     c.genre = g.id;
     c.frame = g.frame;
     if (GENRE_BRIEFS[g.id]) c.genre_brief = GENRE_BRIEFS[g.id];
-    p = PLAYS[g.id];
     learn = PLAYS[g.id].film || learn;
-    c.overlay = 'none: the play carries the humour; leave humour out and set "coldOpen": false';
-  } else {
-    p = pickPairForWorld(w, role, usedSets, pairs, moodOk);
-    c.telling_id = tellings[i % tellings.length].id;
-    c.telling = tellings[i % tellings.length].telling;
+    const vs = VARIANTS[g.id] || [];
+    if (vs.length) { const v = vs[Math.floor(rnd() * vs.length)]; c.variant = v.id; c.scene_variant = { scene: v.scene, blocking: v.blocking, needs: v.needs || [] }; }
+    const e = choose(COMIC_ENGINES, new Set(), usedEngines, () => true, () => rnd());
+    c.comic_engine = e.id;
+    c.comic_brief = `${e.engine} At least two characters talk to each other on screen, each with their own voice. Set "coldOpen": false.`;
   }
+  const p = PLAYS[c.genre];
+  // The precise pitch also explains the mechanism step by step, inside the same scene.
+  if (role === 'mechanical-precision') { c.telling_id = tellings[i % tellings.length].id; c.telling = tellings[i % tellings.length].telling; }
   const l = choose(lookPool, recentLooks, usedLooks, (x) => {
     const rule = LOOK_RULES[x.id];
     return !rule || ((!rule.moods || rule.moods.includes(p.mood)) && (!rule.comps || rule.comps.includes(comp.id)));
@@ -299,7 +288,6 @@ const invent = {
 console.log(JSON.stringify({
   pattern: pattern || null,
   ...(patterns.length > 1 ? { also: patterns.slice(1) } : {}),
-  humour,
   context: {
     size: size || null,
     tags,
@@ -310,5 +298,5 @@ console.log(JSON.stringify({
   candidates: hand,
   invent,
   avoided: [...avoid],
-  note: 'Pick the candidate that explains this diff best, or invent a better world from the invent brief. Record the pick as reel.json "scenario": { world, telling, set, genre, cast, event, composition, twist } (ids; leave out what does not apply), set "look", and copy play.music (without its brief) to reel.json "music". Draw the world; never fall back to a boxes-and-arrows system diagram.',
+  note: 'Pick the candidate that explains this diff best, or invent a better world from the invent brief. Record the pick as reel.json "scenario": { world, telling, set, genre, variant, cast, event, composition, twist } (ids; leave out what does not apply), set "look", and copy play.music (without its brief) to reel.json "music". Draw the world; never fall back to a boxes-and-arrows system diagram.',
 }, null, 2));

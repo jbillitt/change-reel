@@ -31,6 +31,10 @@ Everything installs under `~/.cache/pr-reel`. Builds refuse remote assets, strip
 
 Phonon and Chatterbox keep up to 256 MiB of verified narration and lip-sync data in `~/.cache/pr-reel/verified-lines`. Set `REEL_TTS_CACHE=0` to generate fresh takes without reading or writing the cache. To remove saved speech, delete that folder.
 
+## Upgrading from 2.x
+
+Version 3 tells every story in 3D plays. The flat scene types (`flow`, `cast`, `story`, `concept`, `custom`, `board`, `code`, `user`), flat `layers`, the `open`, `close` and `letter` frames, the bare lit worlds and the humour genre overlays are rejected with a message. Stage the beat as a play instead (`reel/examples/films` has sixteen to learn from). A frame is now a play, a `code` insert or a `check` insert, and a reel ends on a `card`. There is one mode: `tone` and `--humour` are gone, and every pitch is a genre scene with a comic engine. A staging critic refuses plays where speakers never move or face the lens, nobody crosses the set, the shots never vary, or the reel has one voice; `--draft` renders anyway for timing checks. Crowds are GPU swarms of up to a million members (`kind: "swarm"`).
+
 ## Upgrading from 1.x
 
 Version 2 draws reels without a browser. Frames written as HTML, scene scripts and overlays are rejected with a message: redraw them as native layers or a 3D world (see the skill's section 5). Built-in scenes, looks and music settings keep working. Phonon replaces the Qwen3-TTS voices, which are gone: you can delete `~/.cache/pr-reel/venv-qwen`.

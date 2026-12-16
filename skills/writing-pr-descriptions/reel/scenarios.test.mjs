@@ -11,6 +11,10 @@ import {
   EVENT_STAGING, FRAMING_RULES, LOOK_RULES, TWISTS,
 } from './scenarios.mjs';
 import { LOOKS } from './build-reel.mjs';
+import { VARIANTS } from './variants.mjs';
+import { critique } from './critique.mjs';
+import { MOVES, GESTURES } from './native-play.mjs';
+import { PROPS } from './native-cast.mjs';
 import { SETS, MOODS, STYLES } from './native-sets.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -64,8 +68,8 @@ test('every set has moods that exist, and every look has a renderer style', () =
 });
 
 test('every dealt candidate is a play with distinct pitch roles and creative axes', () => {
-  for (const humour of [true, false]) for (let i = 0; i < 6; i++) {
-    const args = [join(here, 'pick-scenario.mjs'), '--pattern', 'cache', '--seed', `t${i}`, '--no-history', ...(humour ? ['--humour'] : [])];
+  for (let i = 0; i < 12; i++) {
+    const args = [join(here, 'pick-scenario.mjs'), '--pattern', 'cache', '--seed', `t${i}`, '--no-history'];
     const { candidates, context } = JSON.parse(execFileSync(process.execPath, args, { encoding: 'utf8' }));
     assert.equal(candidates.length, 3);
     assert.deepEqual(candidates.map(c => c.pitch_role), ['mechanical-precision', 'high-concept-cinema', 'wildcard']);
@@ -91,8 +95,11 @@ test('every dealt candidate is a play with distinct pitch roles and creative axe
       assert.ok(STYLES[c.look], `look ${c.look}`);
       assert.ok(SETS[c.play.set] && MOODS[c.play.mood], `${c.play.set} / ${c.play.mood}`);
       assert.ok(existsSync(join(here, '..', c.play.learn_from)), c.play.learn_from);
-      if (humour) assert.ok(PLAYS[c.genre], `${c.genre} can be staged`);
-      else assert.ok(c.telling);
+      // One mode: every pitch is a staged genre scene with a comic engine; the precise pitch also tells the mechanism.
+      assert.ok(PLAYS[c.genre], `${c.genre} can be staged`);
+      assert.ok(c.comic_engine && c.scene_variant?.blocking, `${c.genre} has a scene and a comic engine`);
+      assert.ok(VARIANTS[c.genre].some(v => v.id === c.variant), `${c.genre}/${c.variant}`);
+      assert.equal(!!c.telling, c.pitch_role === 'mechanical-precision', why);
     }
   }
 });
@@ -159,4 +166,37 @@ test('every pitch carries a music cue that the build accepts', async () => {
     assert.ok(m.emotion.length === 3 && m.emotion.every((e) => MUSIC_EMOTIONS.includes(e)));
     if (c.pitch_role === 'wildcard') assert.ok(!MUSIC_STYLES_FOR.cache.includes(m.style), m.style);
   }
+});
+
+test('every staged genre has scene variants whose needs the engine can meet', () => {
+  const kinds = new Set([...Object.keys(PROPS), 'swarm', 'crowd']);
+  const actions = new Set([...Object.keys(MOVES), ...Object.keys(GESTURES), 'turn', 'look', 'open', 'pop', 'rise', 'sink', 'topple', 'fall', 'launch',
+    'spin', 'drop', 'sit', 'stand', 'get-up', 'vanish', 'grow', 'shrink', 'flatten', 'cheer', 'double-take', 'glance', 'close', 'on', 'off', 'hush']);
+  for (const id of Object.keys(PLAYS)) {
+    assert.ok(VARIANTS[id]?.length, `${id} has variants`);
+    for (const v of VARIANTS[id]) {
+      assert.ok(v.scene && v.blocking, `${id}/${v.id}`);
+      for (const n of v.needs || []) assert.ok(kinds.has(n) || actions.has(n), `${id}/${v.id} needs ${n}`);
+    }
+  }
+});
+
+test('every example film passes the staging critic', async () => {
+  const { readdirSync, readFileSync } = await import('node:fs');
+  const dir = join(here, 'examples', 'films');
+  for (const name of [...readdirSync(dir).map(f => join(dir, f)), join(here, 'examples', 'plays', 'reel.json')]) {
+    const spec = JSON.parse(readFileSync(name, 'utf8'));
+    const v = (VARIANTS[spec.scenario?.genre] || []).find(x => x.id === spec.scenario?.variant);
+    assert.deepEqual(critique(spec, v), [], name);
+  }
+});
+
+test('the critic rejects a line-up: one voice, nobody moving, everyone facing the lens', () => {
+  const spec = { scenes: [{ type: 'frame', voice: 'bm_george', world: { play: {
+    cast: [{ id: 'a', at: [-1, 0], face: 0, voice: 'am_adam' }, { id: 'b', at: [1, 0], face: 0, voice: 'am_adam' }],
+    action: [], shots: [{ at: 0, on: 'a', size: 'wide' }] } },
+    lines: [{ who: 'a', say: 'Hello.' }, { who: 'b', say: 'Hello.' }, { who: 'a', say: 'Goodbye.' }] }] };
+  const notes = critique(spec, { id: 'duel', needs: ['topple'] }).join('\n');
+  for (const want of ['talks to the camera', 'nobody crosses', 'actions for', 'shot(s)', 'speaks but never moves', 'No physical', 'needs "topple"'])
+    assert.ok(notes.includes(want), want);
 });

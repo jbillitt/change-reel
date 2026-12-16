@@ -1,78 +1,529 @@
 {
-  "title": "The quarter, without slides",
-  "pr": "platform: quarterly review",
-  "hook": "Three ideas, no bullet points.",
-  "coldOpen": false,
-  "chapters": false,
-  "look": "studio",
-  "scenario": { "world": "keynote", "telling": "breaking out of the slide", "design": "play" },
-  "music": { "style": "pop", "emotion": ["calm", "curious", "triumphant"], "arrangement": "refrain", "ending": "button", "lift": true },
-  "scenes": [
-    {
-      "type": "frame",
-      "id": "keynote",
-      "voice": "af_heart",
-      "hold": 1.2,
-      "world": {
-        "play": {
-          "set": "stage",
-          "mood": "studio",
-          "cast": [
-            { "id": "host", "kind": "person", "performer": "vale", "at": [0, 2.5], "face": 0, "outfit": "#1e2a3a", "hair": "#3a2a20", "hairStyle": "bun", "skin": "#a8704a", "hold": "microphone", "voice": "af_heart" }
-          ],
-          "props": [
-            { "id": "pool", "kind": "orb", "count": 8, "layout": "ring", "at": [-6, -2.5], "spread": 1.5, "colour": "#ffd27a", "glow": 0.4 },
-            { "id": "days", "kind": "crate", "count": 21, "layout": "grid", "cols": 7, "at": [0, -3], "spread": 1,
-              "appear": { "at": { "line": 3, "word": "small" }, "until": { "line": 3, "word": "undo" }, "curve": "linear" } },
-            { "id": "gear-a", "kind": "gear", "at": [5, -2.6], "radius": 0.9 },
-            { "id": "gear-b", "kind": "gear", "at": [6.9, -2.6], "radius": 0.9 },
-            { "id": "gear-c", "kind": "gear", "at": [8.8, -2.6], "radius": 0.9 },
-            { "id": "spot", "kind": "spotlight", "at": [0, 6, 6] }
-          ],
-          "action": [
-            { "at": { "line": 1, "word": "bullet" }, "who": "host", "do": "shrug" },
-            { "at": { "line": 2, "word": "eight" }, "who": "pool", "do": "glow", "to": 3, "for": 0.3, "stagger": 0.12 },
-            { "at": { "line": 2, "word": "lend" }, "who": "pool", "do": "glow", "to": 0.6, "for": 0.4, "stagger": 0.12, "order": "random" },
-            { "at": { "line": 4 }, "who": ["gear-a", "gear-b", "gear-c"], "do": "spin", "turns": 2, "for": 3 },
-            { "at": { "line": 4, "word": "removed" }, "who": "gear-b", "do": "vanish" },
-            { "at": { "line": 4, "word": "removed", "offset": 0.4 }, "who": "gear-c", "do": "move", "to": [6.9, -2.6], "for": 0.6 },
-            { "at": { "line": 4, "word": "removed", "offset": 0.4 }, "who": ["gear-a", "gear-c"], "do": "spin", "turns": 2, "for": 2.5 },
-            { "at": { "line": 5 }, "who": "host", "do": "look", "target": "camera" },
-            { "at": { "line": 5, "word": "thank" }, "who": "host", "do": "bow" }
-          ],
-          "shots": [
-            { "at": 0, "on": "host", "size": "full", "lens": 35, "side": 0 },
-            { "at": { "line": 1, "word": "instead" }, "on": "host", "size": "medium", "lens": 50, "side": 10, "move": "push" },
-            { "at": { "line": 2 }, "on": "pool", "size": "wide", "lens": 35, "angle": "high", "side": 20, "move": "orbit" },
-            { "at": { "line": 3 }, "on": "days", "size": "wide", "lens": 30, "angle": "high", "side": 0, "move": "crane-up" },
-            { "at": { "line": 4 }, "on": ["gear-a", "gear-c"], "size": "full", "lens": 40, "side": 10, "move": "push" },
-            { "at": { "line": 5 }, "on": "host", "size": "medium", "lens": 50, "side": -5 }
-          ],
-          "titles": [
-            { "kind": "slide", "at": 0, "until": { "line": 1, "word": "instead" }, "text": "Platform Update", "bullets": ["Connection pooling", "Deployment cadence", "Service consolidation"], "sub": "Quarterly Platform Review  |  Internal", "page": "Slide 1 of 64" },
-            { "kind": "statement", "at": { "line": 2, "word": "lend" }, "until": { "line": 2, "end": true, "offset": 0.4 }, "text": ["Eight connections.", "Lent, not opened."], "accent": ["lent"], "size": 76 },
-            { "kind": "statement", "at": { "line": 3, "word": "easy" }, "until": { "line": 3, "end": true, "offset": 0.4 }, "text": ["Small. Daily.", "Undoable."], "accent": ["undoable"], "size": 84 },
-            { "kind": "statement", "at": { "line": 4, "word": "removed" }, "until": { "line": 4, "end": true, "offset": 0.5 }, "text": ["Fewer gears.", "Fewer jams."], "accent": ["fewer"], "size": 84 },
-            { "kind": "lower-third", "at": { "line": 5 }, "until": { "line": 5, "end": true }, "text": "The whole deck", "sub": "3 ideas, 0 bullet points" }
-          ],
-          "samples": 8
-        }
+ "title": "The quarter, without slides",
+ "pr": "platform: quarterly review",
+ "hook": "Three ideas, no bullet points.",
+ "coldOpen": false,
+ "chapters": false,
+ "look": "studio",
+ "scenario": {
+  "world": "keynote",
+  "telling": "breaking out of the slide",
+  "design": "play"
+ },
+ "music": {
+  "style": "pop",
+  "emotion": [
+   "calm",
+   "curious",
+   "triumphant"
+  ],
+  "arrangement": "refrain",
+  "ending": "button",
+  "lift": true
+ },
+ "scenes": [
+  {
+   "type": "frame",
+   "id": "keynote",
+   "voice": "af_heart",
+   "hold": 1.2,
+   "world": {
+    "play": {
+     "set": "stage",
+     "mood": "studio",
+     "cast": [
+      {
+       "id": "host",
+       "kind": "person",
+       "performer": "vale",
+       "at": [
+        0,
+        2.5
+       ],
+       "face": 0,
+       "outfit": "#1e2a3a",
+       "hair": "#3a2a20",
+       "hairStyle": "bun",
+       "skin": "#a8704a",
+       "hold": "microphone",
+       "voice": "af_heart"
       },
-      "lines": [
-        { "who": "host", "say": "I was going to show you a slide about the platform this quarter." },
-        { "who": "host", "say": "Instead, three things, and no bullet points.", "pause": 0.4 },
-        { "who": "host", "say": "One. Opening a database connection is slow, so we keep eight open and lend them out.", "pause": 0.3 },
-        { "who": "host", "say": "Two. We ship small changes every day, so each one is easy to read and easy to undo.", "pause": 0.3 },
-        { "who": "host", "say": "Three. Every service is another gear that can jam. This quarter we removed one.", "pause": 0.3 },
-        { "who": "host", "say": "That was the whole deck. Thank you.", "pause": 0.6 }
-      ]
+      {
+       "id": "heckler",
+       "kind": "person",
+       "at": [
+        -8,
+        6.5
+       ],
+       "face": 90,
+       "voice": "am_michael",
+       "outfit": "#3a6a5a"
+      }
+     ],
+     "props": [
+      {
+       "id": "pool",
+       "kind": "orb",
+       "count": 8,
+       "layout": "ring",
+       "at": [
+        -6,
+        -2.5
+       ],
+       "spread": 1.5,
+       "colour": "#ffd27a",
+       "glow": 0.4
+      },
+      {
+       "id": "days",
+       "kind": "crate",
+       "count": 21,
+       "layout": "grid",
+       "cols": 7,
+       "at": [
+        0,
+        -3
+       ],
+       "spread": 1,
+       "appear": {
+        "at": {
+         "line": 3,
+         "word": "small"
+        },
+        "until": {
+         "line": 3,
+         "word": "undo"
+        },
+        "curve": "linear"
+       }
+      },
+      {
+       "id": "gear-a",
+       "kind": "gear",
+       "at": [
+        5,
+        -2.6
+       ],
+       "radius": 0.9
+      },
+      {
+       "id": "gear-b",
+       "kind": "gear",
+       "at": [
+        6.9,
+        -2.6
+       ],
+       "radius": 0.9
+      },
+      {
+       "id": "gear-c",
+       "kind": "gear",
+       "at": [
+        8.8,
+        -2.6
+       ],
+       "radius": 0.9
+      },
+      {
+       "id": "spot",
+       "kind": "spotlight",
+       "at": [
+        0,
+        6,
+        6
+       ]
+      },
+      {
+       "id": "audience",
+       "kind": "swarm",
+       "figure": "person",
+       "members": 3600,
+       "layout": "stands",
+       "cols": 120,
+       "spacing": 0.7,
+       "at": [
+        0,
+        10
+       ],
+       "face": 180,
+       "variation": 0.8,
+       "bob": 0.02
+      }
+     ],
+     "action": [
+      {
+       "at": {
+        "line": 1,
+        "word": "bullet"
+       },
+       "who": "host",
+       "do": "shrug"
+      },
+      {
+       "at": {
+        "line": 2,
+        "word": "eight"
+       },
+       "who": "pool",
+       "do": "glow",
+       "to": 3,
+       "for": 0.3,
+       "stagger": 0.12
+      },
+      {
+       "at": {
+        "line": 2,
+        "word": "lend"
+       },
+       "who": "pool",
+       "do": "glow",
+       "to": 0.6,
+       "for": 0.4,
+       "stagger": 0.12,
+       "order": "random"
+      },
+      {
+       "at": {
+        "line": 4
+       },
+       "who": [
+        "gear-a",
+        "gear-b",
+        "gear-c"
+       ],
+       "do": "spin",
+       "turns": 2,
+       "for": 3
+      },
+      {
+       "at": {
+        "line": 4,
+        "word": "removed"
+       },
+       "who": "gear-b",
+       "do": "vanish"
+      },
+      {
+       "at": {
+        "line": 4,
+        "word": "removed",
+        "offset": 0.4
+       },
+       "who": "gear-c",
+       "do": "move",
+       "to": [
+        6.9,
+        -2.6
+       ],
+       "for": 0.6
+      },
+      {
+       "at": {
+        "line": 4,
+        "word": "removed",
+        "offset": 0.4
+       },
+       "who": [
+        "gear-a",
+        "gear-c"
+       ],
+       "do": "spin",
+       "turns": 2,
+       "for": 2.5
+      },
+      {
+       "at": {
+        "line": 5
+       },
+       "who": "host",
+       "do": "look",
+       "target": "camera"
+      },
+      {
+       "at": {
+        "line": 5,
+        "word": "thank"
+       },
+       "who": "host",
+       "do": "bow"
+      },
+      {
+       "at": {
+        "line": 6
+       },
+       "who": "heckler",
+       "do": "walk",
+       "to": [
+        -3.6,
+        5.4
+       ],
+       "face": 150
+      },
+      {
+       "at": {
+        "line": 6,
+        "word": "remove"
+       },
+       "who": "host",
+       "do": "double-take",
+       "target": "heckler"
+      },
+      {
+       "at": {
+        "line": 7
+       },
+       "who": "host",
+       "do": "point",
+       "target": "heckler"
+      },
+      {
+       "at": {
+        "line": 7,
+        "word": "noticed"
+       },
+       "who": "heckler",
+       "do": "facepalm"
+      },
+      {
+       "at": {
+        "line": 5,
+        "word": "Thank"
+       },
+       "who": "audience",
+       "do": "cheer",
+       "to": 0.25
+      },
+      {
+       "at": {
+        "line": 7
+       },
+       "who": "audience",
+       "do": "cheer",
+       "to": 0.35
+      }
+     ],
+     "shots": [
+      {
+       "at": 0,
+       "on": "host",
+       "size": "full",
+       "lens": 35,
+       "side": 0
+      },
+      {
+       "at": {
+        "line": 1,
+        "word": "instead"
+       },
+       "on": "host",
+       "size": "medium",
+       "lens": 50,
+       "side": 10,
+       "move": "push"
+      },
+      {
+       "at": {
+        "line": 2
+       },
+       "on": "pool",
+       "size": "wide",
+       "lens": 35,
+       "angle": "high",
+       "side": 20,
+       "move": "orbit"
+      },
+      {
+       "at": {
+        "line": 3
+       },
+       "on": "days",
+       "size": "wide",
+       "lens": 30,
+       "angle": "high",
+       "side": 0,
+       "move": "crane-up"
+      },
+      {
+       "at": {
+        "line": 4
+       },
+       "on": [
+        "gear-a",
+        "gear-c"
+       ],
+       "size": "full",
+       "lens": 40,
+       "side": 10,
+       "move": "push"
+      },
+      {
+       "at": {
+        "line": 5
+       },
+       "on": "host",
+       "size": "medium",
+       "lens": 50,
+       "side": -5
+      },
+      {
+       "at": {
+        "line": 6
+       },
+       "on": "heckler",
+       "size": "full",
+       "lens": 35,
+       "move": "track"
+      },
+      {
+       "at": {
+        "line": 7
+       },
+       "on": "host",
+       "size": "medium-close",
+       "lens": 70,
+       "move": "push"
+      }
+     ],
+     "titles": [
+      {
+       "kind": "slide",
+       "at": 0,
+       "until": {
+        "line": 1,
+        "word": "instead"
+       },
+       "text": "Platform Update",
+       "bullets": [
+        "Connection pooling",
+        "Deployment cadence",
+        "Service consolidation"
+       ],
+       "sub": "Quarterly Platform Review  |  Internal",
+       "page": "Slide 1 of 64"
+      },
+      {
+       "kind": "statement",
+       "at": {
+        "line": 2,
+        "word": "lend"
+       },
+       "until": {
+        "line": 2,
+        "end": true,
+        "offset": 0.4
+       },
+       "text": [
+        "Eight connections.",
+        "Lent, not opened."
+       ],
+       "accent": [
+        "lent"
+       ],
+       "size": 76
+      },
+      {
+       "kind": "statement",
+       "at": {
+        "line": 3,
+        "word": "easy"
+       },
+       "until": {
+        "line": 3,
+        "end": true,
+        "offset": 0.4
+       },
+       "text": [
+        "Small. Daily.",
+        "Undoable."
+       ],
+       "accent": [
+        "undoable"
+       ],
+       "size": 84
+      },
+      {
+       "kind": "statement",
+       "at": {
+        "line": 4,
+        "word": "removed"
+       },
+       "until": {
+        "line": 4,
+        "end": true,
+        "offset": 0.5
+       },
+       "text": [
+        "Fewer gears.",
+        "Fewer jams."
+       ],
+       "accent": [
+        "fewer"
+       ],
+       "size": 84
+      },
+      {
+       "kind": "lower-third",
+       "at": {
+        "line": 5
+       },
+       "until": {
+        "line": 5,
+        "end": true
+       },
+       "text": "The whole deck",
+       "sub": "3 ideas, 0 bullet points"
+      }
+     ],
+     "samples": 8
+    }
+   },
+   "lines": [
+    {
+     "who": "host",
+     "say": "I was going to show you a slide about the platform this quarter."
     },
     {
-      "type": "card",
-      "transition": "dip",
-      "text": "Pool it. Ship it small. Remove a gear.",
-      "sub": "The quarter in three pictures.",
-      "start_here": "docs/platform-review.md"
+     "who": "host",
+     "say": "Instead, three things, and no bullet points.",
+     "pause": 0.4
+    },
+    {
+     "who": "host",
+     "say": "One. Opening a database connection is slow, so we keep eight open and lend them out.",
+     "pause": 0.3
+    },
+    {
+     "who": "host",
+     "say": "Two. We ship small changes every day, so each one is easy to read and easy to undo.",
+     "pause": 0.3
+    },
+    {
+     "who": "host",
+     "say": "Three. Every service is another gear that can jam. This quarter we removed one.",
+     "pause": 0.3
+    },
+    {
+     "who": "host",
+     "say": "That was the whole deck. Thank you.",
+     "pause": 0.6
+    },
+    {
+     "who": "heckler",
+     "say": "Sorry I am late. Which service did you remove?"
+    },
+    {
+     "who": "host",
+     "say": "Exactly. Nobody noticed.",
+     "pause": 0.6
     }
-  ]
+   ]
+  },
+  {
+   "type": "card",
+   "transition": "dip",
+   "text": "Pool it. Ship it small. Remove a gear.",
+   "sub": "The quarter in three pictures.",
+   "start_here": "docs/platform-review.md"
+  }
+ ]
 }

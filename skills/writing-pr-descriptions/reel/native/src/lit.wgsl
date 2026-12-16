@@ -2,7 +2,92 @@ struct Object {
     model: mat4x4f,
     tint: vec4f,
     surface: vec4f, // metalness, roughness, clearcoat, wood
-    emission: vec4f, // glow, finish (1 weave, 2 stone, 3 skin, 4 face, 5 hair, 6 pelt), pose, hinge distance
+    emission: vec4f, // glow, finish (1 weave, 2 stone, 3 skin, 4 face, 5 hair, 6 pelt, 7 crowd figure), pose, hinge distance
+    crowd: vec4f,    // members, layout (0 field, 1 stands, 2 stream, 3 cloud, 4 heap), spacing, columns or lanes
+    look: vec4f,     // seed, variation, bob, speed
+    motion: vec4f,   // clock, members shown, stream length, 1 for a crowd
+}
+
+// A crowd draw sets the top bit of instance_index: 11 bits name the object, 20 bits the member.
+const CROWD: u32 = 0x80000000u;
+fn object_of(instance: u32) -> u32 { return select(instance, (instance >> 20u) & 0x7ffu, instance >= CROWD); }
+
+fn mix_hash(n: u32, salt: f32) -> f32 {
+    var x = n * 747796405u + 2891336453u + u32(salt * 977.0);
+    x = ((x >> ((x >> 28u) + 4u)) ^ x) * 277803737u;
+    return f32((x >> 22u) ^ x) / 4294967295.0;
+}
+
+struct Member { offset: vec3f, yaw: f32, scale: f32, variety: vec3f }
+
+// Where member k of a crowd stands, which way it faces, its size and its colour, from the reel clock.
+fn member(id: u32, instance: u32) -> Member {
+    let o = objects[id];
+    if instance < CROWD { return Member(vec3f(0.0), 0.0, 1.0, vec3f(1.0)); }
+    let k = instance & 0xfffffu;
+    let f = f32(k);
+    let seed = o.look.x;
+    let spacing = o.crowd.z;
+    let wide = max(1.0, o.crowd.w);
+    let time = o.motion.x;
+    let jitter = vec3f(mix_hash(k, seed + 1.0) - 0.5, 0.0, mix_hash(k, seed + 2.0) - 0.5) * spacing * 0.45;
+    var p = vec3f(0.0);
+    var yaw = (mix_hash(k, seed + 3.0) - 0.5) * 0.9;
+    let form = u32(o.crowd.y + 0.5);
+    if form == 0u {
+        // Sunflower spiral: even density that grows outward as members arrive.
+        let r = spacing * 0.62 * sqrt(f + 0.5);
+        let a = f * 2.39996323;
+        p = vec3f(r * cos(a), 0.0, r * sin(a)) + jitter;
+        yaw = (mix_hash(k, seed + 3.0) - 0.5) * 6.28318;
+    } else if form == 1u {
+        // Raked stands facing +z, each row higher and further back.
+        let row = floor(f / wide);
+        let col = f - row * wide;
+        p = vec3f((col - (wide - 1.0) * 0.5 + (row % 2.0) * 0.5) * spacing, row * spacing * 0.55, -row * spacing * 1.1) + jitter * 0.4;
+    } else if form == 2u {
+        // Lanes that flow along +z and wrap at the ends of the stream.
+        let lane = f % wide;
+        let n = floor(f / wide);
+        let per = max(1.0, ceil(o.crowd.x / wide));
+        let length = max(spacing, o.motion.z);
+        let z = fract(n / per + mix_hash(k, seed + 4.0) * 0.35 / per + time * o.look.w / length) * length - length * 0.5;
+        p = vec3f((lane - (wide - 1.0) * 0.5) * spacing, 0.0, z) + vec3f(jitter.x, 0.0, 0.0);
+        yaw = (mix_hash(k, seed + 3.0) - 0.5) * 0.25;
+    } else if form == 4u {
+        // A heap: each arrival lands somewhere on the cone the earlier ones built.
+        let rim = spacing * 0.8 * pow(f + 0.5, 1.0 / 3.0);
+        let d = rim * sqrt(mix_hash(k, seed + 10.0));
+        let a = mix_hash(k, seed + 11.0) * 6.28318;
+        p = vec3f(d * cos(a), (rim - d) * 0.7, d * sin(a));
+        yaw = (mix_hash(k, seed + 3.0) - 0.5) * 6.28318;
+    } else {
+        // A cloud: a filled ball that drifts.
+        let r = spacing * 0.62 * pow(f + 0.5, 1.0 / 3.0) * pow(mix_hash(k, seed + 12.0), 0.25);
+        let y = 2.0 * mix_hash(k, seed + 10.0) - 1.0;
+        let a = mix_hash(k, seed + 11.0) * 6.28318;
+        let ring = sqrt(max(0.0, 1.0 - y * y));
+        p = vec3f(ring * cos(a), y, ring * sin(a)) * r;
+        p += vec3f(sin(time * 0.7 + f), cos(time * 0.9 + f * 1.3), sin(time * 0.5 + f * 0.7)) * spacing * 0.12;
+        yaw = (mix_hash(k, seed + 3.0) - 0.5) * 6.28318;
+    }
+    // A bounce on the member's own phase, like a cheering crowd.
+    let phase = mix_hash(k, seed + 5.0) * 6.28318;
+    p.y += o.look.z * abs(sin(time * 5.0 * max(0.2, o.look.w) + phase));
+    let v = o.look.y;
+    var scale = 1.0 + v * (mix_hash(k, seed + 6.0) - 0.5) * 0.5;
+    // Members beyond the count shown are not there yet; the newest grows in.
+    scale *= saturate(o.motion.y - f);
+    // Mostly lighter and darker, with a little hue: a crowd of one colour family, not confetti.
+    let hue = vec3f(mix_hash(k, seed + 7.0), mix_hash(k, seed + 8.0), mix_hash(k, seed + 9.0)) - 0.5;
+    let variety = vec3f(1.0 + v * (mix_hash(k, seed + 13.0) - 0.5) * 0.9) + v * hue * 0.45;
+    return Member(p, yaw, scale, max(variety, vec3f(0.15)));
+}
+
+fn rotate_y(v: vec3f, a: f32) -> vec3f {
+    let c = cos(a);
+    let s = sin(a);
+    return vec3f(c * v.x + s * v.z, v.y, -s * v.x + c * v.z);
 }
 
 struct Camera {
@@ -136,8 +221,11 @@ fn posed(pos: vec3f, normal: vec3f, id: u32) -> Surface {
 }
 
 @vertex
-fn shadow_vs(@location(0) pos: vec3f, @builtin(instance_index) id: u32) -> @builtin(position) vec4f {
-    return vec4f(light_clip((objects[id].model * vec4f(posed(pos, vec3f(0.0), id).p, 1.0)).xyz), 1.0);
+fn shadow_vs(@location(0) pos: vec3f, @builtin(instance_index) instance: u32) -> @builtin(position) vec4f {
+    let id = object_of(instance);
+    let who = member(id, instance);
+    let local = rotate_y(posed(pos, vec3f(0.0), id).p * who.scale, who.yaw) + who.offset;
+    return vec4f(light_clip((objects[id].model * vec4f(local, 1.0)).xyz), 1.0);
 }
 
 struct Vertex {
@@ -146,13 +234,16 @@ struct Vertex {
     @location(1) normal: vec3f,
     @location(2) local: vec3f,
     @location(3) @interpolate(flat) id: u32,
+    @location(4) @interpolate(flat) variety: vec3f,
 }
 
 @vertex
-fn vs(@location(0) pos: vec3f, @location(1) normal: vec3f, @builtin(instance_index) id: u32) -> Vertex {
+fn vs(@location(0) pos: vec3f, @location(1) normal: vec3f, @builtin(instance_index) instance: u32) -> Vertex {
+    let id = object_of(instance);
     let m = objects[id].model;
+    let who = member(id, instance);
     let skin = posed(pos, normal, id);
-    let p = m * vec4f(skin.p, 1.0);
+    let p = m * vec4f(rotate_y(skin.p * who.scale, who.yaw) + who.offset, 1.0);
     var clip = camera.projection_view * p;
     clip.z = (clip.z + clip.w) * 0.5; // WebGL [-w,w] to WebGPU [0,w].
     let a = m[0].xyz;
@@ -160,7 +251,7 @@ fn vs(@location(0) pos: vec3f, @location(1) normal: vec3f, @builtin(instance_ind
     let c = m[2].xyz;
     // Inverse transpose up to sign; the fragment normal is face-forwarded.
     let transform = mat3x3f(cross(b,c), cross(c,a), cross(a,b));
-    return Vertex(clip, p.xyz, normalize(transform * skin.n), pos, id);
+    return Vertex(clip, p.xyz, normalize(transform * rotate_y(skin.n, who.yaw)), pos, id, who.variety);
 }
 
 fn visibility(p: vec3f, n: vec3f) -> f32 {
@@ -280,7 +371,12 @@ fn shade(input: Vertex) -> @location(0) vec4f {
     var rough = clamp(obj.surface.y, 0.03, 1.0);
     let coat = saturate(obj.surface.z);
     let footprint = length(fwidth(input.local));
-    var tint = obj.tint.rgb;
+    var tint = obj.tint.rgb * input.variety;
+    if obj.emission.y == 7.0 && input.local.y > 0.74 {
+        // A crowd figure's head: a skin tone from the member's own variety, not the clothing.
+        let tone = saturate(input.variety.x * 0.5);
+        tint = mix(vec3f(0.47, 0.25, 0.14), vec3f(0.86, 0.6, 0.46), tone);
+    }
     if obj.surface.w > 0.0 {
         tint *= mix(1.0, grain(input.local, footprint), saturate(obj.surface.w));
     }

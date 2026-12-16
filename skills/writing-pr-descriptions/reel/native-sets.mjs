@@ -36,6 +36,12 @@ export const MOODS = {
     zenith: '#05080b', horizon: '#0d1418', fog: [15, 45], studio: .3, sky_reflect: .3, bloom: .8, warmth: -.1, contrast: .45, saturation: 1.05, vignette: .9, grain: .05 },
   storm: { sunAt: [120, 25], key_color: [.9, .95, 1.05], rim: [-5, 4, -4], rim_color: [.3, .34, .4], ground: '#1e2420', above: '#5a6470',
     zenith: '#2a3038', horizon: '#7a8288', fog: [14, 80], studio: .2, sky_reflect: .5, bloom: .4, warmth: -.3, contrast: .35, saturation: .7, vignette: .8, grain: .06 },
+  neon: { key: [-.3, .7, .6], key_color: [1.5, .8, 1.15], rim: [6, 2, -3], rim_color: [.3, .9, 1], ground: '#2a1820', above: '#5a3a58',
+    zenith: '#05030a', horizon: '#120a18', fog: [14, 40], exposure: 1.25, bloom: .9, warmth: .1, contrast: .2, saturation: 1.25, vignette: .8, grain: .25 },
+  lab: { key: [-.35, .85, .4], key_color: [1.05, 1.15, 1.25], rim: [5, 3, -4], rim_color: [.25, .5, .7], ground: '#4a5258', above: '#9aa8b2',
+    zenith: '#1a2228', horizon: '#2a343c', fog: [30, 80], exposure: .85, bloom: .6, contrast: .25, saturation: 1, vignette: .55 },
+  overcast: { sunAt: [160, 30], key_color: [1.2, 1.22, 1.25], rim: [-5, 3, -4], rim_color: [.25, .27, .3], ground: '#3a3a32', above: '#8a9098',
+    zenith: '#6a727c', horizon: '#a8aeb4', fog: [25, 90], exposure: 1, contrast: .15, saturation: .8, vignette: .6, grain: .2 },
   bigtop: { key: [.1, .95, .2], key_color: [1.4, 1.1, .8], rim: [-5, 4, -3], rim_color: [.6, .3, .25], ground: '#1a0c08', above: '#4a2018',
     zenith: '#0a0606', horizon: '#2a120c', fog: [20, 60], studio: .25, sky_reflect: .2, bloom: .9, warmth: .55, contrast: .4, saturation: 1.2, vignette: .95, grain: .05 }
 };
@@ -332,6 +338,162 @@ export const SETS = {
     return { mood: 'studio', extent: 10 };
   },
   // A defence outpost on a grey moon: turrets, dishes, a dome, and the home planet overhead.
+  // Golden grass, post-and-rail fences, a red barn and a windmill turning in the wind.
+  ranch(b, o) {
+    ground(b, '#a89a52', 'cloth');
+    const r = rand(53);
+    place(b, 'barn', [-9, -14]); place(b, 'windmill', [8, -18]);
+    for (const [x, z, f] of [[-6, -4, 0], [0, -4, 0], [6, -4, 0], [9, 0, 90], [-9, 0, 90]]) place(b, 'fence', [x, z], { face: f });
+    for (let i = 0; i < 6; i++) place(b, 'hay', [(r() - .5) * 30, -8 - r() * 14], { face: r() * 180 });
+    for (let i = 0; i < 4; i++) place(b, 'mountain', [-90 + i * 60, -120], { radius: 34, height: 12 + (i % 2) * 9, colour: '#8a7a6a' });
+    for (let i = 0; i < 5; i++) place(b, 'cloud', [-40 + i * 20, 16 + (i % 2) * 3, -60], { scale: 3.4 });
+    return { mood: 'golden', extent: 18 };
+  },
+  // A muddy field below a castle: banners for two sides, smoke, and room for two armies.
+  battlefield(b, o) {
+    ground(b, '#4a4632', 'stone');
+    const r = rand(59);
+    place(b, 'tower', [-22, -48], { height: 14 }); place(b, 'tower', [22, -48], { height: 14 }); place(b, 'wall', [0, -48], { width: 40, height: 8 });
+    for (let i = 0; i < 8; i++) place(b, 'banner', [-14 + (i % 4) * 2.2 + (i > 3 ? 20 : 0), -6 - (i % 2)], { colour: i > 3 ? (o.red || '#a82a2a') : (o.blue || '#2a4ab8'), phase: i });
+    for (let i = 0; i < 16; i++) place(b, 'rock', [(r() - .5) * 60, (r() - .5) * 30], { scale: .3 + r() * .8, colour: '#5a5444' });
+    for (const x of [-18, 16]) place(b, 'smoke', [x, -14], { height: 7, colour: '#6a6a66', rate: .3 });
+    for (let i = 0; i < 4; i++) place(b, 'mountain', [-90 + i * 60, -130], { radius: 34, height: 14, colour: '#5a6058' });
+    return { mood: 'overcast', extent: 22 };
+  },
+  // A clean lab at the moment of discovery: benches of glowing beakers and a ring that hums.
+  lab(b, o) {
+    const n = b.node(null, M());
+    room(b, n, { floor: '#8a9298', wall: '#b8c4ca', width: 16, depth: 12, material: 'enamel', height: 4.4, deep: true });
+    for (let i = -3; i <= 3; i++) b.part(n, 'box', 'matte', '#e8f4ff', [i * 2.2, 4.3, -1], [1.4, .03, 6], undefined, 1.6);
+    place(b, 'collider', [0, -4.6], { radius: 2, colour: o.glow || '#5ad8ff' });
+    for (const x of [-5.5, 5.5]) {
+      place(b, 'table', [x, -1], { width: 3, depth: 1, colour: '#e8ecf0', material: 'enamel' });
+      for (let i = 0; i < 5; i++) place(b, 'beaker', [x - 1.1 + i * .55, .77, -1 + (i % 2) * .2], { colour: ['#5affb4', '#5ad8ff', '#ff6ad8', '#ffd24a'][i % 4], phase: i });
+    }
+    place(b, 'whiteboard', [-7.9, 1.5], { face: 90 }); place(b, 'cabinet', [7.4, -5.6]); place(b, 'monitor', [5.2, .77, -1.3], { screen: '#7affd8' });
+    return { mood: 'lab', extent: 10, marks: { left: [-2, 1.4], right: [2, 1.2], centre: [0, .8] }, obstacles: [[-5.5, -1, 1.6, .6], [5.5, -1, 1.6, .6]] };
+  },
+  // A front room and kitchen: sofa, rug, telly, a table set for tea, and the front door.
+  home(b, o) {
+    const n = b.node(null, M());
+    room(b, n, { floor: '#8a6a4a', wall: o.wall || '#d8cbb0', width: 14, depth: 10, deep: true });
+    for (let i = -6; i <= 6; i++) b.part(n, 'box', 'wood', i % 2 ? '#7a5a3c' : '#8a6a48', [i * 1, .002, 0], [.98, .004, 10]);
+    place(b, 'rug', [-2.5, 0], { width: 3.4, depth: 2.4 }); place(b, 'sofa', [-2.5, -1.6]); place(b, 'tv', [-2.5, 1.9], { face: 180 });
+    place(b, 'counter', [4.5, -4.2], { width: 4, till: false, colour: '#e8e4dc' }); place(b, 'kettle', [3.6, 1.04, -4.2]); place(b, 'fridge', [6.5, -4.6]);
+    place(b, 'table', [4, -.6], { width: 1.4, depth: 1, colour: '#8a5a3a', material: 'wood' });
+    place(b, 'chair', [4, -1.4]); place(b, 'chair', [4, .3], { face: 180 }); place(b, 'teacup', [3.8, .77, -.6]); place(b, 'teacup', [4.3, .77, -.4]);
+    place(b, 'door', [-6.85, 2.5], { face: 90 }); place(b, 'plant', [-6.2, -4.3]); place(b, 'lamp', [-4.4, .02, -1.9]);
+    b.part(n, 'box', 'matte', '#fff4d8', [1, 2.2, -4.88], [2.4, 1.5, .02], undefined, 2.4);
+    return { mood: 'interior', extent: 8, marks: { door: [-6, 2.5], sofa: [-2.5, -1], table: [4, .9], kitchen: [4.5, -3.2] }, obstacles: [[-2.5, -1.6, 1.2, .5], [4, -.6, .8, .6], [4.5, -4.2, 2.1, .45]] };
+  },
+  // A dive bar after eleven: a long bar, bottles lit from below, neon, a pool table, and stools.
+  bar(b, o) {
+    const n = b.node(null, M());
+    room(b, n, { floor: '#241a14', wall: '#3a2a22', width: 16, depth: 11, material: 'wood', deep: true });
+    place(b, 'counter', [0, -2.6], { width: 7, till: false, colour: '#3a2418' }); place(b, 'bottles', [0, -5.2], { width: 6 });
+    for (let i = 0; i < 6; i++) place(b, 'stool', [-3 + i * 1.2, -1.6], { colour: '#7a1a1a' });
+    place(b, 'neon', [-5.5, 2.6, -5.3], { colour: '#ff3aa8' }); place(b, 'neon', [5.5, 2.8, -5.3], { colour: '#3affd8', width: 1.6 });
+    place(b, 'pool-table', [5, 2]); place(b, 'hanging-lamp', [5, 2], { height: 2.3, power: 8 });
+    for (const x of [-2.5, 0, 2.5]) place(b, 'hanging-lamp', [x, -2.4], { height: 2.6, power: 9 });
+    place(b, 'door', [-7.85, 3], { face: 90 }); place(b, 'poster', [-7.9, 2, 0], { face: 90, colour: '#c8822a' });
+    return { mood: 'neon', extent: 8, marks: { bar: [0, -1.4], left: [-1.2, -1.2], right: [1.2, -1.2], pool: [5, 3.8] }, obstacles: [[0, -2.6, 3.6, .45], [5, 2, .8, 1.4]] };
+  },
+  // A fairway to a green: bunkers, a flag, trees down both sides and a cart path.
+  golf(b, o) {
+    const n = b.node(null, M());
+    ground(b, '#3e7a34', 'cloth');
+    b.part(n, 'box', 'cloth', '#5aa048', [0, .003, -10], [14, .006, 60]);
+    b.part(n, 'cylinder', 'cloth', '#7ac060', [0, .006, -30], [7, .006, 6]);
+    place(b, 'golf-flag', [0, -30]); place(b, 'bunker', [-6, -26], { radius: 2.6 }); place(b, 'bunker', [5, -34], { radius: 2 });
+    const r = rand(61);
+    for (let i = 0; i < 18; i++) place(b, 'tree', [(i % 2 ? 1 : -1) * (11 + r() * 8), 10 - i * 4], { style: r() > .4 ? 'round' : 'pine', scale: .9 + r() * .5 });
+    b.part(n, 'box', 'stone', '#b8b0a0', [9, .004, 0], [1.6, .008, 50]);
+    place(b, 'golf-cart', [9, 3]);
+    for (let i = 0; i < 3; i++) place(b, 'cloud', [-30 + i * 28, 18, -70], { scale: 3.6 });
+    return { mood: o.mood || 'noon', extent: 16, marks: { tee: [0, 6], green: [0, -28] } };
+  },
+  // A long straight highway through empty country: lanes, a guardrail, a sign that is no help.
+  highway(b, o) {
+    const n = b.node(null, M());
+    ground(b, o.verge || '#b8a06a', 'stone');
+    b.part(n, 'box', 'stone', '#3a3a3e', [0, .004, 0], [12, .008, 400]);
+    for (let z = -200; z < 200; z += 6) b.part(n, 'box', 'matte', '#f2f0e8', [0, .01, z], [.15, .004, 3]);
+    for (const x of [-5.6, 5.6]) b.part(n, 'box', 'matte', '#f2d24a', [x, .01, 0], [.15, .004, 400]);
+    place(b, 'guardrail', [7, 0], { length: 120 }); place(b, 'road-sign', [8.5, -18], { face: 0 });
+    const r = rand(67);
+    for (let i = 0; i < 6; i++) place(b, 'mesa', [-90 + i * 36 + r() * 10, -110 - r() * 30], { radius: 8 + r() * 6, height: 6 + r() * 8, colour: ['#b8643a', '#a85a36', '#c47848'][i % 3] });
+    for (let i = 0; i < 10; i++) place(b, 'rock', [(r() > .5 ? 1 : -1) * (10 + r() * 30), (r() - .5) * 120], { scale: .4 + r(), colour: '#a8845e' });
+    return { mood: o.mood || 'dusk', extent: 16 };
+  },
+  // Move-in day: a small shared room, bunk beds, a desk, posters, and boxes everywhere.
+  dorm(b, o) {
+    const n = b.node(null, M());
+    room(b, n, { floor: '#9a8a76', wall: '#d8d4c8', width: 12, depth: 10, deep: true });
+    place(b, 'bunk-bed', [-3.6, -4]); place(b, 'desk', [3, -4.3]); place(b, 'chair', [3, -3.5], { face: 180 }); place(b, 'lamp', [3.5, .77, -4.5]);
+    for (const [x, c] of [[-1.5, '#e8a23a'], [0, '#3a8ac8'], [1.4, '#c83a5a']]) place(b, 'poster', [x, 2.2, -4.88], { colour: c });
+    const r = rand(71);
+    for (let i = 0; i < 9; i++) place(b, 'crate', [(r() - .5) * 5, (r() - .2) * 3], { scale: .5 + r() * .3, face: r() * 40 });
+    place(b, 'door', [5.85, 2.4], { face: -90 });
+    b.part(n, 'box', 'matte', '#fff4d8', [-.5, 2.3, -4.88], [1.4, 1.2, .02], undefined, 2.2);
+    return { mood: 'interior', extent: 6, marks: { door: [5, 2.4], bunk: [-2, -1.8], desk: [2.4, -1.8] } };
+  },
+  // A fast-food kitchen behind the counter: grill, fryers, a glowing menu and trays of food.
+  kitchen(b, o) {
+    const n = b.node(null, M());
+    room(b, n, { floor: '#c84a3a', wall: '#f2ece0', width: 14, depth: 10, material: 'enamel', deep: true });
+    for (let i = -6; i <= 6; i++) for (let j = -4; j <= 4; j++) if ((i + j) % 2 === 0) b.part(n, 'box', 'enamel', '#f2ece0', [i, .002, j], [1, .004, 1]);
+    place(b, 'grill', [-3, -4.2]); place(b, 'fryer', [-.8, -4.3]); place(b, 'fryer', [.3, -4.3]);
+    place(b, 'counter', [0, 2.6], { width: 8, colour: '#c8322a' }); place(b, 'menu-board', [0, 3, -4.88], { width: 6 });
+    place(b, 'counter', [4.5, -1], { width: 3, till: false, colour: '#b8bcc2', face: 90 });
+    for (let i = 0; i < 4; i++) { place(b, 'burger', [4.3, 1.04, -2 + i * .6]); place(b, 'fries', [4.7, 1.04, -2 + i * .6]); }
+    place(b, 'fridge', [6.4, -4.5]); place(b, 'bin', [-6, 1]);
+    return { mood: 'office', extent: 8, marks: { grill: [-3, -3.1], fryer: [0, -3.2], pass: [3.6, -1], till: [0, 1.6] }, obstacles: [[0, 2.6, 4, .4], [4.5, -1, .4, 1.5]] };
+  },
+  // An abandoned factory after dark: pillars, broken skylights, puddles and graffiti.
+  factory(b, o) {
+    const n = b.node(null, M());
+    ground(b, '#2a2a28', 'stone', 80);
+    b.part(n, 'box', 'stone', '#4a4640', [0, 4, -12], [30, 8, .4]);
+    for (const s of [-1, 1]) b.part(n, 'box', 'stone', '#44403a', [s * 15, 4, 0], [.4, 8, 24]);
+    const r = rand(73);
+    for (let x = -12; x <= 12; x += 6) for (const z of [-6, 2]) place(b, 'pillar', [x, z], { height: 8, colour: '#5a564e' });
+    for (let i = 0; i < 6; i++) b.part(n, 'box', 'matte', '#b8d0ff', [-12 + i * 5, 8.02, -3 + (i % 2) * 4], [2.6, .02, 2.6], undefined, i % 3 === 1 ? .4 : 2.2);
+    for (let i = 0; i < 7; i++) b.part(n, 'cylinder', 'wet', '#1a1c20', [(r() - .5) * 20, .004, (r() - .5) * 14], [.6 + r() * 1.4, .006, .4 + r()]);
+    for (let i = 0; i < 6; i++) b.part(n, 'box', 'paper', ['#ff3a8a', '#3affd8', '#ffd24a'][i % 3], [-12 + i * 4.5, 1.2 + r() * 1.5, -11.78], [1.5 + r() * 2, .5 + r(), .02], undefined, .4);
+    for (let i = 0; i < 8; i++) place(b, 'crate', [(r() - .5) * 22, (r() - .5) * 14], { face: r() * 90, scale: .7 + r() * .5 });
+    place(b, 'barrel', [6, 5]); place(b, 'ladder', [-14.6, -8], { height: 6 });
+    return { mood: o.mood || 'torch', extent: 12 };
+  },
+  // A football pitch under floodlights: striped turf, white lines, two goals, a raised commentary box.
+  // The stands are left to the play, as a swarm, so a crowd can react.
+  pitch(b, o) {
+    const n = b.node(null, M());
+    ground(b, '#2e5a2a', 'cloth', 300);
+    for (let i = -6; i < 6; i++) b.part(n, 'box', 'cloth', i % 2 ? '#3a7a34' : '#346e30', [0, .002, i * 5 + 2.5], [68, .004, 5]);
+    const line = (x, z, w, d) => b.part(n, 'box', 'matte', '#f4f4ee', [x, .006, z], [w, .004, d], undefined, .3);
+    line(0, -30, 68, .12); line(0, 30, 68, .12); line(-34, 0, .12, 60); line(34, 0, .12, 60); line(0, 0, 68, .12);
+    for (let i = 0; i < 48; i++) { const a = i * PI / 24; b.part(n, 'box', 'matte', '#f4f4ee', [9 * cos(a), .006, 9 * sin(a)], [.12, .004, 1.2], [0, -a, 0], .3); }
+    for (const s of [-1, 1]) { line(0, s * 22, 40, .12); line(-20, s * 26, .12, 8); line(20, s * 26, .12, 8); place(b, 'goal', [0, s * 30], { face: s > 0 ? 180 : 0 }); }
+    place(b, 'commentary-box', [-40, 4], { face: 90 });
+    for (const [x, z] of [[-44, -36], [44, -36], [-44, 36], [44, 36]]) place(b, 'floodlight', [x, z], { face: x > 0 ? -90 : 90 });
+    return { mood: o.mood || 'night', extent: 30, marks: { box: [-40, 4], centre: [0, 0], goal: [0, -28], spot: [0, -19] } };
+  },
+  // A baking tent on a lawn: white canvas, bunting, two rows of benches with ovens behind, the judges' table at the front.
+  tent(b, o) {
+    const n = b.node(null, M());
+    ground(b, '#5e8a3a', 'cloth');
+    b.part(n, 'box', 'cloth', '#d8d0b8', [0, .01, 0], [16, .02, 12]);
+    b.part(n, 'box', 'cloth', '#f4f2ea', [0, 2.6, -6], [16, 5.2, .1]);
+    b.walls.push([-8, -6, 8, -6]);
+    // Open sides and no roof, so a camera never ends up inside the canvas: poles and a valance carry the idea.
+    for (const x of [-8, -4, 0, 4, 8]) for (const z of [-5.9, 5.9]) b.part(n, 'cylinder', 'enamel', '#f4f2ea', [x, 2.6, z], [.07, 5.2, .07]);
+    for (const z of [-5.9, 5.9]) for (let i = 0; i < 32; i++) b.part(n, 'box', 'cloth', i % 2 ? '#f4f2ea' : '#e86a8a', [-7.75 + i * .5, 5, z], [.5, .4, .04]);
+    for (let z = -4; z <= 4; z += 4) place(b, 'bunting', [0, 0, z], { width: 15, height: 4.4 });
+    for (const [x, z] of [[-4, -1.2], [0, -1.2], [4, -1.2]]) { place(b, 'counter', [x, z], { width: 2.4, till: false, colour: '#8ac8e8' }); place(b, 'oven', [x - .6, z - 1.6]); place(b, 'oven', [x + .6, z - 1.6]); }
+    place(b, 'table', [0, 3.6], { width: 2.4, depth: .9, colour: '#e8e0cc', material: 'wood' });
+    for (const x of [-.8, .8]) place(b, 'chair', [x, 4.4], { face: 180 });
+    return { mood: 'interior', extent: 9, marks: { judges: [0, 4.2], front: [0, 2] }, obstacles: [[-4, -1.2, 1.3, .45], [0, -1.2, 1.3, .45], [4, -1.2, 1.3, .45], [0, 3.6, 1.3, .55]] };
+  },
   outpost(b, o) {
     ground(b, '#6a6a6e', 'stone', 300);
     const r = rand(41);
@@ -346,10 +508,13 @@ export const SETS = {
 };
 
 // Four walls with the camera's wall left out: floor, back, left and right, and a ceiling strip.
-function room(b, n, { floor, wall, width, depth, height = 3.6, material = 'paper' }) {
+// `deep` runs the side walls forward past the open side, so a wide lens inside the room never sees out.
+function room(b, n, { floor, wall, width, depth, height = 3.6, material = 'paper', deep = false }) {
   ground(b, floor, 'stone', 60);
   b.part(n, 'box', material, wall, [0, height / 2, -depth / 2], [width, height, .2]);
-  for (const s of [-1, 1]) b.part(n, 'box', material, wall, [s * width / 2, height / 2, 0], [.2, height, depth]);
+  for (const s of [-1, 1]) b.part(n, 'box', material, wall, [s * width / 2, height / 2, deep ? depth / 2 : 0], [.2, height, deep ? depth * 2 : depth]);
+  b.walls.push([-width / 2, -depth / 2, width / 2, -depth / 2]);
+  for (const s of [-1, 1]) b.walls.push([s * width / 2, -depth / 2, s * width / 2, deep ? depth * 1.5 : depth / 2]);
   b.part(n, 'box', 'paper', '#2a2a2a', [0, height + .05, -depth / 2 + .5], [width, .1, 1]);
 }
 

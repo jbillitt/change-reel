@@ -11,7 +11,7 @@ import { frame } from './native-frames.mjs';
 import { world } from './native-world.mjs';
 import { wardrobe } from './native-cast.mjs';
 import { musicWindow } from './motion.js';
-import { backdrop, cueTime, shotPlan } from './direction.mjs';
+import { backdrop, shotPlan } from './direction.mjs';
 import { FILM, hasFilm } from './setup.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -108,36 +108,16 @@ export function prepare() {
   if (!hasFilm()) throw Error('Build or update the native renderer first: node setup.mjs');
 }
 
-// A portable, non-executable alternative to authoring a browser sub-composition.
-function layers(p, items, time) {
-  for (const item of items) {
-    const { type, args, start = 0, end = Infinity, from = [0, 0, 1, 1], to = from, duration = .6 } = item;
-    if (time < start || time >= end) continue;
-    if (!['rect', 'circle', 'line', 'poly', 'text'].includes(type)) throw Error(`Unknown layer ${type}`);
-    const u = 1 - (1 - clamp((time - start) / duration)) ** 4;
-    const [x, y, s, a] = from.map((v, i) => v + (to[i] - v) * u);
-    p.group(x, y, s, a, () => p[type](...args));
-  }
-}
-
-export function compose(spec, bed, fps, look, genres) {
+export function compose(spec, bed, fps, look) {
   spec.look = look;
   const worlds = [], stages = new Map(), plans = new Map();
   const castSeed = spec.seed ?? spec.pr ?? spec.title;
   const costumes = wardrobe(spec.scenes.flatMap(sc => sc.world?.play?.cast || []), castSeed);
   let direction = seed(spec.music?.seed ?? spec.seed ?? spec.pr ?? spec.title);
-  if (spec.tone === 'humour') {
-    spec.humour ||= {};
-    spec.humour.genre ??= genres[seed('humour:' + (spec.seed ?? spec.pr ?? spec.title)) % genres.length];
-  }
   for (const sc of spec.scenes) {
     sc.beats = musicWindow(bed, sc.vstart, sc.vend);
-    for (const item of sc.layers || []) {
-      if (item.start != null) item.start = cueTime(sc, item.start);
-      if (item.end != null) item.end = cueTime(sc, item.end);
-    }
     plans.set(sc, shotPlan(sc, spec, direction + plans.size));
-    if (sc.native === 'bells' || sc.world) {
+    if (sc.world?.play) {
       const stage = world(sc, { duration: sc.vend - sc.vstart, beats: sc.beats, direction: direction++, castSeed, costumes, fps, look });
       stages.set(sc, { ...stage, index: worlds.push(stage.meshes) - 1 });
     }
@@ -156,8 +136,7 @@ export function compose(spec, bed, fps, look, genres) {
     const subject = draw => p.group((1 - zoom) * x, (1 - zoom) * y, zoom, 1, draw);
     if (sc.type !== 'frame') {
       backdrop(p, look);
-      subject(() => builtins.scene(p, sc, t, spec));
-      if (sc.heading) p.text(sc.heading, 92, 48, 61, ink, { weight: 'bold', maxWidth: sc.humour ? 1070 : 1480 });
+      subject(() => builtins.scene(p, sc, t));
       if (look === 'terminal') for (let row = 0; row < 1080; row += 6) p.rect(0, row, 1920, 1, '#030e0655');
     } else {
       const stage = stages.get(sc);
@@ -167,10 +146,8 @@ export function compose(spec, bed, fps, look, genres) {
       }
       subject(() => {
         if ((sc.native && !stage) || sc.blocks?.length) frame(p, sc, t, spec);
-        if (sc.layers) layers(p, sc.layers, t - sc.vstart);
       });
     }
-    if (spec.tone === 'humour') builtins.humour(p, sc, t, spec);
     if (spec.chapters !== false) {
       const w = 1920 / spec.scenes.length;
       spec.scenes.forEach((s, i) => {
@@ -194,12 +171,12 @@ export function compose(spec, bed, fps, look, genres) {
 
 const BT709 = ['-color_range', 'tv', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709'];
 
-export async function render({ spec, bed, look, genres, proj, out, total, clips, snapAt, run, env }) {
+export async function render({ spec, bed, look, proj, out, total, clips, snapAt, run, env }) {
   const fps = Number(process.env.REEL_FPS || 30);
   if (!Number.isInteger(fps) || fps < 1 || fps > 120) throw Error('REEL_FPS must be 1-120');
   const times = snapAt ? snapAt.split(',').map(Number) : Array.from({ length: Math.ceil(total * fps) }, (_, i) => i / fps);
   if (times.some(t => !Number.isFinite(t) || t < 0 || t >= total)) throw Error(`Snapshot times must be in [0, ${total})`);
-  const film = compose(spec, bed, fps, look, genres);
+  const film = compose(spec, bed, fps, look);
   const fonts = ['latin', 'latin-ext'].flatMap(set => [`@fontsource-variable/archivo/files/archivo-${set}-wdth-normal.woff2`,
     `@fontsource/jetbrains-mono/files/jetbrains-mono-${set}-500-normal.woff2`, `@fontsource/caveat/files/caveat-${set}-600-normal.woff2`])
     .map(name => join(here, 'node_modules', name));

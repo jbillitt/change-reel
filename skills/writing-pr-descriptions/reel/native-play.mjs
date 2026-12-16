@@ -282,7 +282,7 @@ export function play(sc, clock) {
     let pos = start, face = rad(s.face || 0);
     e.start = start; e.face0 = face;
     e.speech = (sc.lines || []).filter(l => l.who === e.id).map(l => speechTrack(l, sc.vstart));
-    e.segs = []; e.turns = []; e.keys = { scale: [], y: [], fall: [], roll: [], hinge: [], glow: [], power: [], sit: [], spin: [], squash: [] }; e.gestures = []; e.looks = []; e.carries = [];
+    e.segs = []; e.turns = []; e.keys = { scale: [], y: [], fall: [], roll: [], hinge: [], glow: [], power: [], sit: [], spin: [], squash: [], bob: [] }; e.gestures = []; e.looks = []; e.carries = [];
     const key = (ch, at, to, dur, ease = 'smooth') => e.keys[ch].push({ at, to, dur, ease });
     if (e.appearAt != null) {
       key('scale', -1, 0, 0);
@@ -313,6 +313,7 @@ export function play(sc, clock) {
       }
       else if (d === 'open') key('hinge', a.at, a.to ?? 1, a.for ?? .9);
       else if (d === 'close') key('hinge', a.at, 0, a.for ?? .5);
+      else if (e.spec.kind === 'swarm' && (d === 'cheer' || d === 'hush')) key('bob', a.at, d === 'cheer' ? a.to ?? .35 : 0, a.for ?? (d === 'cheer' ? .4 : .8));
       else if (d === 'pop' || d === 'show') key('scale', a.at, a.to ?? 1, d === 'pop' ? a.for ?? .35 : 0, d === 'pop' ? 'back' : 'linear');
       else if (d === 'vanish' || d === 'hide') key('scale', a.at, 0, d === 'vanish' ? a.for ?? .3 : 0, 'snap');
       else if (d === 'grow' || d === 'shrink') key('scale', a.at, a.to ?? (d === 'grow' ? 2 : .5), a.for ?? .8, a.ease || 'back');
@@ -347,6 +348,10 @@ export function play(sc, clock) {
       let last;
       (sc.lines || []).forEach((l, i) => {
         if (!l.who || l.who === e.id || !entities.has(l.who)) return;
+        // Out of earshot (a commentary box over a pitch), nobody turns to listen. Marks, not live positions:
+        // the speaker may not be compiled yet.
+        const there = entities.get(l.who).spec.at, here = s.at;
+        if (there && here && hypot(there[0] - here[0], there.at(-1) - here.at(-1)) > (P.earshot ?? 12)) return;
         const from = l.start - sc.vstart, a = from + .12 + .3 * hash(e.id, i + 11);
         const held = authored.findLast(x => x.at <= a);
         if (held && held.target != null && !(held.until <= a)) return;
@@ -532,6 +537,15 @@ export function play(sc, clock) {
     } else {
       const kind = e.spec.kind;
       if (!PROPS[kind]) throw Error(`Unknown prop "${kind}"; use ${Object.keys(PROPS).join(', ')}`);
+      if (kind === 'swarm' && e.spec.appear) {
+        // Members arrive between two cues; an exponential curve doubles them at a steady rate.
+        const a = cue(e.spec.appear.at, 0), z = cue(e.spec.appear.until, a + 2), n = e.spec.members;
+        e.spec.shown = t => {
+          const u = clamp((t - a) / max(1e-3, z - a));
+          return e.spec.appear.curve === 'linear' ? u * n : e.spec.appear.curve === 'smooth' ? smooth(u) * n : u <= 0 ? 0 : Math.pow(n + 1, u) - 1;
+        };
+      }
+      if (kind === 'swarm') e.spec.bobAt = t => keyed(e.keys.bob, t, e.spec.bob ?? 0);
       e.height = PROPS[kind](b, root, { ...e.spec, id: e.id, hinge: t => st(t).hinge, spin: t => st(t).spin, flame: t => st(t).power, on: t => st(t).power || (e.spec.power == null ? 1 : 0), time: t => t * (e.spec.rate ?? 1) });
     }
     if (!e.isActor) e.height *= e.spec.scale ?? 1;
@@ -708,6 +722,11 @@ export function play(sc, clock) {
   const warn = (t, reason) => {
     if (warnings.size < 12 && !warnings.has(reason)) warnings.set(reason, `${sc.id} +${t.toFixed(2)}s: ${reason}`);
   };
+  // Does the line from (ax, az) to (bx, bz) cross the wall segment w?
+  const crosses = (ax, az, bx, bz, [cx, cz, dx, dz]) => {
+    const side = (px, pz, qx, qz, rx, rz) => (qx - px) * (rz - pz) - (qz - pz) * (rx - px);
+    return side(ax, az, bx, bz, cx, cz) * side(ax, az, bx, bz, dx, dz) < 0 && side(cx, cz, dx, dz, ax, az) * side(cx, cz, dx, dz, bx, bz) < 0;
+  };
   function rehearse(s, record) {
     let penalty = 0;
     const named = Array.isArray(s.on) ? s.on : [s.on];
@@ -743,7 +762,10 @@ export function play(sc, clock) {
           else if (s.pov !== e.id && s.ots !== e.id && !subjects.has(e.id) && level && near < .7 * scale && depth > 0 && abs(u) < 16/9 + r)
             warn(t, `${e.id} is against the lens in shot ${s.i + 1}`);
         }
-        if (focus && (depth < .08 || abs(u) + r > 16/9 || abs(v) + r > 1 - 2 * bars)) {
+        if (focus && depth > 0 && b.walls.some(w => crosses(eye[0], eye[2], x, z, w))) {
+          penalty += 4;
+          if (record) warn(t, `a wall stands between the camera and ${e.id} in shot ${s.i + 1}`);
+        } else if (focus && (depth < .08 || abs(u) + r > 16/9 || abs(v) + r > 1 - 2 * bars)) {
           penalty += 4;
           if (record && s.size !== 'extreme-close' && s.size !== 'insert') warn(t, `${e.id} face may be out of frame`);
         } else if (record && focus && captioned && v < CAPTION_LINE) warn(t, `${e.id} face is under the captions`);
@@ -812,12 +834,15 @@ export function play(sc, clock) {
   for (const [index, s] of shots.entries()) {
     if (!cast.length) break;
     const previous = shots[index - 1];
-    if (auto && s.side == null && !s.from && !s.ots && !s.pov && !s.move && s.cut !== false) {
+    if (lint && s.side == null && !s.from && !s.ots && !s.pov && !s.move && s.cut !== false) {
       let best = 0, cost = Infinity;
-      for (const side of [0, -18, 18, -35, 35]) {
+      // A pair can be shot from either side of the line between them: when the near side is blocked
+      // (a back wall, a tower), the far side wins, at a small cost so the near side stays the default.
+      const pair = Array.isArray(s.on) && s.on.length > 1 && typeof s.on[0] !== 'number';
+      for (const side of pair ? [0, -18, 18, -35, 35, 180, 162, -162] : [0, -18, 18, -35, 35]) {
         s.side = side;
         memo.clear();
-        const value = rehearse(s, false) + abs(side) * .002 + (crossing(previous, s) ? 2 : 0);
+        const value = rehearse(s, false) + min(abs(side), 360 - abs(side)) * .002 + (abs(side) > 90 ? .5 : 0) + (crossing(previous, s) ? 2 : 0);
         if (value < cost) { cost = value; best = side; }
         if (!cost) break;
       }
@@ -905,6 +930,13 @@ const hexRGB = c => c.slice(1).match(/../g).map(n => parseInt(n, 16) / 255);
 // pose(state, seconds since start, envelope 0-1, action, entity)
 const osc = (tau, hz) => sin(tau * hz * 2 * PI);
 export const GESTURES = {
+  // Stage combat and big physical beats. The sword (or whatever is held) is in the right hand.
+  lunge: { dur: .8, attack: .1, pose: (s, u, e) => { const k = sin(clamp(u / .75) * PI) * e; s.armR = mixv(s.armR, [1.6, .05, 0], e); s.lean += .38 * k; s.crouch += .14 * k; s.legL += .7 * k; s.kneeL += .5 * k; s.legR -= .45 * k; s.twist -= .25 * k; } },
+  parry: { dur: .6, attack: .06, pose: (s, u, e) => { s.armR = mixv(s.armR, [2.2, .7, .5], e); s.lean -= .12 * e; s.crouch += .06 * e; } },
+  swing: { dur: .9, attack: .08, pose: (s, u, e) => { const k = smooth(clamp((u - .15) / .45)); s.armR = mixv(s.armR, [lerp(2.9, .7, k), lerp(.3, -.2, k), 0], e); s.lean += lerp(-.15, .3, k) * e; s.twist += lerp(.35, -.35, k) * e; } },
+  kick: { dur: .7, attack: .05, pose: (s, u, e) => { const k = sin(clamp(u / .6) * PI) * e; s.legR -= 1.3 * k; s.lean -= .22 * k; s.armL = mixv(s.armL, [.4, .9, 0], k); s.armR = mixv(s.armR, [.4, .9, 0], k); } },
+  kneel: { dur: 2.4, attack: .35, pose: (s, u, e) => { s.crouch += .38 * e; s.legL += 1.5 * e; s.kneeL += 1.6 * e; s.legR -= .1 * e; s.kneeR += 1.5 * e; s.head[1] -= .1 * e; } },
+  stagger: { dur: 1.2, attack: .05, pose: (s, u, e) => { s.lean -= (.25 + .12 * osc(u, 2.2)) * e; s.sway += .2 * e * osc(u, 1.6); s.armL = mixv(s.armL, [.6, .6, 0], e); s.armR = mixv(s.armR, [.6, .6, 0], e); s.head[1] -= .15 * e; } },
   sceptical: { dur: 1.4, pose: (s, u, e) => { s.doubt = e; s.head[2] += .12 * e; s.head[1] += .075 * e; } },
   startled: { dur: .85, attack: .07, pose: (s, u, e) => { s.surprise = e; s.mouth = max(s.mouth, .65 * e); s.head[1] -= .1 * e; } },
   wave: { dur: 1.6, bend: [.14, .95], pose: (s, u, e) => { s.armR = mixv(s.armR, [.25, 2.55 + .3 * osc(u, 2.2), 0], e); s.head[2] += .08 * e; } },

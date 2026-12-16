@@ -461,7 +461,7 @@ fn composite(mut a: Pixmap, b: Pixmap, kind: &str, p: f32) -> Pixmap {
 
 fn main() -> Result<()> {
     if std::env::args_os().nth(1).as_deref() == Some(std::ffi::OsStr::new("--scene-api")) {
-        println!("3");
+        println!("4");
         return Ok(());
     }
     let mut lines = io::stdin().lock().lines();

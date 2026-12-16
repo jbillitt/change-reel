@@ -1,6 +1,6 @@
 // The sorting-office diorama. All cues and motion are functions of absolute time,
 // so a seek (including one into the middle of a transition) needs no preroll.
-const paper = '#fbf6ea', ink = '#2b1c12', gold = '#f2c230', felt = '#2f5b55', red = '#b3261e';
+const paper = '#fbf6ea', ink = '#2b1c12', felt = '#2f5b55', red = '#b3261e';
 const bold = { weight: 'bold' }, center = { ...bold, align: 'center' };
 const clamp = x => Math.max(0, Math.min(1, x));
 const progress = (t, start, length) => clamp((t - start) / length);
@@ -49,62 +49,6 @@ function stamp(p, x, y, a, draw) {
   if (a > 0) p.group(x, y, scale, a, draw);
 }
 
-function envelope(p, sticker, strike, small = false) {
-  p.rect(8, 20, 520, 330, '#00000048', 14);
-  p.rect(0, 0, 520, 330, '#c9b79a', 14);
-  p.rect(3, 3, 514, 324, paper, 12);
-  for (const x of [8, 512]) p.line(x, 14, 260, 186, 4, '#c9b79a');
-  p.rect(398, 30, 86, 100, '#d63a2e');
-  p.circle(441, 80, 27, paper);
-  p.circle(441, 80, 23, '#d63a2e');
-  if (small) p.text('RESIZE · Media BFF', 32, 216, 51, ink, { ...bold, maxWidth: 460 });
-  else {
-    p.text('RESIZE', 44, 210, 43, ink, bold);
-    p.text('Media BFF', 44, 265, 32, ink);
-    if (strike) p.line(40, 286, 40 + 183 * strike, 283, 6, red);
-  }
-  stamp(p, 218, 12, sticker, () => {
-    p.rect(-199, -61, 404, 142, '#00000036', 8);
-    p.rect(-202, -71, 404, 142, gold, 8);
-    p.text('FORWARD TO', -175, -57, small ? 34 : 24, ink, bold);
-    p.text('rust-resizer', -175, -16, 55, ink, { ...bold, maxWidth: 351 });
-  });
-}
-
-function bookend(p, sc, t, spec) {
-  const closing = sc.native === 'close', u = t - sc.vstart;
-  wall(p, closing ? 1350 : 640, closing ? 0 : 744);
-  p.group(0, 0, 1, closing ? move(sc.vend - t, .05, .6) : 1, () => {
-    const a = rise(u, .05, .9), hit = rise(u, 1.35, .3);
-    const knock = closing ? 0 : 14 * (rise(u, 1.45, .08) - rise(u, 1.53, .3));
-    p.group(1140 - knock, (closing ? 320 : 408) + 160 * (1 - a), 1.05 + .1 * a, a, () =>
-      envelope(p, closing ? 1 : hit, closing ? 1 : rise(u, 1.05, .35)));
-    const times = closing ? [.15, .27, .6, .72, .84] : [.25, .38, 1, 1.12, 1.24];
-    ['Same', 'resize.', 'A', 'new', 'route.'].forEach((word, i) => {
-      const r = rise(u, times[i], .7);
-      p.group([92, 493, 92, 224, 532][i], (i < 2 ? 216 : 367) + 110 * (1 - r), 1, r, () =>
-        p.text(word, 0, 0, 138, i < 2 ? paper : gold, { ...bold, maxWidth: [374, 395, 114, 290, 446][i] }));
-    });
-    if (closing) {
-      const sub = rise(u, 1.15), start = rise(u, 1.4);
-      p.group(96, 567 + 18 * (1 - sub), 1, sub, () =>
-        p.text('Flag off: the old address, unchanged.', 0, 0, 42, '#e8d8bf'));
-      p.group(96, 687 + 30 * (1 - start), 1, start, () => {
-        p.rect(0, 10, 815, 116, '#00000044', 6);
-        p.rect(0, 0, 815, 116, paper, 6);
-        p.text('START HERE', 28, 16, 21, '#7a5a3c', bold);
-        p.text('resizeOrCropImage.sagas.ts', 28, 53, 32, ink, { mono: true, maxWidth: 760 });
-      });
-    } else {
-      const k = rise(u, .15);
-      p.group(76 + 20 * k, 156, 1, k, () => p.text(`${spec.pr || spec.title}  ·  RESIZE`, 0, 0, 29, '#e8c79a', bold));
-      const drift = u / (sc.vend - sc.vstart);
-      for (let i = 0; i < 26; i++) p.circle(980 + i * 137 % 790 + (i % 3 - 1) * 14 * drift,
-        260 + i * 89 % 420 - (30 + i % 7 * 6) * drift, 1 + i % 3, '#ffe6be66');
-    }
-  });
-}
-
 function check(p, sc, t, look) {
   const k = kit(p, look);
   wall(p, 960, 330, k);
@@ -144,17 +88,6 @@ function wrap(text, width) {
   return lines;
 }
 
-function station(p, [x, y], name, subtitle, draw) {
-  p.group(x, y, 1, 1, () => {
-    p.rect(-130, -12, 270, 102, '#00000044', 30);
-    draw();
-    p.rect(-132, 6, 264, 75, '#c9b79a', 7);
-    p.rect(-132, 0, 264, 75, paper, 7);
-    p.text(name, 0, 5, 32, ink, { ...center, maxWidth: 249 });
-    p.text(subtitle, 0, 45, 19, '#7a5a3c', center);
-  });
-}
-
 // Share the same quadratic path between each road and its travelling mail.
 function path([x, y], [u, v], bend) {
   return a => [x + (u - x) * a, y + (v - y) * a + 4 * bend * a * (1 - a)];
@@ -167,84 +100,6 @@ function road(p, route, fraction = 1, color = '#c9a978') {
     p.circle(...to, 22.5, color);
   }
   for (let i = 0; i + .5 < fraction * 16; i++) p.line(...route(i / 16), ...route((i + .5) / 16), 3, '#916d42');
-}
-
-function letter(p, sc, t) {
-  const at = (i, w, f) => cue(sc, i, w, f);
-  const saves = at(0, 'saves', .18), bff = at(0, 'bff', .55), resized = at(0, 'resized', .92);
-  const flag = at(1, 'flag', .28), on = at(1, 'on', .4), api = at(1, 'rust-resizer', .8);
-  const calls = at(1, 'calls', .69), instead = at(1, 'instead', .9);
-  const replies = at(2, 'replies', .07), fills = at(2, 'fills', .6);
-  const post = [260, 795], sorting = [818, 742], old = [495, 417], archive = [1070, 270], office = [1570, 573];
-  const incoming = path(post, sorting, -46), previous = path(sorting, old, 34), file = path(old, archive, -33);
-  const next = path(sorting, office, 26), destination = path(office, archive, -40);
-  const focus = move(t, at(1, 'resize', .2) - .2, .8) - move(t, at(1, 'saga', .6), .8);
-  const returned = move(t, fills - .6, 1), settle = 1 - rise(t, sc.vstart, 1.6);
-  const zoom = 1 + .05 * settle + .21 * focus + .35 * returned;
-  wall(p, 540, 205);
-  p.group(-110 * focus - 48 * settle + 165 * returned, -155 * focus - 15 * settle - 279 * returned, zoom, 1, () => {
-    road(p, incoming);
-    const build = rise(t, api - .3, .7);
-    p.group(0, 0, 1, 1 - .45 * rise(t, api + .2), () => {
-      road(p, previous);
-      road(p, file);
-      station(p, old, 'Media BFF', 'OLD ADDRESS', () => {
-        p.rect(-96, -137, 192, 137, '#a24b33');
-        p.poly([[-111, -134], [0, -201], [111, -134]], '#6b3a2a');
-        for (const x of [-74, 34]) p.rect(x, -110, 40, 44, '#f2d79a');
-        p.rect(-22, -76, 44, 76, ink, 3);
-      });
-    });
-    road(p, next, move(t, api - .1, .7), '#f0cc89');
-    road(p, destination, move(t, api + .3, .7), '#f0cc89');
-    station(p, archive, 'Media store', 'THE ARCHIVE', () => {
-      p.rect(-110, -133, 220, 133, '#d9cdb4');
-      p.poly([[-120, -130], [0, -186], [120, -130]], '#b7a782');
-      for (const x of [-88, -38, 16, 66]) p.rect(x, -112, 22, 102, '#a8987a');
-    });
-    p.group(0, 35 * (1 - build), 1, build, () => station(p, office, 'rust-resizer', 'NEW ADDRESS', () => {
-      p.rect(-92, -240, 184, 240, '#2e5d63');
-      for (let i = 0; i < 15; i++) p.rect(-89 + i % 3 * 60, -231 + Math.floor(i / 3) * 47,
-        57, 44, i % 3 === 0 ? '#9fd3d0' : '#63a3a7');
-    }));
-    station(p, post, 'media-ui', 'RESIZE SAGA', () => {
-      p.rect(-52, -194, 104, 194, red, 10);
-      p.rect(-49, -194, 79, 187, '#d63a2e', 10);
-      p.rect(-56, -211, 112, 37, '#e2554a', 18);
-      p.rect(-34, -154, 68, 10, ink, 5);
-      p.rect(-24, -112, 48, 34, paper, 4);
-    });
-    station(p, sorting, 'resize flag', t < on ? 'OFF' : 'ON', () => {
-      p.rect(-6, -165, 12, 165, ink);
-      const angle = .7 * rise(t, on, .35);
-      p.line(0, -155, 83 * Math.cos(angle), -155 + 83 * Math.sin(angle), 22, gold);
-      p.circle(0, -155, 13, ink);
-    });
-    const travel = (route, a) => a < .43 ? incoming(a / .43) : route((a - .43) / .57);
-    const fresh = t >= flag;
-    let position = travel(previous, move(t, saves, Math.max(.1, bff + .3 - saves)));
-    if (t > resized + .45) position = file(move(t, resized + .45, .9));
-    if (fresh) position = travel(next, move(t, calls, Math.max(.1, instead + .3 - calls)));
-    const opacity = fresh ? rise(t, on + .1, .2) * (1 - rise(t, replies - .1, .25))
-      : rise(t, sc.vstart + .1, .3) * (1 - rise(t, flag - .15, .15));
-    p.group(position[0] - 125, position[1] - 165, .48, opacity, () => {
-      envelope(p, fresh ? rise(t, on + .25, .22) : 0, 0, true);
-      if (!fresh) stamp(p, 248, 120, rise(t, resized, .22), () => {
-        p.rect(-208, -47, 416, 94, red, 6);
-        p.rect(-201, -40, 402, 80, paper);
-        p.text('status: RESIZED', 0, -28, 48, red, center);
-      });
-    });
-    if (t >= replies) {
-      const [x, y] = travel(next, 1 - move(t, replies, Math.max(.1, fills - replies - .1)));
-      p.rect(x - 126, y - 156, 252, 145, paper, 7);
-      p.text('200 { }', x, y - 140, 41, ink, { ...center, mono: true });
-      p.line(x - 100, y - 80, x + 100, y - 80, 2, '#c9b79a');
-      p.group(x, y - 70, 1, rise(t, fills + .1, .4), () => p.text('+ id, status', 0, 0, 31, felt, center));
-    }
-  });
-  p.group(1834, 60, 1, rise(t, sc.vstart + .2) * (1 - rise(t, flag - .4)), () =>
-    p.text('FIG. 1  ·  THE RESIZE, AS A LETTER', 0, 0, 25, '#e8c79a', { align: 'right' }));
 }
 
 // Longest common subsequence, keeping indentation significant. Compute once
@@ -412,19 +267,10 @@ const blocks = new Set(['code-diff', 'code-morph', 'code-typing', 'code-highligh
 
 export function frame(p, sc, t, spec = {}) {
   switch (sc.native) {
-    case 'open': case 'close': bookend(p, sc, t, spec); break;
-    case 'letter': letter(p, sc, t); break;
     case 'check': check(p, sc, t, spec.look); break;
     case 'code': board(p, sc, t, spec.look); break;
-    case 'bells':
-      // The native world pass paints bells; only composite its code overlays.
-      if (!sc.blocks?.length) throw new Error('Render bells through the native world pass');
-      break;
     case undefined:
-      if (sc.blocks?.length) {
-        if (!sc.world) p.rect(0, 0, 1920, 1080, p.theme.bg);
-        break;
-      }
+      if (sc.world?.play) break;
       throw new Error(`Frame "${sc.id}" has nothing to draw`);
     default: throw new Error(`Unknown native frame "${sc.native}"`);
   }
