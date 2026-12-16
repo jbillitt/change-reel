@@ -101,7 +101,61 @@ export const WORLDS = [
   { id: 'beehive', world: 'A beehive and its frames', kind: 'custom', fits: ['fanout', 'queue', 'cache'], map: 'bees are workers; frames are stores' },
   { id: 'signal-box', world: 'A railway signal box', kind: 'custom', fits: ['reroute', 'permission', 'order'], map: 'levers set routes; interlocks stop conflicts' },
   { id: 'map-detour', world: 'A paper map with a detour drawn on', kind: 'custom', fits: ['reroute', 'migrate'], map: 'the pencil line is the new path' },
+  { id: 'pit-stop', world: 'A motorsport pit-stop garage', kind: 'custom', bold: true, fits: ['perf', 'order', 'fanout', 'retry'], tags: ['perf', 'ci', 'infra'], sets: ['forecourt', 'street'], map: 'the car is the request; crew stations are parallel steps; shaving a second is the win' },
+  { id: 'control-tower', world: 'An air-traffic control tower at dusk', kind: 'custom', bold: true, fits: ['reroute', 'queue', 'ratelimit', 'observe', 'order'], tags: ['infra', 'api', 'routing', 'queue'], sets: ['rooftop', 'outpost', 'city'], map: 'flights are requests; holding stacks are queues; the runway slot is the rate limit' },
+  { id: 'sonar-room', world: 'A deep-sea submarine sonar room', kind: 'custom', bold: true, fits: ['observe', 'errors', 'validate', 'gate'], tags: ['observability', 'security', 'hotfix'], sets: ['vault', 'interrogation', 'outpost'], map: 'pings are probes; the bearing is the trace; a false echo is the caught anomaly' },
+  { id: 'clockwork-observatory', world: 'A brass clockwork observatory dome', kind: 'custom', bold: true, fits: ['order', 'refactor', 'perf', 'config'], tags: ['refactor', 'perf', 'config'], sets: ['castle', 'outpost', 'stage'], map: 'gears are internal modules; the dome opens to the same sky with half the friction' },
+  { id: 'customs-xray', world: 'A customs X-ray inspection bay', kind: 'custom', bold: true, fits: ['validate', 'permission', 'errors', 'add-field'], tags: ['auth', 'security', 'api'], sets: ['interrogation', 'shop', 'office'], map: 'luggage is the payload; the X-ray checks the contract; contraband goes to the side table' },
+  { id: 'fly-tower', world: 'A theatre backstage fly-tower swapping scenery', kind: 'custom', bold: true, fits: ['ui-state', 'gate', 'migrate', 'refactor'], tags: ['ui', 'frontend', 'feature'], sets: ['stage', 'bigtop'], map: 'backdrops are UI states; counterweights are state transitions; the audience only sees the clean swap' },
+  { id: 'laser-vault', world: 'A museum vault with laser tripwires', kind: 'custom', bold: true, fits: ['permission', 'gate', 'validate', 'idempotent'], tags: ['auth', 'security', 'billing'], sets: ['vault', 'interrogation'], map: 'beams are auth checks; the keycard disables only its own corridor; touching the wrong beam trips the lock' },
+  { id: 'alpine-cablecar', world: 'An alpine cable-car station in fog', kind: 'custom', bold: true, fits: ['queue', 'retry', 'reroute', 'ratelimit'], tags: ['infra', 'queue', 'hotfix'], sets: ['rooftop', 'outpost', 'meadow'], map: 'cabins are batches; the haul rope is the worker; a stalled cabin retries without dropping riders' },
+  { id: 'rube-goldberg', world: 'A chain-reaction workshop bench', kind: 'custom', bold: true, fits: ['order', 'fanout', 'refactor', 'remove'], tags: ['refactor', 'delete', 'cleanup'], sets: ['ruin', 'photo', 'stage'], map: 'the marble is the event; removing three rickety ramps lands it in the cup directly' },
+  { id: 'printing-press', world: 'A midnight newspaper printing press', kind: 'custom', bold: true, fits: ['fanout', 'translate', 'add-field', 'perf'], tags: ['data', 'api', 'docs'], sets: ['office', 'street', 'stage'], map: 'the lead plate is the schema; one edit updates every edition rolling off the belt' },
+  { id: 'watchmaker-bench', world: 'A watchmaker\'s loupe and escapement', kind: 'custom', bold: true, fits: ['perf', 'refactor', 'remove', 'deps'], tags: ['perf', 'refactor', 'deps'], sets: ['photo', 'interrogation', 'shop'], map: 'the worn jewel is the bottleneck; replacing one tiny wheel steadies every tick' },
+  { id: 'canal-lock', world: 'A stepped canal lock raising a barge', kind: 'custom', bold: true, fits: ['order', 'gate', 'ratelimit', 'queue'], tags: ['db', 'migration', 'queue'], sets: ['meadow', 'city', 'street'], map: 'gates open strictly in sequence; water equalises before the barge moves to the next tier' },
+  { id: 'lighthouse-lens', world: 'A Fresnel lighthouse lantern room', kind: 'custom', bold: true, fits: ['observe', 'errors', 'reroute', 'config'], tags: ['observability', 'config', 'hotfix'], sets: ['rooftop', 'outpost', 'castle'], map: 'the rotating beam is telemetry; adding a coloured sector warns ships before they hit the shoal' },
+  { id: 'auction-vault', world: 'An art-storage vault with numbered crates', kind: 'custom', bold: true, fits: ['cache', 'idempotent', 'migrate', 'permission'], tags: ['db', 'cache', 'billing'], sets: ['vault', 'courtroom'], map: 'crates are cached records; the manifest number guarantees the same piece comes out once' },
+  { id: 'foley-studio', world: 'A cinema foley studio syncing sound to picture', kind: 'custom', bold: true, fits: ['translate', 'observe', 'ui-state', 'order'], tags: ['ui', 'api', 'media'], sets: ['photo', 'stage', 'office'], map: 'the screen is the source event; the foley prop translates it into the format downstream expects' },
+  { id: 'signal-ship', world: 'A harbour pilot boat guiding a freighter', kind: 'custom', bold: true, fits: ['reroute', 'migrate', 'permission', 'retry'], tags: ['routing', 'migration', 'infra'], sets: ['rooftop', 'city', 'meadow'], map: 'the freighter is legacy traffic; the pilot boat steers it into the new channel without stopping the engines' },
+  { id: 'demolition-site', world: 'A controlled demolition with blast shields', kind: 'custom', bold: true, fits: ['remove', 'migrate', 'refactor'], tags: ['delete', 'cleanup', 'migration'], sets: ['ruin', 'city', 'forecourt'], map: 'the condemned wing is dead code; shields keep every neighbour untouched as it comes down' },
+  { id: 'chemist-bench', world: 'An apothecary mixing and testing vials', kind: 'custom', bold: true, fits: ['validate', 'translate', 'errors', 'deps'], tags: ['data', 'api', 'deps'], sets: ['shop', 'interrogation', 'photo'], map: 'reagents are inputs; the litmus strip refuses a bad batch before it reaches the bottle' },
+  { id: 'radio-telescope', world: 'A desert array of radio dishes turning in unison', kind: 'custom', bold: true, fits: ['fanout', 'observe', 'config', 'cache'], tags: ['infra', 'observability', 'data'], sets: ['desert', 'outpost', 'space'], map: 'one command slews every dish together; the combined signal resolves what one dish missed' },
+  { id: 'pneumatic-tubes', world: 'A department store pneumatic cash-tube desk', kind: 'custom', bold: true, fits: ['reroute', 'queue', 'cache', 'idempotent'], tags: ['billing', 'payments', 'api'], sets: ['shop', 'office', 'vault'], map: 'brass canisters are requests; switching the brass manifold sends receipts straight to the new ledger' },
 ];
+
+// Sets that suit the everyday worlds, and the domain tags their patterns imply, so every world
+// takes part in set and tag matching, not only the bold ones that carry their own.
+const HOME_SETS = {
+  'coffee-stand': ['shop', 'street'], 'shopping-basket': ['shop', 'photo'], pan: ['shop', 'photo'], 'card-stand': ['shop', 'photo'],
+  'railway-points': ['meadow', 'desert'], 'falling-blocks': ['stage', 'photo'], 'cup-fill': ['photo', 'shop'], 'two-locks': ['vault', 'castle'],
+  phrasebook: ['street', 'office'], 'sorting-office': ['office', 'shop'], 'baggage-carousel': ['stage', 'office'], 'vending-machine': ['forecourt', 'office'],
+  'traffic-lights': ['street', 'city'], library: ['office', 'courtroom'], 'relay-race': ['meadow', 'fairground'], 'kitchen-pass': ['shop', 'office'],
+  franking: ['office', 'shop'], 'market-stall': ['street', 'fairground'], 'bus-diversion': ['street', 'city'], lift: ['office', 'city'],
+  cloakroom: ['catwalk', 'shop'], 'deli-ticket': ['shop', 'office'], 'water-valves': ['bathroom', 'ruin'], 'qc-belt': ['stage', 'office'],
+  'lost-property': ['office', 'shop'], jigsaw: ['photo', 'stage'], 'brick-rebuild': ['photo', 'ruin'], 'moving-house': ['ruin', 'street'],
+  'recipe-card': ['shop', 'photo'], pruning: ['meadow', 'savanna'], conductor: ['stage', 'bigtop'], 'guest-list': ['street', 'catwalk'],
+  'passport-desk': ['office', 'interrogation'], 'key-cards': ['office', 'vault'], 'parcel-locker': ['forecourt', 'street'], laundry: ['bathroom', 'shop'],
+  pinball: ['fairground', 'stage'], 'domino-run': ['photo', 'stage'], 'marble-run': ['photo', 'ruin'], 'bucket-chain': ['meadow', 'castle'],
+  'redirect-sticker': ['office', 'street'], 'postage-scale': ['shop', 'office'], thermostat: ['bathroom', 'office'], 'hall-switch': ['ruin', 'office'],
+  'dashboard-lights': ['forecourt', 'street'], 'harbour-crane': ['rooftop', 'city'], 'ferry-timetable': ['forecourt', 'city'], switchboard: ['office', 'interrogation'],
+  'museum-labels': ['courtroom', 'photo'], 'picnic-hamper': ['meadow', 'savanna'], 'sandwich-line': ['shop', 'stage'], 'paint-mixing': ['photo', 'ruin'],
+  'key-cutting': ['shop', 'vault'], 'seed-trays': ['meadow', 'rooftop'], recycling: ['forecourt', 'street'], 'pizza-oven': ['shop', 'street'],
+  'ticket-barrier': ['street', 'city'], 'rubber-stamp': ['office', 'courtroom'], 'fuse-box': ['ruin', 'bathroom'], 'sushi-belt': ['shop', 'stage'],
+  'coat-hooks': ['ruin', 'office'], 'weather-map': ['rooftop', 'stage'], 'menu-reprint': ['shop', 'street'], 'shop-window': ['street', 'shop'],
+  'pocket-knife': ['photo', 'meadow'], 'tide-gauge': ['rooftop', 'meadow'], loom: ['ruin', 'stage'], darkroom: ['interrogation', 'photo'],
+  beehive: ['meadow', 'savanna'], 'signal-box': ['office', 'meadow'], 'map-detour': ['desert', 'meadow'],
+};
+export const PATTERN_TAGS = {
+  reroute: ['api', 'routing'], gate: ['config', 'feature'], validate: ['security', 'api'], translate: ['api', 'data'], cache: ['perf', 'db', 'cache'],
+  retry: ['hotfix', 'infra'], queue: ['infra', 'queue'], fanout: ['infra', 'perf'], migrate: ['db', 'migration'], remove: ['delete', 'cleanup'],
+  'add-field': ['api', 'data'], errors: ['hotfix', 'observability'], idempotent: ['billing', 'db'], ratelimit: ['api', 'infra'], order: ['refactor'],
+  permission: ['auth', 'security'], refactor: ['refactor'], deps: ['deps'], perf: ['perf'], observe: ['observability'], 'ui-state': ['ui', 'frontend'],
+  config: ['config'],
+};
+for (const w of WORLDS) {
+  w.sets ??= HOME_SETS[w.id];
+  w.tags ??= [...new Set(w.fits.flatMap((f) => PATTERN_TAGS[f]))];
+}
 
 // Ways to tell a standard reel. Engineer voice in all of them.
 export const TELLINGS = [
@@ -184,6 +238,16 @@ export const GENRES = [
   { id: 'shop-encounter', frame: 'An awkward encounter in a corner shop: same aisle, twice, then the till' },
   { id: 'petrol', frame: 'Filling the car at the petrol station, then paying at the kiosk' },
   { id: 'brushing-teeth', frame: 'Brushing teeth properly: two minutes, every surface, no skipping the back' },
+  { id: 'wes-symmetry', frame: 'Deadpan symmetrical miniature comedy: centered gazes, pastel precision, sudden mechanical reveals' },
+  { id: 'cold-war-bunker', frame: 'A tense radar-room thriller: hushed orders, warning lamps, one fateful switch' },
+  { id: 'silent-slapstick', frame: 'Silent-era physical comedy: exaggerated double-takes, escalating props, crisp title cards' },
+  { id: 'heist-montage', frame: 'A split-beat caper briefing: the clean plan laid out, then the one twist that changes it' },
+  { id: 'sci-fi-anthology', frame: 'An uncanny anthology fable: an ordinary desk behaves slightly wrong until the reveal' },
+  { id: 'food-network', frame: 'An intense chef\'s-table documentary: macro drama over one changed ingredient' },
+  { id: 'disaster-briefing', frame: 'A crisis-desk briefing: calm lead, escalating count, clean containment' },
+  { id: 'archival-newsreel', frame: 'A mid-century civic newsreel: brisk cuts, proud machinery, crisp understatement' },
+  { id: 'detective-reconstruct', frame: 'A crime-scene walk-through: step through the exact old failure, then rewind it' },
+  { id: 'wildlife-expedition', frame: 'A field-notebook expedition: hushed observation of a rare system behaviour in its habitat' },
 ];
 
 export const LOOKS = ['studio', 'blueprint', 'paper', 'iso', 'riso', 'terminal', 'ink', 'dusk', 'notebook', 'whiteboard', 'infographic', 'diorama'];
@@ -222,45 +286,45 @@ export const PLAYS = {
   'nature-doc': { set: 'savanna', mood: 'golden', film: 'nature-documentary' },
   heist: { set: 'vault', mood: 'heist', film: 'heist' },
   auction: { set: 'courtroom', mood: 'interior', film: 'courtroom' },
-  wrestling: { set: 'stage', mood: 'studio' },
-  bakeoff: { set: 'stage', mood: 'studio' },
+  wrestling: { set: 'bigtop', mood: 'bigtop', film: 'disaster' },
+  bakeoff: { set: 'shop', mood: 'office', film: 'mockumentary' },
   awards: { set: 'stage', mood: 'studio', film: 'keynote' },
   mecha: { set: 'city', mood: 'dusk', film: 'disaster' },
   trailer: { set: 'city', mood: 'night' },
   shakespeare: { set: 'castle', mood: 'torch', film: 'fantasy' },
   courtroom: { set: 'courtroom', mood: 'interior', film: 'courtroom' },
-  'estate-agent': { set: 'meadow', mood: 'golden' },
-  weather: { set: 'stage', mood: 'studio', film: 'keynote' },
+  'estate-agent': { set: 'ruin', mood: 'interior', film: 'mockumentary' },
+  weather: { set: 'rooftop', mood: 'golden', film: 'keynote' },
   'horse-racing': { set: 'meadow', mood: 'golden', film: 'nature-documentary' },
   'quiz-show': { set: 'stage', mood: 'studio' },
-  infomercial: { set: 'stage', mood: 'studio', film: 'keynote' },
+  infomercial: { set: 'photo', mood: 'studio', film: 'keynote' },
   noir: { set: 'street', mood: 'noir', film: 'noir' },
   'mission-control': { set: 'space', mood: 'space', film: 'space' },
   western: { set: 'desert', mood: 'noon', film: 'western' },
   soap: { set: 'office', mood: 'office', film: 'mockumentary' },
-  'dating-show': { set: 'stage', mood: 'studio' },
+  'dating-show': { set: 'catwalk', mood: 'studio', film: 'keynote' },
   'audio-guide': { set: 'castle', mood: 'torch', film: 'fantasy' },
   'ghost-tour': { set: 'castle', mood: 'night' },
   kaiju: { set: 'city', mood: 'dusk', film: 'disaster' },
-  unboxing: { set: 'stage', mood: 'studio' },
+  unboxing: { set: 'photo', mood: 'studio', film: 'keynote' },
   'safety-brief': { set: 'office', mood: 'office', film: 'mockumentary' },
   proclamation: { set: 'castle', mood: 'torch', film: 'fantasy' },
   bard: { set: 'castle', mood: 'torch', film: 'fantasy' },
   'origin-story': { set: 'city', mood: 'night' },
   'spy-brief': { set: 'vault', mood: 'heist', film: 'heist' },
-  'chess-commentary': { set: 'stage', mood: 'studio' },
-  snooker: { set: 'stage', mood: 'studio' },
-  darts: { set: 'stage', mood: 'studio' },
-  judges: { set: 'stage', mood: 'studio' },
+  'chess-commentary': { set: 'courtroom', mood: 'interior', film: 'courtroom' },
+  snooker: { set: 'interrogation', mood: 'noir', film: 'noir' },
+  darts: { set: 'forecourt', mood: 'dusk', film: 'western' },
+  judges: { set: 'bigtop', mood: 'bigtop', film: 'courtroom' },
   runway: { set: 'catwalk', mood: 'studio', film: 'keynote' },
   'true-crime': { set: 'street', mood: 'noir', film: 'noir' },
   'half-time': { set: 'meadow', mood: 'golden' },
   'adventure-book': { set: 'meadow', mood: 'golden', film: 'fantasy' },
-  'wine-tasting': { set: 'courtroom', mood: 'interior' },
+  'wine-tasting': { set: 'shop', mood: 'office', film: 'mockumentary' },
   'garden-show': { set: 'meadow', mood: 'golden' },
-  makeover: { set: 'office', mood: 'office' },
+  makeover: { set: 'ruin', mood: 'dusk', film: 'mockumentary' },
   'breaking-news': { set: 'city', mood: 'dusk', film: 'disaster' },
-  'red-string': { set: 'street', mood: 'noir', film: 'noir' },
+  'red-string': { set: 'interrogation', mood: 'noir', film: 'noir' },
   mockumentary: { set: 'office', mood: 'office', film: 'mockumentary' },
   keynote: { set: 'stage', mood: 'studio', film: 'keynote' },
   'perp-walk': { set: 'street', mood: 'night', film: 'noir' },
@@ -277,11 +341,189 @@ export const PLAYS = {
   'shop-encounter': { set: 'shop', mood: 'office', film: 'mockumentary' },
   petrol: { set: 'forecourt', mood: 'night', film: 'western' },
   'brushing-teeth': { set: 'bathroom', mood: 'office', film: 'mockumentary' },
+  'wes-symmetry': { set: 'photo', mood: 'studio', film: 'keynote' },
+  'cold-war-bunker': { set: 'outpost', mood: 'space', film: 'space' },
+  'silent-slapstick': { set: 'street', mood: 'noon', film: 'western' },
+  'heist-montage': { set: 'vault', mood: 'heist', film: 'heist' },
+  'sci-fi-anthology': { set: 'interrogation', mood: 'noir', film: 'noir' },
+  'food-network': { set: 'shop', mood: 'office', film: 'mockumentary' },
+  'disaster-briefing': { set: 'city', mood: 'dusk', film: 'disaster' },
+  'archival-newsreel': { set: 'rooftop', mood: 'golden', film: 'dispatch' },
+  'detective-reconstruct': { set: 'forecourt', mood: 'night', film: 'noir' },
+  'wildlife-expedition': { set: 'savanna', mood: 'dusk', film: 'nature-documentary' },
+};
+
+// Creative direction briefs for high-concept genres: dramatic engine, pacing and signature beat.
+export const GENRE_BRIEFS = {
+  'wes-symmetry': 'Lock the camera dead-centre at 50 mm. Actors turn 90 degrees on the beat; props pop into geometric rows; deliver facts completely flat.',
+  'cold-war-bunker': 'Dim the room with a lighting cue when the anomaly hits. Two operators exchange terse status lines before one decisive lever/switch clears the board.',
+  'silent-slapstick': 'Let the visual gag land in a silent pause before the narration explains it. Stack escalating props, hit a double-take and recoil, then resolve cleanly.',
+  'heist-montage': 'Brief the old fragile route in quick tight cuts, then pivot on the key word as the crew regroups into the cleaner path.',
+  'sci-fi-anthology': 'Start mundane and still. One prop behaves impossibly on the bug beat; pull back or rack focus to reveal the rule that now prevents it.',
+  'food-network': 'Treat a single field or config line like a Michelin garnish. Tight 85 mm inserts, hushed reverence, dramatic pause before the reveal.',
+  'disaster-briefing': 'Open with an escalating count or exponential pile-up while the lead stays eerily calm; cut wide as the fix drains the backlog.',
+  'archival-newsreel': 'Brisk, authoritative narrator over crisp high-angle machinery and synchronised workers; celebrate the boring reliability win.',
+  'detective-reconstruct': 'Walk an actor through the exact old failure step by step, freeze on the flaw, then replay the same mark with the new guard in place.',
+  'wildlife-expedition': 'Whispered field observation of non-human or distant actors; hold a wide habitat shot before cutting close on the changed behaviour.',
+  noir: 'High-contrast low angles, one stark rim light, cynical voiceover stating exact facts while the culprit prop sits in the foreground.',
+  heist: 'Precision choreography across marks; match-cut on the carried prop from hand to hand until it lands in the new vault.',
+  courtroom: 'Stage counsel, witness and observers around an arc; present the old behaviour as Exhibit A and the diff as the decisive ruling.',
+  mockumentary: 'Handheld 0.45 shake, three-quarter interview framing, and one deadpan glance to camera with a sceptical brow lift after a painful fact.',
+  interrogation: 'Single pool of light, tight over-the-shoulder cuts, and a beat of silence before the contradiction is exposed.',
+  'mission-control': 'Staggered operators in tiers; call-and-response status checks building to a clean go/no-go decision.',
+  western: 'Long silent standoff between old path and new path; tight eye-level close-ups before one quick decisive move.',
+  'planetary-defence': 'Track the incoming threat from wide to close, hold on the decision beat, intercept cleanly, then stand down.',
+};
+
+// Cast & ensemble archetypes so reels vary in actor count, silhouette and species instead of defaulting to one walker.
+export const CAST_ARCHETYPES = [
+  { id: 'solo-physical', label: 'Solo physical performer', actors: '1', sizes: ['small', 'medium'], kinds: ['worker', 'chef', 'detective', 'person'], formation: 'single mark + expressive props', brief: 'One performer (e.g. kit or pip) carries the whole mechanism through physical travel, pickup, double-take and pause.' },
+  { id: 'odd-couple-duo', label: 'Odd-couple duo', actors: '2', sizes: ['small', 'medium'], kinds: ['person', 'worker', 'detective', 'chef'], formation: 'three-quarter dialogue across left/right marks', brief: 'Two contrasting performers (e.g. vale & moss): one runs the change while the other reacts with sceptical or startled timing.' },
+  { id: 'trio-handoff', label: 'Trio relay / handoff', actors: '3', sizes: ['medium', 'large'], kinds: ['worker', 'person', 'astronaut', 'robot'], formation: 'chevron or 3-station line with matching screen direction', brief: 'Three actors form a visible pipeline; pass one labelled prop across cuts, or drop the middle hop to prove the shortcut.' },
+  { id: 'hearing-ensemble', label: 'Four-person ensemble / hearing', actors: '4', sizes: ['medium', 'large'], kinds: ['judge', 'person', 'detective', 'royal', 'worker'], formation: 'arc or tiers with blocking: "auto"', brief: 'Lead presents at centre while three observers sit in an arc or tiers; regroup into a chevron on the turning point.' },
+  { id: 'lead-vs-crowd', label: 'One lead vs. arriving crowd', actors: '1 + crowd', sizes: ['medium', 'large'], kinds: ['worker', 'person', 'robot'], formation: 'single foreground lead + count/herd group or crowd prop', brief: 'Contrast one calm handler against an exponential arrival (appear curve: "exponential") or staggered group to make load/scale unmistakable.' },
+  { id: 'non-human-critters', label: 'Deadpan non-human cast', actors: '2-3', sizes: ['small', 'medium', 'large'], kinds: ['gnu', 'duck', 'critter', 'blob', 'alien'], formation: 'side-on crossing + three-quarter close-up', brief: 'Cast gnu, duck, critter, blob or alien actors playing the system completely straight; inspect profile crossings and lids in snapshots.' },
+  { id: 'mechanical-crew', label: 'Synchronised robot / specialist crew', actors: '3-4', sizes: ['medium', 'large'], kinds: ['robot', 'astronaut', 'worker'], formation: 'grid or line moving with stagger', brief: 'Identical-silhouette robots or specialists execute staggered actions in unison, making parallel fan-out or strict ordering legible.' },
+  { id: 'chorus-witnesses', label: 'Hero + background witnesses', actors: '2 + extras', sizes: ['medium', 'large'], kinds: ['person', 'worker', 'detective'], formation: 'foreground duo + detail: "extra" walkers or seated crowd', brief: 'Play the core beat in the foreground while distant extras react or clear out in the background to show downstream impact.' },
+  { id: 'empty-room', label: 'No performers', actors: '0', sizes: ['small', 'medium'], kinds: [], formation: 'props, lights and titles only', brief: 'Nobody on screen: the mechanism plays itself with props that travel, pop, glow and vanish, like a machine filmed after hours.' },
+  { id: 'rival-crews', label: 'Two crews facing each other', actors: '5-6', sizes: ['large'], kinds: ['worker', 'person', 'robot'], formation: 'two lines or chevrons of two or three with a gap between', brief: 'One crew stands for the old path and one for the new; the work visibly crosses the gap from one side to the other.' },
+];
+
+// Concrete physical/cinematic turning-point events the play engine already renders.
+export const EVENT_MECHANICS = [
+  { id: 'exponential-pileup', label: 'Exponential pile-up then drain', fits: ['queue', 'ratelimit', 'perf', 'cache', 'fanout'], brief: 'Spawn props with appear: { curve: "exponential" } to visualise backlog, then vanish or reroute them cleanly on the fix word.' },
+  { id: 'lights-reveal', label: 'Lighting snap / blackout reveal', fits: ['gate', 'errors', 'observe', 'ui-state', 'config'], brief: 'Use action who: "lights" (dim, flash or set) on the exact turning-point word to shift the whole set from old state to new state.' },
+  { id: 'prop-switcheroo', label: 'Mid-handoff prop reroute', fits: ['reroute', 'migrate', 'translate', 'add-field'], brief: 'Follow a carried labelled prop across two actors; on the change beat, intercept and send it to a new mark or container.' },
+  { id: 'synchronised-regroup', label: 'Uncut formation regroup', fits: ['order', 'fanout', 'refactor', 'queue'], brief: 'Move an ensemble simultaneously with do: "walk" into a new chevron, arc or tiers layout without cutting so the spatial reorg reads live.' },
+  { id: 'foreground-wipe-reveal', label: 'Foreground obstruction clears', fits: ['cache', 'remove', 'ui-state', 'gate', 'errors'], brief: 'Hide the consequence behind a close foreground prop or actor; walk or vanish it on the key word to expose the real outcome.' },
+  { id: 'silent-mishap', label: 'Deadpan mishap + comic pause', fits: ['validate', 'errors', 'retry', 'permission'], brief: 'Trigger drop/recoil/double-take on the old failure, hold a 0.4s spoken pause so the mistake lands, then show the clean new guard.' },
+  { id: 'chain-reaction', label: 'Staggered domino cascade', fits: ['fanout', 'order', 'migrate', 'deps', 'observe'], brief: 'Fire staggered pop, glow, ignite or drop across a line of props to show propagation—and where the new boundary stops it.' },
+  { id: 'deadpan-camera-glance', label: 'Listener glance to camera', fits: ['refactor', 'remove', 'config', 'errors', 'idempotent'], brief: 'While the lead states the old quirk straight, cue a listener with glance + sceptical brow lift right on the absurd word.' },
+  { id: 'doorway-ambush', label: 'Threshold gate / arrival check', fits: ['permission', 'validate', 'gate', 'ratelimit'], brief: 'Bring an actor in via sneak or run toward a door/barrier; trigger open/close or recoil at the threshold so the check is physical.' },
+  { id: 'overhead-reorg', label: 'Overhead geometry snap', fits: ['queue', 'refactor', 'perf', 'order', 'fanout'], brief: 'Cut to angle: "top" as a messy pile/scatter snaps into ordered grid or parallel line lanes.' },
+  { id: 'freeze-and-bypass', label: 'Two-depth freeze & bypass', fits: ['cache', 'reroute', 'perf', 'idempotent'], brief: 'Hold the foreground actor still (think/slump) at the old bottleneck while a background actor completes the new shortcut unobstructed.' },
+  { id: 'countdown-cutoff', label: 'Visible counter hits the cap', fits: ['ratelimit', 'retry', 'queue', 'observe', 'cache'], brief: 'Pair a count title ticking up on screen with actors/props arriving until the exact limit triggers a clean refusal or expiry.' },
+];
+
+// Distinct camera & framing grammars using native-play shot primitives.
+export const COMPOSITIONS = [
+  { id: 'locked-tableau', label: 'Locked symmetrical tableau', brief: 'Lock the camera square at lens 50, eye level, zero shake; repeat the exact opening frame after the change so only the mechanism moves.' },
+  { id: 'overhead-geometry', label: 'Low-to-overhead geometry', brief: 'Open low at prop height (lens 32), cut to angle: "top" during the structural change, then return to eye level for the payoff.' },
+  { id: 'handheld-doc', label: 'Handheld documentary', brief: 'Use hand: 0.45, lens 40, off-centre place: "left"/"right" and a whip or snap-zoom onto the listener\'s reaction.' },
+  { id: 'noir-chiaroscuro', label: 'Low-angle noir', brief: 'Shoot angle: "low" or "worm" with a wide 28 mm lens, occasional dutch tilt on the bug beat, and a slow push into the fix.' },
+  { id: 'ots-duel', label: 'Over-the-shoulder duel', brief: 'Alternate ots three-quarter shots between two actors/stations with consistent screen direction, breaking wide on the resolution.' },
+  { id: 'miniature-diorama', label: 'High-angle telephoto model', brief: 'Shoot angle: "high" on a long 75-85 mm lens with a slow drift or orbit so the set reads like an intricate physical model.' },
+  { id: 'tracking-procession', label: 'Side-on tracking shot', brief: 'Track side-on (move: "track") past fixed landmarks so distance saved, skipped hops or queue length read with the sound off.' },
+  { id: 'foreground-peep', label: 'Foreground-framed rack focus', brief: 'Place a telling prop on a foreground third (place: "right") and rack focus to the background cause on the key word.' },
+  { id: 'heroic-crane', label: 'Low establish to crane-up', brief: 'Start tight and low on the bottleneck, then crane-up or rise on the resolution to reveal the whole cleared stage.' },
+  { id: 'dolly-twist', label: 'Calm medium to dolly-zoom', brief: 'Hold a steady medium shot, then trigger dolly-zoom or snap-zoom on the exact spoken word that names the edge case or limit.' },
+];
+
+// Expanded storyboard grammars (16) so consecutive hands never recycle the same 6 templates.
+export const STORYBOARDS = [
+  'Start at the scale of one object. Cut overhead as the arrangement changes, then return to that object to show what changed for it.',
+  'Repeat the opening composition after the change. Hold the camera still and let a different route or a missing step tell the story.',
+  'Let the audience notice a background exception before the lead does. Cut on their eyeline to the cause, then hold the reaction.',
+  'Follow a hand-off between two performers. Match the direction of the prop across the cut and reveal where it finally lands.',
+  'Hide the result behind a foreground object. Move it on the key word to reveal the consequence, then show the limit that still applies.',
+  'Stage two depths of action. Freeze the foreground at the decision, let the background complete the work, then reconnect them in a wide shot.',
+  'Open on an empty, calm mark. Let props arrive on an exponential curve until the frame crowds, then cut to the new rule draining the pile.',
+  'Show the old path as a cramped close-up chain of three hops. On the turning word, pull wide to reveal one direct line replacing all three.',
+  'Begin with a deadpan silent mishap and a half-second pause before the narrator speaks. Replay the exact same walk with the new guard active.',
+  'Anchor a single landmark centre-frame across three time-lapse beats: old behaviour, new flag on, and edge case still refused.',
+  'Play the explanation as a two-person over-the-shoulder exchange: one states the assumption, the other points to the prop that disproves it.',
+  'Use a lighting snap on the key word to flip the room from legacy state to new state while the actors stay planted on their marks.',
+  'Track side-on past a line of stations. Let one skipped station stay dark in the background while the carried prop finishes early.',
+  'Frame the cast in a wide symmetrical tableau. Regroup them live into a chevron or arc without cutting as the new responsibility splits.',
+  'Start high and wide like a miniature model so the whole flow is legible, then punch in to a tight 85 mm insert on the one part that changed.',
+  'Tick a visible counter up on screen as attempts arrive; hold on the exact threshold where the new cap or idempotent check holds firm.',
+];
+
+// What each event needs so a dealt pitch holds together: the fewest performers it can be played with,
+// the compositions that can shoot it, and the storyboards (indexes into STORYBOARDS) written for it.
+export const EVENT_STAGING = {
+  'exponential-pileup': { needs: 0, comps: ['heroic-crane', 'miniature-diorama', 'overhead-geometry', 'locked-tableau', 'handheld-doc'], boards: [6, 14] },
+  'lights-reveal': { needs: 0, comps: ['locked-tableau', 'noir-chiaroscuro', 'foreground-peep', 'dolly-twist'], boards: [11, 9] },
+  'prop-switcheroo': { needs: 2, comps: ['tracking-procession', 'ots-duel', 'handheld-doc', 'overhead-geometry'], boards: [3, 12] },
+  'synchronised-regroup': { needs: 3, comps: ['locked-tableau', 'miniature-diorama', 'heroic-crane', 'overhead-geometry'], boards: [13, 1] },
+  'foreground-wipe-reveal': { needs: 0, comps: ['foreground-peep', 'locked-tableau', 'noir-chiaroscuro', 'dolly-twist'], boards: [4, 2] },
+  'silent-mishap': { needs: 1, comps: ['locked-tableau', 'handheld-doc', 'dolly-twist', 'tracking-procession'], boards: [8, 1] },
+  'chain-reaction': { needs: 0, comps: ['tracking-procession', 'miniature-diorama', 'overhead-geometry', 'heroic-crane'], boards: [7, 12, 14] },
+  'deadpan-camera-glance': { needs: 2, comps: ['handheld-doc', 'ots-duel', 'locked-tableau'], boards: [10, 2] },
+  'doorway-ambush': { needs: 1, comps: ['noir-chiaroscuro', 'ots-duel', 'foreground-peep', 'tracking-procession', 'dolly-twist'], boards: [9, 8, 1] },
+  'overhead-reorg': { needs: 0, comps: ['overhead-geometry', 'miniature-diorama', 'heroic-crane'], boards: [0, 14] },
+  'freeze-and-bypass': { needs: 2, comps: ['foreground-peep', 'locked-tableau', 'miniature-diorama', 'noir-chiaroscuro'], boards: [5, 7] },
+  'countdown-cutoff': { needs: 0, comps: ['dolly-twist', 'locked-tableau', 'handheld-doc', 'tracking-procession', 'heroic-crane'], boards: [15, 9] },
+};
+// Compositions and looks that only work with some casts, moods or framings. `needs` is the fewest performers,
+// `moods` the moods it reads in, `comps` the compositions a look is drawn for. Anything not listed goes with everything.
+export const FRAMING_RULES = {
+  'ots-duel': { needs: 2 }, 'handheld-doc': { needs: 2 },
+  'noir-chiaroscuro': { moods: ['noir', 'night', 'heist', 'torch', 'dusk', 'interior', 'space', 'storm'] },
+};
+export const LOOK_RULES = {
+  terminal: { moods: ['night', 'noir', 'space', 'heist', 'torch', 'dusk'] },
+  whiteboard: { moods: ['studio', 'office', 'noon', 'interior', 'golden'] },
+  iso: { comps: ['miniature-diorama', 'overhead-geometry', 'heroic-crane'] },
+  diorama: { comps: ['miniature-diorama', 'overhead-geometry', 'foreground-peep'] },
+};
+
+// One bold choice per pitch, so two reels from the same world still differ. `needs` is the fewest performers.
+export const TWISTS = [
+  { id: 'consequence-first', brief: 'Open on the fixed outcome, then go back and spend the reel showing how it got there.' },
+  { id: 'one-accent', brief: 'One prop keeps the accent colour all reel and everything else stays neutral, so the eye never loses the changed part.' },
+  { id: 'same-marks', brief: 'Play the old behaviour and the new one on the same marks in the same framing, one after the other.' },
+  { id: 'silent-first-scene', brief: 'Nobody speaks on screen in the first scene: the mechanism plays under narration, then the cast reacts.', needs: 1 },
+  { id: 'running-reaction', brief: 'Give one background performer a running reaction that pays off on the last line.', needs: 2 },
+  { id: 'single-object', brief: 'Tell the whole change through what happens to one labelled prop.' },
+  { id: 'scale-jump', brief: 'Jump scale once: one cut from a tight insert to the widest frame of the reel, on the turning word.' },
+  { id: 'show-the-limit', brief: 'End on the case the change still refuses, not on the win.' },
+  { id: 'held-beat', brief: 'Hold the frame a beat longer than is comfortable before the fix lands.' },
+  { id: 'real-number', brief: 'Put a real number from the PR in a count title and make the action match it exactly.' },
+  { id: 'light-is-the-verb', brief: 'Change the state of the set with a lighting cue while the performers hold still.' },
+  { id: 'request-pov', brief: 'Tell it from the point of view of the request: the camera travels with the thing that moves.' },
+  { id: 'cast-against-type', brief: 'The calmest performer plays the failure and the busiest plays the fix.', needs: 2 },
+  { id: 'one-take', brief: 'Play the turning point in one continuous shot, with no cut between the old state and the new.' },
+  { id: 'bookend', brief: 'Repeat the first frame as the last, with one visible difference.' },
+  { id: 'empty-station', brief: 'Keep the removed or skipped step in frame, unused, for the rest of the reel.' },
+];
+
+// Starting points for a world the director invents instead of taking one from the list.
+export const REGISTERS = [
+  { id: 'miniature', brief: 'Everything fits on a table top: the system is a model someone built and is now adjusting by hand.' },
+  { id: 'monumental', brief: 'The parts are the size of buildings and the performers are small beside them.' },
+  { id: 'after-hours', brief: 'The place is closed for the night and only the machinery and one late worker are left.' },
+  { id: 'backstage', brief: 'Show the side the public never sees: the room behind the counter, the stage or the wall.' },
+  { id: 'field-trip', brief: 'Take it outdoors, where distance, light and weather are part of the mechanism.' },
+  { id: 'ceremony', brief: 'Treat the process as a ritual with fixed steps that everyone present knows by heart.' },
+  { id: 'apprentice', brief: 'One performer is being shown how it works for the first time and asks the obvious question.' },
+  { id: 'inspection-day', brief: 'Someone with a clipboard has arrived to check that the place does what it claims.' },
+  { id: 'rush-hour', brief: 'Stage the busiest five minutes of the day, when the old way visibly fails to keep up.' },
+  { id: 'museum-piece', brief: 'The old mechanism is already an exhibit behind a rope and the new one is in daily use beside it.' },
+];
+
+// Lightweight keyword-to-tag map so --summary can infer domain relevance automatically. A keyword of up to four
+// letters matches as a whole word (with a plain ending such as -s or -ed); a longer one matches the start of a word.
+export const TAG_KEYWORDS = {
+  auth: ['auth', 'authenticat', 'authoris', 'authoriz', 'oauth', 'jwt', 'token', 'permission', 'rbac', 'role', 'acl', 'login', 'session', 'sso'],
+  security: ['security', 'csrf', 'xss', 'encrypt', 'secret', 'sanitize', 'validate', 'firewall', 'policy'],
+  billing: ['billing', 'invoice', 'payment', 'stripe', 'charge', 'price', 'tax', 'ledger', 'refund', 'currency'],
+  db: ['sql', 'postgres', 'mysql', 'mongo', 'redis', 'schema', 'migration', 'index', 'query', 'table', 'cache'],
+  ui: ['ui', 'css', 'react', 'component', 'modal', 'button', 'layout', 'render', 'theme', 'animation', 'view'],
+  perf: ['perf', 'fast', 'latency', 'speed', 'batch', 'pool', 'memory', 'cpu', 'optimiz', 'benchmark', 'cache'],
+  delete: ['remove', 'delete', 'deprecat', 'drop', 'clean', 'prune', 'strip', 'retire', 'legacy'],
+  hotfix: ['fix', 'bug', 'crash', 'hotfix', 'incident', 'retry', 'fallback', 'timeout', 'error', 'recover'],
+  infra: ['docker', 'k8s', 'helm', 'ci', 'deploy', 'pipeline', 'worker', 'queue', 'kafka', 'sqs', 'terraform'],
+  observability: ['log', 'logging', 'metric', 'trace', 'otel', 'alert', 'monitor', 'telemetry', 'span', 'dashboard'],
+  api: ['api', 'endpoint', 'route', 'webhook', 'graphql', 'rest', 'grpc', 'payload', 'header', 'handler'],
+  refactor: ['refactor', 'rename', 'extract', 'split', 'consolidate', 'simplify', 'reorg'],
+  deps: ['bump', 'upgrade', 'dependency', 'deps', 'package', 'version', 'lockfile'],
+  config: ['config', 'flag', 'feature', 'env', 'setting', 'default', 'toggle'],
 };
 
 // For a standard (not humour) reel dealt as a play: the example film whose idea is closest to the change.
 export const PLAY_FILM_FOR = {
-  cache: 'heist', perf: 'heist', retry: 'disaster', ratelimit: 'disaster', fanout: 'disaster', queue: 'mockumentary',
+  cache: 'heist', perf: 'heist', retry: 'disaster', ratelimit: 'disaster', fanout: 'disaster', queue: 'dispatch',
   migrate: 'nature-documentary', idempotent: 'nature-documentary', reroute: 'nature-documentary', gate: 'courtroom',
   config: 'courtroom', permission: 'courtroom', order: 'western', validate: 'noir', errors: 'noir', 'add-field': 'noir',
   remove: 'fantasy', deps: 'space', refactor: 'keynote', observe: 'keynote', 'ui-state': 'keynote', translate: 'keynote',

@@ -1,6 +1,8 @@
 // Actors and props for cinematic plays: a tiny scene graph, rigged characters and a prop shelf.
 // Every part is a pure function of time, so any frame can be rendered without a preroll.
 import { multiply } from './motion.js';
+import { portraits, surface } from './portrait.mjs';
+import { costumes, dressTorso, performers } from './costumes.mjs';
 
 const { cos, sin, PI, max, min, abs } = Math;
 
@@ -13,7 +15,12 @@ export function M([x, y, z] = [0, 0, 0], [rx, ry, rz] = [0, 0, 0], [a, b, c] = [
 export const PROFILES = {
   cone: [[1, 0], [0, 1]],
   dome: Array.from({ length: 9 }, (_, i) => [cos(i * PI / 16), sin(i * PI / 16)]),
-  torso: [[0, -.02], [.2, 0], [.24, .12], [.25, .36], [.235, .52], [.17, .62], [0, .65]],
+  eyelid: [[.98,0],[1,.035],[.99,.15],[.94,.34],[.82,.57],[.64,.77],[.38,.925],[.2,.98],[0,1]],
+  torso: [[0, -.02], [.2, 0], [.24, .12], [.25, .36], [.265, .52], [.24, .58], [.155, .62], [0, .65]],
+  upperSleeve: [[0,-.355],[.049,-.34],[.071,-.31],[.077,-.28],[.071,-.254],[.079,-.234],[.084,-.145],[.093,-.04],[.091,.012],[.075,.05],[.04,.078],[0,.085]],
+  forearm: [[0,-.272],[.059,-.272],[.061,-.235],[.069,-.227],[.062,-.205],[.073,-.18],[.079,-.09],[.073,0],[.055,.04],[0,.066]],
+  thigh: [[0,-.482],[.068,-.46],[.077,-.415],[.076,-.386],[.096,-.185],[.102,-.046],[.093,.015],[0,.04]],
+  trouser: [[0,-.41],[.079,-.41],[.081,-.39],[.074,-.369],[.077,-.34],[.071,-.304],[.084,-.104],[.077,-.064],[.083,-.044],[.077,0],[0,.035]],
   robe: [[0, 0], [.42, 0], [.33, .35], [.26, .55], [.17, .64], [0, .66]],
   bell: [[.98, 0], [1, .05], [.92, .13], [.78, .36], [.63, .7], [.56, 1], [.49, 1.2], [.33, 1.34], [.12, 1.4], [0, 1.41]],
   bottle: [[0, 0], [.5, 0], [.5, .6], [.22, .78], [.2, 1], [0, 1]],
@@ -81,17 +88,46 @@ export const KINDS = {
   duck: { body: 'blob', colour: '#f3d33b', beak: true }
 };
 const SKINS = ['#f1c7a5', '#e0ac85', '#c68863', '#8d5a3c', '#5e3b28'];
-const OUTFITS = ['#3b6ea8', '#b8433a', '#4f8a5b', '#d6a23a', '#6b4f9a', '#2f2f38', '#c46a8e', '#3c8c94'];
+const OUTFITS = ['#3b6ea8', '#b8433a', '#4f8a5b', '#d6a23a', '#6b4f9a', '#2f2f38', '#c46a8e', '#3c8c94',
+  '#9b5331', '#2c495e', '#a4395e', '#6a7645', '#5066a1', '#cf7654', '#246758', '#82597a', '#998565'];
 const HAIR = ['#2a1c14', '#5a3a1e', '#b8863b', '#1a1a1a', '#8a8a8a', '#a0412a'];
 
-export function dress(actor) {
+// Reserve distinct wardrobe colours for principals across the whole reel, not
+// just the current shot. Uniformed roles and authored colours take precedence.
+export function wardrobe(cast, seed = '') {
+  const ids = [...new Set(cast.filter(c => !c.count && (!c.kind || c.kind === 'person')).map(c => c.id))].sort();
+  const assigned = new Map(), used = new Set();
+  for (const id of ids) {
+    if (used.size === OUTFITS.length) used.clear();
+    let i = Math.floor(hash(`${seed}:${id}`, 2) * OUTFITS.length);
+    while (used.has(i)) i = (i + 1) % OUTFITS.length;
+    used.add(i);
+    assigned.set(id, OUTFITS[i]);
+  }
+  return assigned;
+}
+
+export function dress(actor, seed = '', assigned) {
   const base = KINDS[actor.kind || 'person'];
   if (!base) throw Error(`Unknown cast kind "${actor.kind}"; use ${Object.keys(KINDS).join(', ')}`);
-  const k = { ...base, ...actor };
-  const pick = (list, salt) => list[Math.floor(hash(actor.id, salt) * list.length)];
+  if (actor.performer && !Object.hasOwn(performers, actor.performer))
+    throw Error(`Unknown performer "${actor.performer}"; use ${Object.keys(performers).join(', ')}`);
+  const k = { ...performers[actor.performer], ...base, ...actor };
+  const pick = (list, salt) => list[Math.floor(hash(`${seed}:${actor.id}`, salt) * list.length)];
   k.body ||= 'person';
+  if (k.body === 'person') {
+    k.portrait ||= pick(Object.keys(portraits), 4);
+    if (!Object.hasOwn(portraits, k.portrait)) throw Error(`Unknown portrait "${k.portrait}"`);
+    k.traits = portraits[k.portrait];
+    k.hairStyle ||= pick(['short', 'short', 'crop', 'long', 'bun', 'curly', 'ponytail'], 5);
+    k.eyeColour ||= pick(EYES, 7);
+    k.build ||= pick(['round', 'slim', 'regular', 'regular'], 8);
+    const uniform = k.tie || k.robe || k.outfitMaterial || (k.kind && k.kind !== 'person');
+    k.costume ||= uniform ? 'shirt' : pick(costumes, 9);
+    if (!costumes.includes(k.costume)) throw Error(`Unknown costume "${k.costume}"; use ${costumes.join(', ')}`);
+  }
   k.skin ||= pick(SKINS, 1);
-  k.outfit ||= k.colour || pick(OUTFITS, 2);
+  k.outfit ||= k.colour || assigned?.get(actor.id) || pick(OUTFITS, 2);
   k.colour ||= k.outfit;
   k.hair ||= pick(HAIR, 3);
   k.trousers ||= '#2b2f3a';
@@ -108,6 +144,22 @@ export function character(b, root, k, pose) {
     for (let i = 0; i < count; i++) {
       const x = count === 3 ? (i - 1) * spread : (i ? -spread : spread);
       const lift = count === 3 && i === 1 ? .05 : 0;
+      if (k.body === 'critter' || k.beak) {
+        const socket = node(head, M([x,y+lift,z], [-.25,Math.sign(x)*(k.beak ? .24 : .52),0], [r,r*.94,r*.76]));
+        part(socket, 'sphere', 'enamel', '#fbfbf6');
+        const gaze = node(socket, t => M(undefined, [-pose(t).pupil[1]*.22,pose(t).pupil[0]*.32,0]));
+        part(gaze, 'sphere', 'wet', '#251914', [0,0,.81], [.63,.69,.24]);
+        if (!k.simple) part(gaze, 'sphere', 'wet', '#ffffff', [-.19,.19,1.01], [.082,.082,.04], undefined, 1);
+        for (const upper of [true,false]) {
+          const lid = node(socket, t => {
+            const blink = pose(t).blink, angle = (upper ? .59 : .43)*(1-blink);
+            return M(undefined, [(upper ? -angle : PI+angle) + .09*blink,0,0]);
+          });
+          const size = upper ? 1.12 : 1.1;
+          part(lid, 'lathe', 'cloth', shade(k.colour, upper ? .88 : 1), undefined, [size,size,size], undefined, 0, 'eyelid');
+        }
+        continue;
+      }
       const lid = node(head, t => { const p = pose(t); return M([x, y + lift, z], [0, 0, 0], [1, max(.08, 1 - p.blink), 1]); });
       part(lid, 'sphere', 'enamel', '#fbfbf6', [0, 0, 0], [r, r, r * .7]);
       const pupil = node(lid, t => { const p = pose(t); return M([p.pupil[0] * r * .45, p.pupil[1] * r * .4, r * .55]); });
@@ -119,33 +171,84 @@ export function character(b, root, k, pose) {
     part(m, 'box', 'matte', '#3a1a16', [0, 0, 0], [w, .02, .02]);
   };
   if (k.body === 'person') {
-    const hips = node(root, t => { const p = pose(t); return M([0, .86 + p.bob - p.crouch, 0], [p.lean, p.twist, p.sway]); });
-    const torsoShape = k.robe ? 'robe' : 'torso';
+    const bias = k.simple ? 0 : hash(k.id, 15) - .5;
+    const hips = node(root, t => {
+      const p = pose(t);
+      return M([.022 * bias + .026 * (p.support || 0), .86 + p.bob - p.crouch, 0],
+        [p.lean, p.twist, p.sway + .024 * bias]);
+    });
     const wide = k.build === 'round' ? 1.3 : k.build === 'slim' ? .88 : 1;
     if (k.robe) part(node(root, t => M([0, .02, 0], [pose(t).lean * .3, pose(t).twist, 0])), 'lathe', 'cloth', k.outfit, [0, 0, 0], [wide * 1.05, 1.32, wide * 1.05], undefined, 0, 'robe');
-    part(hips, 'lathe', k.outfitMaterial || 'cloth', k.outfit, [0, 0, 0], [wide, 1, wide], undefined, 0, torsoShape === 'robe' ? 'torso' : 'torso');
-    if (k.tie) part(hips, 'box', 'cloth', k.tie, [0, .38, .235 * wide], [.06, .3, .02]);
+    const chest = k.simple ? hips : node(hips, t => {
+      const breath = pose(t).breath || 0;
+      return M(undefined, undefined, [1,1 + breath,1 + 1.5 * breath]);
+    });
+    dressTorso(b, chest, k, wide, shade);
     const neck = node(hips, t => M([0, .64, 0], look(pose(t).head)));
-    part(hips, 'cylinder', skinMat, k.skin, [0, .66, -.01], [.062, .12, .062]);
+    part(hips, 'lathe', skinMat, k.skin, [0, .66, -.01], [.067, .12, .068], undefined, 0,
+      [[1.34,-.5],[1,-.21],[.94,.06],[1.16,.39],[1.23,.6],[0,.65]]);
     part(hips, 'torus', k.outfitMaterial || 'cloth', shade(k.outfit, .78), [0, .625, 0], [.11, .3, .1]);
     face(b, neck, k, pose);
-    hairdo(b, neck, k);
-    if (k.beard) beard(b, neck, k);
+    hairdo(b, neck, k, pose);
+    if (k.beard && k.hat !== 'helmet') beard(b, neck, k);
     for (const side of [1, -1]) {
       const right = side < 0;
-      const shoulder = node(hips, t => { const p = pose(t); const a = right ? p.armR : p.armL;
-        return M([side * .25 * wide, .53, 0], [-a[0], a[2] || 0, side * a[1]]); });
-      part(shoulder, 'sphere', k.outfitMaterial || 'cloth', k.outfit, [0, 0, 0], [.085, .085, .085]);
-      part(shoulder, 'cylinder', k.outfitMaterial || 'cloth', k.outfit, [0, -.27, 0], [.066, .56, .066]);
-      const hand = node(shoulder, M([0, -.58, 0]));
-      mitten(b, hand, k.gloves || k.skin, side, t => pose(t).gun || 0);
+      const flex = p => right ? p.elbowR : p.elbowL;
+      // Equal-length links: splitting the bend about the authored arm angle
+      // keeps the wrist on the same ray and preserves the prop's orientation.
+      const shoulder = node(hips, t => {
+        const p = pose(t), a = right ? p.armR : p.armL;
+        return M([side * .25 * wide, .53 - side * .012 * bias, 0], [flex(p) / 2 - a[0], a[2] || 0, side * a[1]]);
+      });
+      const elbow = node(shoulder, t => M([0, -.29, 0], [-flex(pose(t)), 0, 0]));
+      if (k.simple) {
+        for (const [joint, sleeve] of [[shoulder, 'upperSleeve'], [elbow, 'forearm']])
+          part(joint, 'lathe', k.outfitMaterial || 'cloth', k.outfit, undefined, undefined, undefined, 0, sleeve);
+      } else {
+        const sleeve = part(shoulder, 'anatomy', k.outfitMaterial || 'cloth', k.outfit, undefined, undefined, undefined, 0, 'arm');
+        sleeve.bend = t => -flex(pose(t));
+      }
+      const hand = node(elbow, t => M([0, -.29, 0], [flex(pose(t)) / 2, 0, 0]));
+      if (k.simple) mitten(b, hand, k.gloves || k.skin, side, t => pose(t).gun || 0);
+      else {
+        const grip = right ? k.hold && k.hold !== 'none' : k.holdLeft;
+        const palm = part(hand, 'anatomy', k.gloves ? 'cloth' : 'skin', k.gloves || k.skin, undefined, [side,1,1], undefined, 0, 'hand');
+        palm.bend = t => grip ? -1.25 : pose(t).gun || 0;
+      }
       if (right && k.hold && k.hold !== 'none') held(b, hand, k.hold, k);
       if (!right && k.holdLeft) held(b, hand, k.holdLeft, k);
-      const hip = node(root, t => { const p = pose(t); const a = right ? p.legR : p.legL; return M([side * .11 * wide, .86 + p.bob - p.crouch, 0], [-a, 0, 0]); });
-      const knee = node(hip, t => M([0, -.43, 0], [right ? pose(t).kneeR : pose(t).kneeL, 0, 0]));
-      if (!k.robe) part(hip, 'cylinder', 'cloth', k.trousers, [0, -.22, 0], [.08, .45, .08]);
-      if (!k.robe) part(knee, 'cylinder', 'cloth', k.trousers, [0, -.2, 0], [.075, .42, .075]);
-      part(knee, 'box', 'lacquer', k.shoes, [0, -.41, .05], [.13, .08, .24]);
+      let lastPose, solved;
+      const angles = t => {
+        const p = pose(t);
+        if (p === lastPose) return solved;
+        lastPose = p;
+        if (!p.feet) {
+          solved = right ? [p.legR, p.kneeR] : [p.legL, p.kneeL];
+          return solved;
+        }
+        const [z,lift] = p.feet[+right], down = .816 + p.bob - p.crouch - lift;
+        const dist = min(.82, max(.041, Math.hypot(down,z)));
+        const bend = Math.acos(max(-1, min(1, (dist*dist - .43**2 - .39**2) / (2*.43*.39))));
+        solved = [Math.atan2(z,down) + Math.atan2(.39*sin(bend),.43+.39*cos(bend)), bend];
+        return solved;
+      };
+      const hip = node(root, t => {
+        const p = pose(t);
+        return M([side * .11 * wide, .86 + p.bob - p.crouch, 0], [-angles(t)[0], 0, 0]);
+      });
+      const knee = node(hip, t => M([0, -.43, 0], [angles(t)[1], 0, 0]));
+      if (!k.robe && k.simple) {
+        part(hip, 'lathe', 'cloth', k.trousers, undefined, [min(1,wide),1,1], undefined, 0, 'thigh');
+        part(knee, 'lathe', 'cloth', k.trousers, undefined, undefined, undefined, 0, 'trouser');
+      } else if (!k.robe) {
+        const leg = part(hip, 'anatomy', 'cloth', k.trousers, undefined, [min(1,wide),1,1], undefined, 0, 'leg');
+        leg.bend = t => angles(t)[1];
+      }
+      const ankle = node(knee, t => {
+        const [thigh, bend] = angles(t);
+        return M([0, -.39, 0], [pose(t).feet ? thigh - bend : 0, 0, 0]);
+      });
+      part(ankle, 'costume', 'lacquer', k.shoes, undefined, undefined, undefined, 0, { costume: 'shoe', simple: k.simple });
     }
     return 1.95 * s;
   }
@@ -201,37 +304,74 @@ export function character(b, root, k, pose) {
     return .95 * s;
   }
   if (k.body === 'critter') {
-    const body = node(root, t => { const p = pose(t); return M([0, .55 + p.bob - p.crouch, 0], [p.lean, p.twist, p.sway]); });
-    part(body, 'sphere', 'cloth', k.colour, [0, 0, 0], [.32, .3, .52]);
+    const trunk = t => {
+      const p = pose(t), load = p.support || 0;
+      return M([.022 * load, .55 + p.bob - p.crouch + (p.breath || 0), -.022], [p.lean, p.twist, p.sway - .035 * load]);
+    };
+    const body = node(root, trunk);
+    part(body, k.simple ? 'sphere' : 'anatomy', 'cloth', k.colour, [0, 0, 0], [.32, .3, .52], undefined, 0, k.simple ? undefined : 'pelt');
     const neck = node(body, t => M([0, .12, .42], look(pose(t).head)));
     part(neck, 'sphere', 'cloth', k.colour, [0, .16, .14], [.2, .2, .26]);
     part(neck, 'sphere', 'cloth', k.muzzle || '#2b2420', [0, .1, .36], [.11, .09, .08]);
-    eyes(neck, .25, .27, .1, .055);
+    eyes(neck, .221, .327, .093, .049);
     for (const side of [1, -1]) {
-      part(neck, 'lathe', 'cloth', k.colour, [side * .14, .36, .08], [.05, .12, .05], [0, 0, -side * .5], 0, 'cone');
-      if (k.horns) part(neck, 'torus', 'enamel', '#e8e0cc', [side * .17, .38, .1], [.16, .3, .16], [0, PI / 2, side * .4]);
+      part(neck, 'sphere', 'cloth', k.colour, [side*.185,.235,.05], [.098,.042,.035], [0,0,side*.23]);
+      if (k.horns) part(neck, 'portrait', 'enamel', '#e8e0cc', [side*.102,.29,.122], [side,1,1], undefined, 0,
+        { feature: 'horn', simple: k.simple });
       for (const end of [1, -1]) {
+        if (!k.simple) {
+          paw(b, root, trunk, pose, k, side, end);
+          continue;
+        }
         const leg = node(body, t => { const p = pose(t); const swing = (end > 0 ? p.legL : p.legR) * (side * end); return M([side * .18, -.1, end * .32], [-swing, 0, 0]); });
         part(leg, 'cylinder', 'cloth', k.legs || '#3b332d', [0, -.24, 0], [.05, .48, .05]);
       }
     }
-    const tail = node(body, t => M([0, .1, -.5], [-.9 + .3 * sin(t * 6 + hash(k.id) * 9), 0, 0]));
-    part(tail, 'cylinder', 'cloth', k.colour, [0, .15, 0], [.03, .3, .03]);
+    const tail = node(body, t => M([0, .1, -.5], [-1.13 + .17 * sin(t * 6 + hash(k.id) * 9) + (pose(t).follow || 0),
+      .42 * (pose(t).support || 0), 0]));
+    part(tail, 'lathe', 'cloth', k.colour, undefined, [.045,.38,.045], undefined, 0, [[1,0],[.85,.4],[.56,.78],[0,1]]);
     return 1.15 * s;
   }
   throw Error(`Unknown body "${k.body}"`);
 }
 
-// The head is a turned profile: a jaw that narrows to the chin, the skull widest above the ears.
-// Features sit on its surface by Loomis proportions: eyes at half height, nose halfway to the chin,
-// mouth a third of the way below the nose, ears between brow and nose.
+// Planar FABRIK. Seed opposite folds for the elbow and stifle on every
+// sample, so a cut or a backwards seek cannot flip a hock.
+function paw(b, root, trunk, pose, k, side, end) {
+  const lengths = [.19,.18,.125];
+  let last, joints;
+  const solve = t => {
+    if (last === t) return joints;
+    const m = trunk(t), p = pose(t);
+    const anchor = i => m[12+i] + side*.18*m[i] - .1*m[4+i] + end*.31*m[8+i];
+    const [z,h] = p.feet?.[+(side*end < 0)] || [0,0];
+    const hip = [anchor(1), anchor(2)], toe = [.041 + h, end*.31 + .016 + z];
+    const q = [hip, [hip[0]-.16,hip[1]-.09*end], [toe[0]+.11,toe[1]-.065], toe];
+    const reach = (i,j,d) => {
+      const y = q[i][0]-q[j][0], z = q[i][1]-q[j][1], s = d / (Math.hypot(y,z) || 1);
+      q[i] = [q[j][0]+s*y, q[j][1]+s*z];
+    };
+    for (let pass = 0; pass < 5; pass++) {
+      q[3] = toe;
+      for (let i = 2; i >= 0; i--) reach(i,i+1,lengths[i]);
+      q[0] = hip;
+      for (let i = 0; i < 3; i++) reach(i+1,i,lengths[i]);
+    }
+    last = t;
+    joints = q.map(([y,z],i) => M([anchor(0),y,z], [i === 3 ? 0 : Math.atan2(z-q[i+1][1],y-q[i+1][0]),0,0]));
+    return joints;
+  };
+  const colour = k.legs || k.colour;
+  for (let i = 0; i < 3; i++) {
+    const joint = b.node(root, t => solve(t)[i]), r = [.076,.056,.037][i];
+    b.part(joint, 'lathe', 'cloth', colour, undefined, [r,lengths[i],r], undefined, 0,
+      [[0,-1.14],[.61,-1],[.65,-.75],[.94,-.35],[1,0],[.75,.17],[0,.26]]);
+  }
+  b.part(b.node(root, t => solve(t)[3]), 'sphere', 'cloth', colour, [0,0,.027], [.057,.042,.085]);
+}
+
 export const HEAD = { w: .185, h: .42, d: .205 };
 const HEAD_PROFILE = [[0, 0], [.42, .01], [.62, .07], [.74, .16], [.82, .28], [.9, .42], [.97, .56], [1, .68], [.98, .78], [.9, .88], [.72, .95], [.42, .99], [0, 1]];
-const headR = f => { for (let i = 1; i < HEAD_PROFILE.length; i++) { const [r1, y1] = HEAD_PROFILE[i], [r0, y0] = HEAD_PROFILE[i - 1]; if (f <= y1) return r0 + (r1 - r0) * (f - y0) / (y1 - y0 || 1); } return 0; };
-// The front of the head at (x, y): where a feature has to sit to touch the skin.
-const surface = (x, y) => { const r = headR(y / HEAD.h); return HEAD.d * r * Math.sqrt(max(0, 1 - (x / (HEAD.w * r)) ** 2)); };
-// Hair is the head's own profile pushed outward, so no part of the skull can show through it.
-const shell = (grow, from = .5, to = 1) => [...HEAD_PROFILE.filter(([, y]) => y >= from && y <= to).map(([r, y]) => [r * grow + .01, y + .015]), ...(to >= 1 ? [[0, 1 + .015 + (grow - 1) * .3]] : [])];
 PROFILES.head = HEAD_PROFILE;
 PROFILES.beard = [[0, .62], [.62, .66], [.86, .56], [.9, .4], [.72, .12], [.38, -.05], [0, -.08]];
 const EYES = ['#4a2e1a', '#3a5a8a', '#4a6a3a', '#6a4a2a', '#2a2a2a'];
@@ -240,51 +380,78 @@ export const shade = (c, f) => '#' + c.slice(1).match(/../g).map(n => Math.round
 const blend = (a, z, f) => '#' + a.slice(1).match(/../g).map((n, i) => Math.round(parseInt(n, 16) * (1 - f) + parseInt(z.slice(1 + i * 2, 3 + i * 2), 16) * f).toString(16).padStart(2, '0')).join('');
 
 function face(b, head, k, pose) {
-  const { part, node } = b, { w, h, d } = HEAD, skin = k.skin;
-  part(head, 'lathe', 'skin', skin, [0, 0, 0], [w, h, d], undefined, 0, 'head');
-  // Eyes: a white set into the skin, an iris and pupil that follow the gaze, a catchlight, and a lid that blinks.
-  const ey = h * .5, er = .036, iris = k.eyeColour || EYES[Math.floor(hash(k.id, 7) * EYES.length)];
-  for (const x of [-.066, .066]) {
-    const eye = node(head, M([x, ey, surface(x, ey) - er * .6]));
-    part(eye, 'sphere', 'enamel', '#f6f3ec', [0, 0, 0], [er, er, er]);
-    const look = node(eye, t => { const p = pose(t); return M([p.pupil[0] * er * .32, p.pupil[1] * er * .28, 0]); });
-    part(look, 'sphere', 'lacquer', iris, [0, 0, er * .78], [er * .58, er * .58, er * .3]);
-    part(look, 'sphere', 'lacquer', '#0e0b0a', [0, 0, er * .92], [er * .3, er * .3, er * .16]);
-    part(look, 'sphere', 'matte', '#ffffff', [-er * .2, er * .22, er * 1.02], [er * .12, er * .12, er * .05], undefined, 2.5);
-    const lid = node(eye, t => M([0, 0, 0], [-.42 + min(1, pose(t).blink) * 2.05, 0, 0]));
-    part(lid, 'lathe', 'skin', shade(skin, .94), [0, 0, 0], [er * 1.14, er * 1.14, er * 1.14], undefined, 0, 'dome');
-    // Brows ride up a little as the mouth opens: speech reads as expression, not a hinge.
-    const brow = node(head, t => M([x, h * .66 + .012 * (pose(t).mouth || 0), surface(x, h * .66) + .004], [0, 0, x > 0 ? -.12 : .12]));
-    part(brow, 'box', 'cloth', shade(k.brows || k.hair, .8), [0, 0, 0], [.07, .014, .02]);
+  if (k.hat === 'helmet') return;
+  const { part, node } = b, { h } = HEAD, skin = k.skin;
+  const { traits, simple } = k, [, , , , spacing, tilt] = traits;
+  part(head, 'portrait', 'skin', skin, undefined, undefined, undefined, 0, { traits, simple });
+  for (const side of [-1, 1]) {
+    const x = side * spacing;
+    const eyeY = .5 + side * (traits[0] - .92) * .018;
+    const surfaceZ = surface(x, eyeY, traits) - .005;
+    const eye = node(head, M([x, h * eyeY, surfaceZ], [0, side * .23, 0]));
+    if (simple) {
+      const dot = node(eye, t => M(undefined, undefined, [1, max(.04, 1 - pose(t).blink), 1]));
+      part(dot, 'sphere', 'matte', '#251914', undefined, [.019, .016, .013]);
+      continue;
+    }
+    // Rotate the iris and both lids in the same unit socket before scaling it.
+    // The eye never flattens during a blink, even in profile.
+    const socket = node(eye, M(undefined, undefined, [.038, .027, .02]));
+    part(socket, 'sphere', 'enamel', '#f6f3ec');
+    const look = node(socket, t => M(undefined, [-pose(t).pupil[1] * .24, pose(t).pupil[0] * .32, 0]));
+    part(look, 'lathe', 'wet', k.eyeColour, [0,0,.96], [.46,.12,.63], [PI/2,0,0], 0,
+      [[1,-1],[.95,-.23],[.72,.24],[.51,.48],[0,.4]]);
+    part(look, 'sphere', 'wet', '#0e0b0a', [0,0,1.011], [.24,.34,.024]);
+    part(look, 'sphere', 'cornea', '#283044', [0,0,.82], [.49,.65,.259]);
+    part(look, 'sphere', 'wet', '#ffffff', [-.12,.17,1.057], [.072,.095,.032], undefined, 1.7);
+    for (const upper of [true, false]) {
+      const lid = node(socket, t => {
+        const p = pose(t), doubt = (side < 0 ? 1 : .25) * p.doubt;
+        const angle = upper ? .44 + .36 * p.surprise - .29 * doubt : .41 + .14 * p.surprise - .15 * doubt;
+        const open = (1 - p.blink) * angle;
+        return M(undefined, [(upper ? -open : PI + open) + .12 * p.blink, 0, 0]);
+      });
+      const r = upper ? 1.15 : 1.13;
+      part(lid, 'lathe', 'skin', shade(skin, upper ? .83 : .96), undefined, [r,r,r], undefined, 0, 'eyelid');
+      if (upper) part(lid, 'lathe', 'matte', shade(k.brows || k.hair, .7), undefined, [r,r,r], undefined, 0,
+        [[.98,0],[1.01,.012],[1.006,.072],[.98,.079]]);
+      else part(lid, 'lathe', 'wet', blend(skin, '#fff4ef', .37), undefined, [r,r,r], undefined, 0,
+        [[.89,-.014],[.992,-.012],[1.006,.004],[1,.02]]);
+    }
+    const browZ = surface(x, .608, traits) + .002;
+    const brow = node(head, t => {
+      const p = pose(t), lift = .006 * p.surprise + (side > 0 ? .005 : -.002) * p.doubt;
+      return M([x, h * .608 + lift, browZ], [0, 0, -side * tilt + .045 * p.doubt]);
+    });
+    part(brow, 'portrait', 'matte', shade(k.brows || k.hair, .8), undefined, undefined, undefined, 0, { traits, feature: 'brow', side });
+    part(head, 'sphere', 'skin', blend(skin, '#bb5252', .09), [side * .165, h * .45, -.015], [.024, .048, .032], [0, side * .3, 0]);
   }
-  // Nose: a bridge and a rounded tip, halfway from the eyes to the chin.
-  const ny = h * .34;
-  part(head, 'sphere', 'skin', skin, [0, ny + .035, surface(0, ny + .035) - .006], [.017, .045, .022]);
-  part(head, 'sphere', 'skin', shade(skin, .97), [0, ny, surface(0, ny) + .004], [.027, .025, .026]);
-  for (const x of [-.018, .018]) part(head, 'sphere', 'skin', shade(skin, .9), [x, ny - .006, surface(x, ny) - .002], [.014, .012, .014]);
-  // Mouth: a dark opening that grows with speech, between two lips.
-  const my = h * .22, mz = surface(0, my), lip = blend(skin, '#a8504a', .35);
-  const open = node(head, t => M([0, my, mz - .006], [0, 0, 0], [1, .15 + 2.2 * (pose(t).mouth || 0), 1]));
-  part(open, 'sphere', 'matte', '#3a1612', [0, 0, 0], [.04, .012, .012]);
-  part(head, 'sphere', 'skin', lip, [0, my + .012, mz - .002], [.042, .01, .014]);
-  const lower = node(head, t => M([0, my - .012 - .026 * (pose(t).mouth || 0), mz - .003]));
-  part(lower, 'sphere', 'skin', lip, [0, 0, 0], [.038, .012, .015]);
-  // Ears between brow and nose, set back on the skull.
-  for (const s of [-1, 1]) part(head, 'sphere', 'skin', shade(skin, .95), [s * w * headR(.45) * .98, h * .45, -.015], [.022, .052, .036], [0, s * .3, 0]);
+  if (k.glasses) {
+    const frame = typeof k.glasses === 'string' ? k.glasses : '#30252a';
+    for (const side of [-1, 1]) {
+      part(head, 'portrait', 'lacquer', frame, [side * spacing, h * .5, .205], undefined, [0, side * .16, 0], 0, { feature: 'frame', simple });
+      part(head, 'box', 'lacquer', frame, [side * (.17 + spacing + .055) / 2, .216, .096],
+        [.008, .011, .212], [0, -side * Math.atan((.17 - spacing - .055) / .2), 0]);
+    }
+    part(head, 'box', 'lacquer', frame, [0,.218,.214], [2 * (spacing - .05),.009,.01]);
+  }
+  const lip = blend(skin, '#a8504a', .42);
+  const mouth = node(head, t => {
+    const shape = pose(t).lips || 0;
+    return M([0,h*.22,.003*max(shape,0)], [0,0,.12*(traits[0]-.96)], [1-.17*shape,1,1]);
+  });
+  for (const feature of simple ? ['inside'] : ['upper', 'inside', 'lower']) {
+    const inside = feature === 'inside';
+    const piece = part(mouth, 'portrait', inside ? 'matte' : 'skin', inside ? '#511e21' : lip,
+      undefined, undefined, undefined, 0, { traits, feature });
+    piece.jaw = t => pose(t).mouth;
+  }
 }
 
-// A beard follows the jaw: the head's own shell below the cheekbones, tipped so it stays under the mouth at the front,
-// with a moustache above the lip and, if long, a point that hangs from the chin.
 function beard(b, head, k) {
-  const { part } = b, { w, h, d } = HEAD;
-  // Tufts along the jaw, rising into sideburns; the front one stays under the lower lip.
-  for (let i = 0; i <= 12; i++) {
-    const a = -1.75 + i * 3.5 / 12, f = .1 + .16 * abs(a) / 1.75, r = headR(f) * 1.02;
-    part(head, 'sphere', 'cloth', shade(k.beard, .92 + .1 * (i % 2)), [w * r * sin(a), h * f, d * r * cos(a) - .01], [.04, .05 + .02 * abs(a) / 1.75, .04]);
-  }
-  part(head, 'sphere', 'cloth', k.beard, [0, h * .05, d * .5], [.1, .06, .08]);
-  part(head, 'sphere', 'cloth', k.beard, [0, h * .27, surface(0, h * .27) + .006], [.055, .014, .018]);
-  if (k.beardLength !== 'short') part(head, 'lathe', 'cloth', k.beard, [0, h * .04, d * .5], [.11, -.28, .08], undefined, 0, 'cone');
+  b.part(head, 'portrait', 'matte', k.beard, undefined, undefined, undefined, 0,
+    { traits: k.traits, beard: k.beardLength || 'long', simple: k.simple });
+  b.part(head, 'sphere', 'matte', k.beard, [0, HEAD.h * .27, surface(0, .27, k.traits) + .006], [.055, .014, .018]);
 }
 // A mitten with a thumb; `gun` (0-1) points the index finger and raises the thumb.
 function mitten(b, hand, colour, side, gun) {
@@ -296,29 +463,24 @@ function mitten(b, hand, colour, side, gun) {
   part(index, 'cylinder', 'skin', colour, [0, -.04, 0], [.015, .08, .015]);
 }
 
-function hairdo(b, head, k) {
+function hairdo(b, head, k, pose) {
   const { part } = b, { w, h, d } = HEAD;
   const hat = k.hat || 'none', hidden = hat === 'space' || hat === 'helmet', covered = !['none', 'headset'].includes(hat);
-  const style = k.hairStyle || ['short', 'short', 'crop', 'long', 'bun', 'curly', 'ponytail'][Math.floor(hash(k.id, 5) * 7)];
-  // A hat covers the crown, so hair under one is only the band below its brim.
-  const cap = (grow, tilt = -.4, from = .5) => {
-    const n = b.node(head, M([0, h * .55, 0], [tilt, 0, 0]));
-    part(n, 'lathe', 'cloth', k.hair, [0, -h * .55, 0], [w, h, d], undefined, 0, shell(grow, from, covered ? .82 : 1));
-    return n;
-  };
+  const style = k.hairStyle;
   if (style !== 'bald' && !hidden) {
-    if (style === 'crop') cap(1.05, -.32, .55);
-    else if (style === 'curly') { cap(1.12, -.36, .48); if (!covered) for (let i = 0; i < 22; i++) { const a = i * 2.4, f = .62 + .36 * ((i * 7) % 11) / 11, r = headR(f) * 1.12; part(head, 'sphere', 'cloth', shade(k.hair, .9 + .2 * ((i * 3) % 5) / 5), [w * r * cos(a), h * f + .02, d * r * sin(a) - .015], [.05, .045, .05]); } }
-    else if (style === 'wig') { cap(1.16, -.2, .44); for (const x of [-1, 1]) for (let i = 0; i < 3; i++) part(head, 'torus', 'cloth', k.hair, [x * (w + .045), h * (.52 - i * .16), -.03], [.05, .12, .05], [0, 0, PI / 2]); }
+    part(head, 'portrait', 'matte', k.hair, undefined, undefined, undefined, 0,
+      { traits: k.traits, hair: style, covered, simple: k.simple });
+    if (style === 'wig') { for (const x of [-1, 1]) for (let i = 0; i < 3; i++) part(head, 'torus', 'cloth', k.hair, [x * (w + .045), h * (.52 - i * .16), -.03], [.05, .12, .05], [0, 0, PI / 2]); }
     else {
-      cap(style === 'long' ? 1.1 : 1.08);
-      // Long hair falls behind the ears and down the back, never across the face.
-      if (style === 'long') { part(head, 'sphere', 'cloth', shade(k.hair, .94), [0, h * .25, -d * .8], [.19, .26, .08]); for (const x of [-1, 1]) part(head, 'sphere', 'cloth', k.hair, [x * (w + .025), h * .28, -.07], [.05, .19, .1]); }
       if (style === 'bun' && !covered) part(head, 'sphere', 'cloth', k.hair, [0, h * 1.02, -d * .55], [.085, .08, .085]);
-      if (style === 'ponytail') { const tail = b.node(head, M([0, h * .7, -d - .03], [.35, 0, 0])); part(tail, 'sphere', 'cloth', shade(k.hair, .8), [0, 0, 0], [.03, .03, .03]); part(tail, 'lathe', 'cloth', k.hair, [0, -.3, 0], [.06, .3, .06], undefined, 0, [[0, 0], [.5, .1], [1, .7], [0, 1]]); }
-      if (style === 'short' && !covered) part(head, 'box', 'cloth', k.hair, [-.04, h * .9, surface(-.04, h * .9) + .01], [.14, .03, .05], [.5, 0, .25]);
+      if (style === 'ponytail') {
+        const tail = b.node(head, t => M([0, h * .7, -d - .03], [.35 + (pose(t).follow || 0), 0, -.1 * (pose(t).support || 0)]));
+        part(tail, 'sphere', 'cloth', shade(k.hair, .8), [0, 0, 0], [.03, .03, .03]);
+        part(tail, 'lathe', 'cloth', k.hair, [0, -.3, 0], [.06, .3, .06], undefined, 0, [[0, 0], [.5, .1], [1, .7], [0, 1]]);
+      }
     }
-  }  const brim = (r, h, c, m = 'cloth') => part(head, 'cylinder', m, c, [0, .36, 0], [r, h, r]);
+  }
+  const brim = (r, h, c, m = 'cloth') => part(head, 'cylinder', m, c, [0, .36, 0], [r, h, r]);
   switch (hat) {
     case 'none': break;
     case 'cap': part(head, 'lathe', 'cloth', k.hatColour || '#c8302c', [0, .28, -.01], [.215, .175, .238], undefined, 0, 'dome'); part(head, 'box', 'cloth', shade(k.hatColour || '#c8302c', .85), [0, .295, .23], [.22, .015, .16], [-.12, 0, 0]); break;
@@ -459,7 +621,20 @@ Object.assign(PROPS, {
   sweep(b, n, o) { const w = o.width || 9, c = o.colour || '#e8e4dc'; b.part(n, 'box', 'paper', c, [0, .005, 0], [w, .01, 4]); b.part(n, 'box', 'paper', c, [0, 3, -2.6], [w, 6, .02]); b.part(n, 'cylinder', 'paper', c, [0, .6, -2], [.6, w, .6], [0, 0, PI / 2]); return 6; },
   camera(b, n, o) { for (let i = 0; i < 3; i++) b.part(n, 'box', 'metal', '#1a1a1a', [.22 * cos(i * 2.1), .7, .22 * sin(i * 2.1)], [.03, 1.45, .03], [.15 * sin(i * 2.1), 0, -.15 * cos(i * 2.1)]); b.part(n, 'box', 'lacquer', '#1a1a1c', [0, 1.5, 0], [.32, .22, .2]); b.part(n, 'cylinder', 'lacquer', '#2a2a2e', [0, 1.5, .2], [.09, .22, .09], [PI / 2, 0, 0]); b.part(n, 'cylinder', 'glass', '#3a5a8a', [0, 1.5, .31], [.07, .01, .07], [PI / 2, 0, 0]); return 1.62; },
   catwalk(b, n, o) { const l = o.length || 16; b.part(n, 'box', 'lacquer', o.colour || '#f4f2ee', [0, .45, -l / 2 + 2], [1.8, .9, l]); for (const x of [-.93, .93]) b.part(n, 'box', 'matte', '#fffaf0', [x, .88, -l / 2 + 2], [.03, .03, l], undefined, 4); for (let i = 0; i < 4; i++) b.lamp(n, [0, 4, 1 - i * l / 4], [2.4, 2.3, 2.2], 12, 7); return .9; },
-  crowd(b, n, o) { const r = hash(o.id || 'crowd'); const rows = o.rows || 2, cols = o.cols || 10; for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) { const x = (i - (cols - 1) / 2) * .6, y = j * .35, z = -j * .7, c = ['#3a3a4a', '#6a3a3a', '#2a4a6a', '#5a5a3a', '#4a2a5a'][(i * 3 + j + Math.floor(r * 5)) % 5]; b.part(n, 'lathe', 'cloth', c, [x, y, z], [.5, .9, .5], undefined, 0, 'torso'); b.part(n, 'sphere', 'skin', ['#e8b896', '#c08a62', '#8a5a3a', '#f0c8a8'][(i + j * 2) % 4], [x, y + .7, z], [.13, .16, .14]); } return .9 + rows * .35; },
+  crowd(b, n, o) {
+    const rows = o.rows || 2, cols = o.cols || 10;
+    for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) {
+      const id = `${o.id || 'crowd'}:${j}:${i}`, k = dress({ id }, b.castSeed);
+      const x = (i - (cols - 1) / 2) * .6 + (j % 2) * .21, y = j * .35, z = -j * .7;
+      const height = .8 + .19 * hash(id, 11);
+      b.part(n, 'lathe', 'cloth', k.outfit, [x, y, z], [.92, height, .68], undefined, 0, 'torso').segments = 12;
+      const head = b.node(n, M([x, y + .59 * height, z], [0, .6 * hash(id) - .3, .16 * hash(id, 9) - .08], [.82, .82, .82]));
+      const profile = { traits: k.traits, simple: true };
+      b.part(head, 'portrait', 'skin', k.skin, undefined, undefined, undefined, 0, profile);
+      b.part(head, 'portrait', 'cloth', k.hair, undefined, undefined, undefined, 0, { ...profile, hair: hash(id, 5) > .5 ? 'short' : 'crop' });
+    }
+    return .9 + rows * .35;
+  },
   'phone-flash'(b, n, o) { b.part(n, 'box', 'lacquer', '#1a1a1e', [0, 0, 0], [.08, .15, .015]); b.part(n, 'sphere', 'matte', '#ffffff', [0, .05, .01], [.02, .02, .02], undefined, t => (Math.floor(t * 7 + hash(o.id) * 9) % 9 === 0 ? 8 : 0)); return .15; },
   turret(b, n, o) { const aim = b.node(n, t => M([0, 1.4, 0], [-.5 - .15 * sin(t * .7 + hash(o.id || 't') * 6), .6 * sin(t * .4 + hash(o.id || 't') * 6), 0])); b.part(n, 'cylinder', 'metal', '#5a5e66', [0, .5, 0], [1.4, 1, 1.4]); b.part(n, 'cylinder', 'metal', '#7a7e86', [0, 1.1, 0], [.9, .4, .9]); b.part(aim, 'box', 'metal', '#8a8e96', [0, 0, 0], [1.2, .8, 1.2]); for (const x of [-.3, .3]) { b.part(aim, 'cylinder', 'metal', '#3a3e46', [x, 0, 1.4], [.12, 2, .12], [PI / 2, 0, 0]); b.part(aim, 'sphere', 'matte', o.glow || '#5ad8ff', [x, 0, 2.42], [.1, .1, .1], undefined, 4); } return 2; },
   dish(b, n, o) { b.part(n, 'cylinder', 'metal', '#c8ccd0', [0, 1.5, 0], [.2, 3, .2]); const tilt = b.node(n, t => M([0, 3.2, 0], [-.7, t * .1 + hash(o.id || 'd') * 6, 0])); b.part(tilt, 'lathe', 'metal', '#e8eaec', [0, 0, 0], [2, .6, 2], undefined, 0, [[0, 0], [.6, .1], [1, .4], [.97, .42], [0, .03]]); b.part(tilt, 'cylinder', 'metal', '#c8ccd0', [0, 1, 0], [.04, 2, .04]); b.part(tilt, 'sphere', 'matte', '#ff4a3a', [0, 2, 0], [.1, .1, .1], undefined, t => 2 + 3 * (sin(t * 3) > .6)); return 4.5; },

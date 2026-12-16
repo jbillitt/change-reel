@@ -18,6 +18,10 @@ pub struct Mesh {
     pub clearcoat: f32,
     pub opacity: f32,
     pub wood: f32,
+    #[serde(default)]
+    pub finish: u8,
+    #[serde(default)]
+    pub anatomy: Option<crate::anatomy::Shape>,
     /// Reuse an earlier mesh's triangles, so a crowd of one shape costs one upload.
     #[serde(default)]
     pub of: Option<usize>,
@@ -32,6 +36,10 @@ pub struct Sample {
     pub eye: [f32; 3],
     pub models: Vec<[f32; 16]>,
     pub glow: Vec<f32>,
+    #[serde(default)]
+    pub jaws: Vec<(usize, f32)>,
+    #[serde(default)]
+    pub bends: Vec<(usize, f32)>,
     #[serde(default)]
     pub light: Light,
 }
@@ -81,6 +89,10 @@ pub struct Light {
     pub ruled: f32,
     pub halftone: f32,
     pub misregister: f32,
+    /// Ambient occlusion strength; zero skips its depth prepass.
+    pub occlusion: f32,
+    /// The rim is a kicker behind the subject: keep its highlight off floors and table tops.
+    pub kicker: f32,
 }
 
 impl Default for Light {
@@ -124,6 +136,8 @@ impl Default for Light {
             ruled: 0.0,
             halftone: 0.0,
             misregister: 0.0,
+            occlusion: 0.0,
+            kicker: 0.0,
         }
     }
 }
@@ -132,29 +146,83 @@ const CAMERA_FLOATS: usize = 140;
 
 fn invert(m: &[f32; 16]) -> [f32; 16] {
     let mut inv = [0.0f32; 16];
-    inv[0] = m[5]*m[10]*m[15] - m[5]*m[11]*m[14] - m[9]*m[6]*m[15] + m[9]*m[7]*m[14] + m[13]*m[6]*m[11] - m[13]*m[7]*m[10];
-    inv[4] = -m[4]*m[10]*m[15] + m[4]*m[11]*m[14] + m[8]*m[6]*m[15] - m[8]*m[7]*m[14] - m[12]*m[6]*m[11] + m[12]*m[7]*m[10];
-    inv[8] = m[4]*m[9]*m[15] - m[4]*m[11]*m[13] - m[8]*m[5]*m[15] + m[8]*m[7]*m[13] + m[12]*m[5]*m[11] - m[12]*m[7]*m[9];
-    inv[12] = -m[4]*m[9]*m[14] + m[4]*m[10]*m[13] + m[8]*m[5]*m[14] - m[8]*m[6]*m[13] - m[12]*m[5]*m[10] + m[12]*m[6]*m[9];
-    inv[1] = -m[1]*m[10]*m[15] + m[1]*m[11]*m[14] + m[9]*m[2]*m[15] - m[9]*m[3]*m[14] - m[13]*m[2]*m[11] + m[13]*m[3]*m[10];
-    inv[5] = m[0]*m[10]*m[15] - m[0]*m[11]*m[14] - m[8]*m[2]*m[15] + m[8]*m[3]*m[14] + m[12]*m[2]*m[11] - m[12]*m[3]*m[10];
-    inv[9] = -m[0]*m[9]*m[15] + m[0]*m[11]*m[13] + m[8]*m[1]*m[15] - m[8]*m[3]*m[13] - m[12]*m[1]*m[11] + m[12]*m[3]*m[9];
-    inv[13] = m[0]*m[9]*m[14] - m[0]*m[10]*m[13] - m[8]*m[1]*m[14] + m[8]*m[2]*m[13] + m[12]*m[1]*m[10] - m[12]*m[2]*m[9];
-    inv[2] = m[1]*m[6]*m[15] - m[1]*m[7]*m[14] - m[5]*m[2]*m[15] + m[5]*m[3]*m[14] + m[13]*m[2]*m[7] - m[13]*m[3]*m[6];
-    inv[6] = -m[0]*m[6]*m[15] + m[0]*m[7]*m[14] + m[4]*m[2]*m[15] - m[4]*m[3]*m[14] - m[12]*m[2]*m[7] + m[12]*m[3]*m[6];
-    inv[10] = m[0]*m[5]*m[15] - m[0]*m[7]*m[13] - m[4]*m[1]*m[15] + m[4]*m[3]*m[13] + m[12]*m[1]*m[7] - m[12]*m[3]*m[5];
-    inv[14] = -m[0]*m[5]*m[14] + m[0]*m[6]*m[13] + m[4]*m[1]*m[14] - m[4]*m[2]*m[13] - m[12]*m[1]*m[6] + m[12]*m[2]*m[5];
-    inv[3] = -m[1]*m[6]*m[11] + m[1]*m[7]*m[10] + m[5]*m[2]*m[11] - m[5]*m[3]*m[10] - m[9]*m[2]*m[7] + m[9]*m[3]*m[6];
-    inv[7] = m[0]*m[6]*m[11] - m[0]*m[7]*m[10] - m[4]*m[2]*m[11] + m[4]*m[3]*m[10] + m[8]*m[2]*m[7] - m[8]*m[3]*m[6];
-    inv[11] = -m[0]*m[5]*m[11] + m[0]*m[7]*m[9] + m[4]*m[1]*m[11] - m[4]*m[3]*m[9] - m[8]*m[1]*m[7] + m[8]*m[3]*m[5];
-    inv[15] = m[0]*m[5]*m[10] - m[0]*m[6]*m[9] - m[4]*m[1]*m[10] + m[4]*m[2]*m[9] + m[8]*m[1]*m[6] - m[8]*m[2]*m[5];
-    let det = m[0]*inv[0] + m[1]*inv[4] + m[2]*inv[8] + m[3]*inv[12];
+    inv[0] = m[5] * m[10] * m[15] - m[5] * m[11] * m[14] - m[9] * m[6] * m[15]
+        + m[9] * m[7] * m[14]
+        + m[13] * m[6] * m[11]
+        - m[13] * m[7] * m[10];
+    inv[4] = -m[4] * m[10] * m[15] + m[4] * m[11] * m[14] + m[8] * m[6] * m[15]
+        - m[8] * m[7] * m[14]
+        - m[12] * m[6] * m[11]
+        + m[12] * m[7] * m[10];
+    inv[8] = m[4] * m[9] * m[15] - m[4] * m[11] * m[13] - m[8] * m[5] * m[15]
+        + m[8] * m[7] * m[13]
+        + m[12] * m[5] * m[11]
+        - m[12] * m[7] * m[9];
+    inv[12] = -m[4] * m[9] * m[14] + m[4] * m[10] * m[13] + m[8] * m[5] * m[14]
+        - m[8] * m[6] * m[13]
+        - m[12] * m[5] * m[10]
+        + m[12] * m[6] * m[9];
+    inv[1] = -m[1] * m[10] * m[15] + m[1] * m[11] * m[14] + m[9] * m[2] * m[15]
+        - m[9] * m[3] * m[14]
+        - m[13] * m[2] * m[11]
+        + m[13] * m[3] * m[10];
+    inv[5] = m[0] * m[10] * m[15] - m[0] * m[11] * m[14] - m[8] * m[2] * m[15]
+        + m[8] * m[3] * m[14]
+        + m[12] * m[2] * m[11]
+        - m[12] * m[3] * m[10];
+    inv[9] = -m[0] * m[9] * m[15] + m[0] * m[11] * m[13] + m[8] * m[1] * m[15]
+        - m[8] * m[3] * m[13]
+        - m[12] * m[1] * m[11]
+        + m[12] * m[3] * m[9];
+    inv[13] = m[0] * m[9] * m[14] - m[0] * m[10] * m[13] - m[8] * m[1] * m[14]
+        + m[8] * m[2] * m[13]
+        + m[12] * m[1] * m[10]
+        - m[12] * m[2] * m[9];
+    inv[2] = m[1] * m[6] * m[15] - m[1] * m[7] * m[14] - m[5] * m[2] * m[15]
+        + m[5] * m[3] * m[14]
+        + m[13] * m[2] * m[7]
+        - m[13] * m[3] * m[6];
+    inv[6] = -m[0] * m[6] * m[15] + m[0] * m[7] * m[14] + m[4] * m[2] * m[15]
+        - m[4] * m[3] * m[14]
+        - m[12] * m[2] * m[7]
+        + m[12] * m[3] * m[6];
+    inv[10] = m[0] * m[5] * m[15] - m[0] * m[7] * m[13] - m[4] * m[1] * m[15]
+        + m[4] * m[3] * m[13]
+        + m[12] * m[1] * m[7]
+        - m[12] * m[3] * m[5];
+    inv[14] = -m[0] * m[5] * m[14] + m[0] * m[6] * m[13] + m[4] * m[1] * m[14]
+        - m[4] * m[2] * m[13]
+        - m[12] * m[1] * m[6]
+        + m[12] * m[2] * m[5];
+    inv[3] = -m[1] * m[6] * m[11] + m[1] * m[7] * m[10] + m[5] * m[2] * m[11]
+        - m[5] * m[3] * m[10]
+        - m[9] * m[2] * m[7]
+        + m[9] * m[3] * m[6];
+    inv[7] = m[0] * m[6] * m[11] - m[0] * m[7] * m[10] - m[4] * m[2] * m[11]
+        + m[4] * m[3] * m[10]
+        + m[8] * m[2] * m[7]
+        - m[8] * m[3] * m[6];
+    inv[11] = -m[0] * m[5] * m[11] + m[0] * m[7] * m[9] + m[4] * m[1] * m[11]
+        - m[4] * m[3] * m[9]
+        - m[8] * m[1] * m[7]
+        + m[8] * m[3] * m[5];
+    inv[15] = m[0] * m[5] * m[10] - m[0] * m[6] * m[9] - m[4] * m[1] * m[10]
+        + m[4] * m[2] * m[9]
+        + m[8] * m[1] * m[6]
+        - m[8] * m[2] * m[5];
+    let det = m[0] * inv[0] + m[1] * inv[4] + m[2] * inv[8] + m[3] * inv[12];
     let k = if det.abs() > 1e-20 { 1.0 / det } else { 0.0 };
     inv.map(|v| v * k)
 }
 
 fn linear(c: [f32; 3]) -> [f32; 3] {
-    c.map(|c| if c <= 0.04045 { c / 12.92 } else { ((c + 0.055) / 1.055).powf(2.4) })
+    c.map(|c| {
+        if c <= 0.04045 {
+            c / 12.92
+        } else {
+            ((c + 0.055) / 1.055).powf(2.4)
+        }
+    })
 }
 
 /// The Camera uniform of lit.wgsl, in its field order.
@@ -183,7 +251,11 @@ fn camera_block(sample: &Sample, weight: f32, size: Extent3d) -> [f32; CAMERA_FL
     put(68, [l.shadow[0], l.shadow[1], l.shadow[2]], l.bloom);
     put(72, [l.warmth, l.contrast, l.saturation], l.vignette);
     put(76, [l.grain, l.seed, l.bars], l.lamps.len().min(4) as f32);
-    put(80, [size.width as f32, size.height as f32, 0.0], 0.0);
+    put(
+        80,
+        [size.width as f32, size.height as f32, l.kicker.clamp(0.0, 1.0)],
+        l.occlusion.clamp(0.0, 2.0),
+    );
     for (i, lamp) in l.lamps.iter().take(4).enumerate() {
         put(84 + i * 8, [lamp[0], lamp[1], lamp[2]], lamp[3]);
         put(88 + i * 8, [lamp[4], lamp[5], lamp[6]], 0.0);
@@ -228,6 +300,10 @@ pub struct Renderer {
     depth: TextureView,
     resolved: TextureView,
     exposure: TextureView,
+    /// Ambient occlusion: a half-size single-sample depth prepass, then the pass that reads it.
+    prepass: TextureView,
+    cavity: TextureView,
+    occlude: Stage,
     sky: Stage,
     glass: Stage,
     accumulate: Stage,
@@ -241,7 +317,7 @@ pub struct Renderer {
     /// Every sample's camera and objects, uploaded once per frame and copied in before each sample's passes.
     upload: Buffer,
     /// The solid draw lists never change: recorded once, replayed every pass (shadow, then main).
-    bundles: [RenderBundle; 2],
+    bundles: [RenderBundle; 3],
     data: Vec<[f32; 28]>,
     draws: Vec<Draw>,
     transparent: Vec<u32>,
@@ -271,17 +347,30 @@ impl Renderer {
         }
 
         let mut vertices = Vec::new();
-        let mut data = Vec::new();
+        let mut data: Vec<[f32; 28]> = Vec::new();
         let mut draws: Vec<Draw> = Vec::new();
         let mut solid = Vec::new();
         let mut transparent = Vec::new();
         let mut moving = Vec::new();
-        for (i, mesh) in meshes.into_iter().enumerate() {
+        for (i, mut mesh) in meshes.into_iter().enumerate() {
+            if let Some(shape) = mesh.anatomy {
+                if mesh.of.is_some() || !mesh.positions.is_empty() || !mesh.normals.is_empty() {
+                    return Err(
+                        format!("mesh {i}: native surfaces cannot also specify geometry").into(),
+                    );
+                }
+                (mesh.positions, mesh.normals) = shape.generate();
+            }
             let shared = match mesh.of {
                 Some(j) if j < i && mesh.positions.is_empty() => {
                     Some((draws[j].vertices.clone(), draws[j].center))
                 }
-                Some(_) => return Err(format!("mesh {i}: of must name an earlier mesh and carry no triangles").into()),
+                Some(_) => {
+                    return Err(format!(
+                        "mesh {i}: of must name an earlier mesh and carry no triangles"
+                    )
+                    .into())
+                }
                 None => None,
             };
             if mesh.positions.len() % 9 != 0 || mesh.positions.len() != mesh.normals.len() {
@@ -328,6 +417,11 @@ impl Renderer {
                 mesh.clearcoat,
                 mesh.wood,
             ]);
+            object[25] = mesh.finish as f32;
+            object[27] = mesh.of.map_or_else(
+                || mesh.anatomy.map_or(0.0, |shape| shape.hinge()),
+                |j| data[j][27],
+            );
             match mesh.model {
                 Some(m) => object[..16].copy_from_slice(&m),
                 None => moving.push(i),
@@ -357,7 +451,10 @@ impl Renderer {
                 mapped_at_creation: false,
             })
         };
-        let camera = buffer(CAMERA_FLOATS as u64 * 4, BufferUsages::UNIFORM | BufferUsages::COPY_DST);
+        let camera = buffer(
+            CAMERA_FLOATS as u64 * 4,
+            BufferUsages::UNIFORM | BufferUsages::COPY_DST,
+        );
         let objects = buffer(
             data.len() as u64 * 112,
             BufferUsages::STORAGE | BufferUsages::COPY_DST,
@@ -394,6 +491,19 @@ impl Renderer {
         let depth = view(texture(size, DEPTH, MSAA, TextureUsages::empty()));
         let resolved = view(texture(size, HDR, 1, TextureUsages::TEXTURE_BINDING));
         let exposure = view(texture(size, HDR, 1, TextureUsages::TEXTURE_BINDING));
+        // Occlusion is soft, so half the size in each direction is enough and costs a quarter.
+        let half = Extent3d {
+            width: width.div_ceil(2),
+            height: height.div_ceil(2),
+            depth_or_array_layers: 1,
+        };
+        let prepass = view(texture(half, DEPTH, 1, TextureUsages::TEXTURE_BINDING));
+        let cavity = view(texture(
+            half,
+            TextureFormat::R8Unorm,
+            1,
+            TextureUsages::TEXTURE_BINDING,
+        ));
         let output = texture(size, DISPLAY, 1, TextureUsages::COPY_SRC);
         let sampler = device.create_sampler(&SamplerDescriptor {
             compare: Some(CompareFunction::LessEqual),
@@ -457,6 +567,39 @@ impl Renderer {
             });
             Stage { pipeline, group }
         };
+        // Material Maker bake: pigment in red, pore distance in green.
+        let skin = tiny_skia::Pixmap::decode_png(include_bytes!("../assets/skin.png"))?;
+        let skin_view = view(device.create_texture_with_data(
+            &queue,
+            &TextureDescriptor {
+                label: Some("skin detail"),
+                size: Extent3d {
+                    width: skin.width(),
+                    height: skin.height(),
+                    depth_or_array_layers: 1,
+                },
+                mip_level_count: 1,
+                sample_count: 1,
+                dimension: TextureDimension::D2,
+                format: TextureFormat::Rgba8Unorm,
+                usage: TextureUsages::TEXTURE_BINDING,
+                view_formats: &[],
+            },
+            util::TextureDataOrder::LayerMajor,
+            skin.data(),
+        ));
+        let repeat = device.create_sampler(&SamplerDescriptor {
+            address_mode_u: AddressMode::Repeat,
+            address_mode_v: AddressMode::Repeat,
+            min_filter: FilterMode::Linear,
+            mag_filter: FilterMode::Linear,
+            ..Default::default()
+        });
+        let smooth = device.create_sampler(&SamplerDescriptor {
+            min_filter: FilterMode::Linear,
+            mag_filter: FilterMode::Linear,
+            ..Default::default()
+        });
         let scene = [
             BindGroupEntry {
                 binding: 0,
@@ -474,10 +617,71 @@ impl Renderer {
                 binding: 3,
                 resource: BindingResource::Sampler(&sampler),
             },
+            BindGroupEntry {
+                binding: 7,
+                resource: BindingResource::TextureView(&skin_view),
+            },
+            BindGroupEntry {
+                binding: 8,
+                resource: BindingResource::Sampler(&repeat),
+            },
+            BindGroupEntry {
+                binding: 9,
+                resource: BindingResource::TextureView(&cavity),
+            },
+            BindGroupEntry {
+                binding: 5,
+                resource: BindingResource::Sampler(&smooth),
+            },
         ];
-        let shadows = stage("shadow_vs", None, &mesh_layout, Some(true), 1, HDR, None, &scene[..2]);
-        let opaque = stage("vs", Some("shade"), &mesh_layout, Some(true), MSAA, HDR, None, &scene);
-        let sky = stage("sky_vs", Some("sky"), &[], Some(false), MSAA, HDR, None, &scene[1..2]);
+        // The lit vertex stage with no fragment: depth only, at one sample.
+        let depths = stage("vs", None, &mesh_layout, Some(true), 1, HDR, None, &scene[..2]);
+        let occlude = stage(
+            "screen",
+            Some("occlude"),
+            &[],
+            None,
+            1,
+            TextureFormat::R8Unorm,
+            None,
+            &[
+                scene[1].clone(),
+                BindGroupEntry {
+                    binding: 10,
+                    resource: BindingResource::TextureView(&prepass),
+                },
+            ],
+        );
+        let shadows = stage(
+            "shadow_vs",
+            None,
+            &mesh_layout,
+            Some(true),
+            1,
+            HDR,
+            None,
+            &scene[..2],
+        );
+        let opaque = stage(
+            "vs",
+            Some("shade"),
+            &mesh_layout,
+            Some(true),
+            MSAA,
+            HDR,
+            None,
+            &scene,
+        );
+        let sky = stage(
+            "sky_vs",
+            Some("sky"),
+            &[],
+            Some(false),
+            MSAA,
+            HDR,
+            None,
+            &scene[1..2],
+        );
         let glass = stage(
             "vs",
             Some("shade"),
@@ -512,16 +716,15 @@ impl Renderer {
                 },
             ],
         );
-        let smooth = device.create_sampler(&SamplerDescriptor {
-            min_filter: FilterMode::Linear,
-            mag_filter: FilterMode::Linear,
-            ..Default::default()
-        });
         // Six levels: the deepest is 1/64 of the frame, wide enough for a soft halo around a lamp.
         let levels: Vec<TextureView> = (1..=6)
             .map(|k| {
                 view(texture(
-                    Extent3d { width: (width >> k).max(1), height: (height >> k).max(1), ..size },
+                    Extent3d {
+                        width: (width >> k).max(1),
+                        height: (height >> k).max(1),
+                        ..size
+                    },
                     HDR,
                     1,
                     TextureUsages::TEXTURE_BINDING,
@@ -530,27 +733,46 @@ impl Renderer {
             .collect();
         let reads = |pipeline: &RenderPipeline, source: &TextureView, with_camera: bool| {
             let mut entries = vec![
-                BindGroupEntry { binding: 4, resource: BindingResource::TextureView(source) },
-                BindGroupEntry { binding: 5, resource: BindingResource::Sampler(&smooth) },
+                BindGroupEntry {
+                    binding: 4,
+                    resource: BindingResource::TextureView(source),
+                },
+                BindGroupEntry {
+                    binding: 5,
+                    resource: BindingResource::Sampler(&smooth),
+                },
             ];
             if with_camera {
                 entries.push(scene[1].clone());
             }
-            device.create_bind_group(&BindGroupDescriptor { label: None, layout: &pipeline.get_bind_group_layout(0), entries: &entries })
+            device.create_bind_group(&BindGroupDescriptor {
+                label: None,
+                layout: &pipeline.get_bind_group_layout(0),
+                entries: &entries,
+            })
         };
         // Pipelines only: each bloom pass binds its own level, so groups are made per pass below.
         let screen = |fs: &str, blend| {
             device.create_render_pipeline(&RenderPipelineDescriptor {
                 label: Some(fs),
                 layout: None,
-                vertex: VertexState { module: &shader, entry_point: "screen", buffers: &[], compilation_options: Default::default() },
+                vertex: VertexState {
+                    module: &shader,
+                    entry_point: "screen",
+                    buffers: &[],
+                    compilation_options: Default::default(),
+                },
                 primitive: PrimitiveState::default(),
                 depth_stencil: None,
                 multisample: MultisampleState::default(),
                 fragment: Some(FragmentState {
                     module: &shader,
                     entry_point: fs,
-                    targets: &[Some(ColorTargetState { format: HDR, blend, write_mask: ColorWrites::ALL })],
+                    targets: &[Some(ColorTargetState {
+                        format: HDR,
+                        blend,
+                        write_mask: ColorWrites::ALL,
+                    })],
                     compilation_options: Default::default(),
                 }),
                 multiview: None,
@@ -559,14 +781,38 @@ impl Renderer {
         let pipes = Arc::new([
             screen("bloom_bright", None),
             screen("bloom_down", None),
-            screen("bloom_up", Some(BlendState { color: add, alpha: add })),
+            screen(
+                "bloom_up",
+                Some(BlendState {
+                    color: add,
+                    alpha: add,
+                }),
+            ),
         ]);
-        let mut bloom = vec![Glow { pipes: pipes.clone(), kind: 0, group: reads(&pipes[0], &exposure, true), level: 0, load: false }];
+        let mut bloom = vec![Glow {
+            pipes: pipes.clone(),
+            kind: 0,
+            group: reads(&pipes[0], &exposure, true),
+            level: 0,
+            load: false,
+        }];
         for k in 1..levels.len() {
-            bloom.push(Glow { pipes: pipes.clone(), kind: 1, group: reads(&pipes[1], &levels[k - 1], false), level: k, load: false });
+            bloom.push(Glow {
+                pipes: pipes.clone(),
+                kind: 1,
+                group: reads(&pipes[1], &levels[k - 1], false),
+                level: k,
+                load: false,
+            });
         }
         for k in (0..levels.len() - 1).rev() {
-            bloom.push(Glow { pipes: pipes.clone(), kind: 2, group: reads(&pipes[2], &levels[k + 1], false), level: k, load: true });
+            bloom.push(Glow {
+                pipes: pipes.clone(),
+                kind: 2,
+                group: reads(&pipes[2], &levels[k + 1], false),
+                level: k,
+                load: true,
+            });
         }
         let display = stage(
             "screen",
@@ -582,8 +828,14 @@ impl Renderer {
                     binding: 4,
                     resource: BindingResource::TextureView(&exposure),
                 },
-                BindGroupEntry { binding: 5, resource: BindingResource::Sampler(&smooth) },
-                BindGroupEntry { binding: 6, resource: BindingResource::TextureView(&levels[0]) },
+                BindGroupEntry {
+                    binding: 5,
+                    resource: BindingResource::Sampler(&smooth),
+                },
+                BindGroupEntry {
+                    binding: 6,
+                    resource: BindingResource::TextureView(&levels[0]),
+                },
             ],
         );
 
@@ -607,7 +859,11 @@ impl Renderer {
             }
             b.finish(&RenderBundleDescriptor { label: None })
         };
-        let bundles = [bundle(&shadows, &[], 1), bundle(&opaque, &[Some(HDR)], MSAA)];
+        let bundles = [
+            bundle(&shadows, &[], 1),
+            bundle(&opaque, &[Some(HDR)], MSAA),
+            bundle(&depths, &[], 1),
+        ];
         let upload = buffer(4, BufferUsages::COPY_SRC | BufferUsages::COPY_DST);
 
         Ok(Self {
@@ -623,6 +879,9 @@ impl Renderer {
             depth,
             resolved,
             exposure,
+            prepass,
+            cavity,
+            occlude,
             sky,
             glass,
             accumulate,
@@ -653,7 +912,11 @@ impl Renderer {
         {
             return Err("each sample requires a model per moving mesh and a glow per mesh".into());
         }
-        let pooled = self.spare.lock().map_err(|_| "readback pool poisoned")?.pop();
+        let pooled = self
+            .spare
+            .lock()
+            .map_err(|_| "readback pool poisoned")?
+            .pop();
         let readback = pooled.unwrap_or_else(|| {
             self.device.create_buffer(&BufferDescriptor {
                 label: None,
@@ -687,11 +950,29 @@ impl Renderer {
             }
             for (object, glow) in self.data.iter_mut().zip(&sample.glow) {
                 object[24] = *glow;
+                object[26] = 0.0;
+            }
+            for &(i, open) in &sample.jaws {
+                let object = self.data.get_mut(i).ok_or("invalid jaw mesh index")?;
+                object[26] = open.clamp(0.0, 1.0);
+            }
+            for &(i, angle) in &sample.bends {
+                let object = self.data.get_mut(i).ok_or("invalid joint mesh index")?;
+                if object[27] == 0.0 {
+                    return Err("bend requires a jointed surface".into());
+                }
+                object[26] = angle.clamp(-2.6, 2.6);
             }
             upload.extend_from_slice(bytemuck::cast_slice(&self.data));
             let at = index as u64 * stride;
             encoder.copy_buffer_to_buffer(&self.upload, at, &self.camera, 0, camera_bytes);
-            encoder.copy_buffer_to_buffer(&self.upload, at + camera_bytes, &self.objects, 0, stride - camera_bytes);
+            encoder.copy_buffer_to_buffer(
+                &self.upload,
+                at + camera_bytes,
+                &self.objects,
+                0,
+                stride - camera_bytes,
+            );
             // Projected w is view-space depth for a WebGL perspective camera.
             let depth = |i: &u32| {
                 let [x, y, z] = self.draws[*i as usize].center;
@@ -707,6 +988,16 @@ impl Renderer {
                 .sort_by(|a, b| depth(b).total_cmp(&depth(a)));
             let fog = linear(sample.light.horizon);
             self.geometry(&mut encoder, true, fog);
+            // Occlusion is soft and changes little inside one shutter: the first sample's serves the frame.
+            if index == 0 && sample.light.occlusion > 0.0 {
+                self.depths(&mut encoder);
+                Self::fullscreen(
+                    &mut encoder,
+                    &self.occlude,
+                    &self.cavity,
+                    LoadOp::Clear(Color::WHITE),
+                );
+            }
             self.geometry(&mut encoder, false, fog);
             let load = if index == 0 {
                 LoadOp::Clear(Color::TRANSPARENT)
@@ -717,8 +1008,18 @@ impl Renderer {
             if index + 1 == samples.len() {
                 if sample.light.bloom > 0.0 {
                     for glow in &self.bloom {
-                        let load = if glow.load { LoadOp::Load } else { LoadOp::Clear(Color::BLACK) };
-                        Self::pass(&mut encoder, &glow.pipes[glow.kind], &glow.group, &self.levels[glow.level], load);
+                        let load = if glow.load {
+                            LoadOp::Load
+                        } else {
+                            LoadOp::Clear(Color::BLACK)
+                        };
+                        Self::pass(
+                            &mut encoder,
+                            &glow.pipes[glow.kind],
+                            &glow.group,
+                            &self.levels[glow.level],
+                            load,
+                        );
                     }
                 }
                 Self::fullscreen(
@@ -804,6 +1105,22 @@ impl Renderer {
         }
     }
 
+    /// The opaque geometry as the camera sees it, depth only, for the occlusion pass to read.
+    fn depths(&self, encoder: &mut CommandEncoder) {
+        let mut pass = encoder.begin_render_pass(&RenderPassDescriptor {
+            depth_stencil_attachment: Some(RenderPassDepthStencilAttachment {
+                view: &self.prepass,
+                depth_ops: Some(Operations {
+                    load: LoadOp::Clear(1.0),
+                    store: StoreOp::Store,
+                }),
+                stencil_ops: None,
+            }),
+            ..Default::default()
+        });
+        pass.execute_bundles(std::iter::once(&self.bundles[2]));
+    }
+
     fn fullscreen(
         encoder: &mut CommandEncoder,
         stage: &Stage,
@@ -825,12 +1142,21 @@ impl Renderer {
         pass.draw(0..3, 0..1);
     }
 
-    fn pass(encoder: &mut CommandEncoder, pipeline: &RenderPipeline, group: &BindGroup, view: &TextureView, load: LoadOp<Color>) {
+    fn pass(
+        encoder: &mut CommandEncoder,
+        pipeline: &RenderPipeline,
+        group: &BindGroup,
+        view: &TextureView,
+        load: LoadOp<Color>,
+    ) {
         let mut pass = encoder.begin_render_pass(&RenderPassDescriptor {
             color_attachments: &[Some(RenderPassColorAttachment {
                 view,
                 resolve_target: None,
-                ops: Operations { load, store: StoreOp::Store },
+                ops: Operations {
+                    load,
+                    store: StoreOp::Store,
+                },
             })],
             ..Default::default()
         });
@@ -867,7 +1193,8 @@ impl Pending {
             return Err("expected a full RGBA frame".into());
         }
         // Only this frame's work: frames queued after it keep the GPU busy meanwhile.
-        self.device.poll(Maintain::WaitForSubmissionIndex(self.index.clone()));
+        self.device
+            .poll(Maintain::WaitForSubmissionIndex(self.index.clone()));
         self.mapped.recv()??;
         let buffer = self.buffer.take().ok_or("frame already read")?;
         {
@@ -875,13 +1202,19 @@ impl Pending {
             if self.row == self.pitch {
                 rgba.copy_from_slice(&mapped[..rgba.len()]);
             } else {
-                for (dst, src) in rgba.chunks_exact_mut(self.row).zip(mapped.chunks_exact(self.pitch)) {
+                for (dst, src) in rgba
+                    .chunks_exact_mut(self.row)
+                    .zip(mapped.chunks_exact(self.pitch))
+                {
                     dst.copy_from_slice(&src[..self.row]);
                 }
             }
         }
         buffer.unmap();
-        self.spare.lock().map_err(|_| "readback pool poisoned")?.push(buffer);
+        self.spare
+            .lock()
+            .map_err(|_| "readback pool poisoned")?
+            .push(buffer);
         Ok(())
     }
 }

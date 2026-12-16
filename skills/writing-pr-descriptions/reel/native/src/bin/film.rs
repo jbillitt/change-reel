@@ -1,3 +1,5 @@
+#[path = "../anatomy.rs"]
+mod anatomy;
 #[path = "../lit.rs"]
 mod lit;
 
@@ -23,9 +25,13 @@ fn yuv420(rgba: &[u8], w: usize, h: usize) -> Vec<u8> {
     let mut out = vec![0u8; w * h + 2 * cw * ch];
     let (luma, chroma) = out.split_at_mut(w * h);
     let (us, vs) = chroma.split_at_mut(cw * ch);
-    let y = |r: i32, g: i32, b: i32| (16 + ((11966 * r + 40254 * g + 4064 * b + 32768) >> 16)) as u8;
+    let y =
+        |r: i32, g: i32, b: i32| (16 + ((11966 * r + 40254 * g + 4064 * b + 32768) >> 16)) as u8;
     for row in 0..ch {
-        let (top, bottom) = (&rgba[2 * row * w * 4..][..w * 4], &rgba[(2 * row + 1) * w * 4..][..w * 4]);
+        let (top, bottom) = (
+            &rgba[2 * row * w * 4..][..w * 4],
+            &rgba[(2 * row + 1) * w * 4..][..w * 4],
+        );
         let (ytop, ybottom) = luma[2 * row * w..][..2 * w].split_at_mut(w);
         for (x, (a, b)) in top.chunks_exact(8).zip(bottom.chunks_exact(8)).enumerate() {
             let px = |p: &[u8], i: usize| (p[i] as i32, p[i + 1] as i32, p[i + 2] as i32);
@@ -34,7 +40,11 @@ fn yuv420(rgba: &[u8], w: usize, h: usize) -> Vec<u8> {
             ytop[2 * x + 1] = y(q.0, q.1, q.2);
             ybottom[2 * x] = y(s.0, s.1, s.2);
             ybottom[2 * x + 1] = y(t.0, t.1, t.2);
-            let (r, g, bl) = (p.0 + q.0 + s.0 + t.0, p.1 + q.1 + s.1 + t.1, p.2 + q.2 + s.2 + t.2);
+            let (r, g, bl) = (
+                p.0 + q.0 + s.0 + t.0,
+                p.1 + q.1 + s.1 + t.1,
+                p.2 + q.2 + s.2 + t.2,
+            );
             let c = |v: i32| (128 + ((v + (1 << 17)) >> 18)).clamp(16, 240) as u8;
             us[row * cw + x] = c(-6596 * r - 22189 * g + 28785 * bl);
             vs[row * cw + x] = c(28785 * r - 26145 * g - 2639 * bl);
@@ -450,6 +460,10 @@ fn composite(mut a: Pixmap, b: Pixmap, kind: &str, p: f32) -> Pixmap {
 }
 
 fn main() -> Result<()> {
+    if std::env::args_os().nth(1).as_deref() == Some(std::ffi::OsStr::new("--scene-api")) {
+        println!("3");
+        return Ok(());
+    }
     let mut lines = io::stdin().lock().lines();
     let header: Header = serde_json::from_str(&lines.next().ok_or("missing film header")??)?;
     let data = header
@@ -477,7 +491,6 @@ fn main() -> Result<()> {
         .into_iter()
         .map(|meshes| Ok(Mutex::new(lit::Renderer::new(W, H, meshes)?)))
         .collect::<Result<Vec<_>>>()?;
-    let frames = lines.collect::<io::Result<Vec<_>>>()?;
     let encoding = !header.encode.is_empty();
     let paint = |line: &str| -> Result<Pixmap> {
         let frame: Frame = serde_json::from_str(line)?;
@@ -500,18 +513,19 @@ fn main() -> Result<()> {
         None => None,
     };
     let mut pipe = encoder.as_mut().and_then(|e| e.stdin.take());
-    // Worker n paints every nth frame and holds at most one finished, so frames stay in order and memory stays bounded.
+    // Overlap scene generation, GPU readback and encoding without buffering a whole film.
     let workers = thread::available_parallelism()
-        .map_or(4, |n| n.get())
-        .clamp(1, 12);
-    thread::scope(|scope| -> Result<()> {
+        .map_or(2, |n| n.get() / 3)
+        .clamp(1, 5);
+    let result = thread::scope(|scope| -> Result<()> {
         let queues: Vec<_> = (0..workers)
-            .map(|n| {
+            .map(|_| {
+                let (input, jobs) = sync_channel::<String>(1);
                 let (send, receive) = sync_channel(1);
-                let (frames, paint) = (&frames, &paint);
+                let paint = &paint;
                 scope.spawn(move || {
-                    for line in frames.iter().skip(n).step_by(workers) {
-                        let done = paint(line).map(|pix| match (encoding, header.yuv) {
+                    for line in jobs {
+                        let done = paint(&line).map(|pix| match (encoding, header.yuv) {
                             (false, _) => Done::Png(pix),
                             (true, false) => Done::Raw(pix.take()),
                             (true, true) => {
@@ -526,11 +540,11 @@ fn main() -> Result<()> {
                         }
                     }
                 });
-                receive
+                (input, receive)
             })
             .collect();
-        for i in 0..frames.len() {
-            match (queues[i % workers].recv()??, &mut pipe) {
+        let mut write = |i: usize| -> Result<()> {
+            match (queues[i % workers].1.recv()??, &mut pipe) {
                 (Done::Raw(bytes), Some(pipe)) => {
                     let tw = Instant::now();
                     pipe.write_all(&bytes)?;
@@ -539,15 +553,29 @@ fn main() -> Result<()> {
                 (Done::Png(pix), _) => pix.save_png(Path::new(&format!("{i:04}.png")))?,
                 (Done::Raw(_), None) => unreachable!("raw frames are only made for an encoder"),
             }
+            Ok(())
+        };
+        let mut sent = 0;
+        for line in lines {
+            queues[sent % workers].0.send(line?)?;
+            if sent >= workers {
+                write(sent - workers)?;
+            }
+            sent += 1;
+        }
+        for i in sent.saturating_sub(workers)..sent {
+            write(i)?;
         }
         Ok(())
-    })?;
+    });
     drop(pipe);
+    let status = encoder.map(|mut e| e.wait()).transpose()?;
+    result?;
     if std::env::var_os("REEL_PROFILE").is_some() {
         let ms = |c: &AtomicU64| c.load(Relaxed) / 1000;
         eprintln!("profile: lock wait {} ms, submit {} ms, gpu+readback {} ms, 2d {} ms, convert {} ms (summed over {} workers); pipe write {} ms", ms(&WAIT), ms(&SUBMIT), ms(&GPU), ms(&PAINT2D), ms(&CONVERT), workers, ms(&WRITE));
     }
-    match encoder.map(|mut e| e.wait()).transpose()? {
+    match status {
         Some(status) if !status.success() => {
             Err(format!("the encoder stopped with {status}").into())
         }
@@ -573,7 +601,10 @@ mod tests {
             let out = yuv420(&rgba, 2, 2);
             assert_eq!(&out[..4], &[want[0]; 4], "luma of {rgb:?}");
             for (got, want) in [(out[4], want[1]), (out[5], want[2])] {
-                assert!(got.abs_diff(want) <= 1, "chroma of {rgb:?}: got {got}, want {want}");
+                assert!(
+                    got.abs_diff(want) <= 1,
+                    "chroma of {rgb:?}: got {got}, want {want}"
+                );
             }
         }
     }

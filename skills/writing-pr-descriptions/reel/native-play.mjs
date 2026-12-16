@@ -1,7 +1,7 @@
 // Cinematic plays: a set, a cast, timed actions, a shot list with real lenses, and film titles.
 // Everything is a pure function of scene time, so the film seeks frame by frame.
 import { cueTime } from './direction.mjs';
-import { builder, character, dress, M, PROPS } from './native-cast.mjs';
+import { builder, character, dress, M, PROPS, wardrobe } from './native-cast.mjs';
 import { SETS, STYLES, moodLight } from './native-sets.mjs';
 import { multiply } from './motion.js';
 
@@ -31,17 +31,87 @@ const EASE = {
 
 export const MOVES = { walk: 1.35, run: 3.8, waddle: .75, hop: 1.6, slide: 2.4, fly: 3, drive: 5, move: 2, march: 1.5, sneak: .7, stride: 1.9, roll: 2 };
 const GAIT = { walk: [1.7, .5], run: [2.9, .95], waddle: [2.6, .3], hop: [2.2, .2], march: [1.9, .75], sneak: [1.2, .35], stride: [1.6, .7] };
+
+// During stance a foot stays at the centre-of-stance mark. Swing interpolates
+// between successive marks. Sample the authored path, not an assumed velocity.
+function footfall(seg, t, phase, rate, ramp, scale, lift) {
+  const cycle = Math.floor(phase + .25), u = phase - cycle;
+  const path = EASE[seg.ease] || EASE.stride;
+  const distance = seg.travel * (seg.backwards ? -1 : 1);
+  const mark = c => path((c - phase + (t-seg.t0)*rate) / ((seg.t1-seg.t0)*rate));
+  const swing = smooth((u - .25) * 2);
+  const delta = lerp(mark(cycle), mark(cycle + 1), swing) - mark(phase);
+  return [clamp(delta * distance / max(.01, scale), -.32, .32) * ramp, 4 * swing * (1-swing) * lift * ramp];
+}
+
+// Coarticulate a few visible English sound classes, not a cycle per syllable.
+// Positive shaping rounds the lips; negative shaping spreads them.
+function speechTrack(line, origin) {
+  const keys = [];
+  const add = (at, open, shape) => keys.push({ at: at-origin, open, shape });
+  for (const { w, start, end } of line.words || []) {
+    if (!(end > start)) continue;
+    const text = w.toLowerCase().replace(/[^a-z]/g, '').replace(/([a-z][^aeiou])e$/, '$1');
+    const sounds = text.match(/qu|oo|ou|ow|ee|ea|th|sh|ch|[bmp]+|[aeiouyw]|[fv]|[cdghjklnqrstxz]+/g) || ['a'];
+    const span = end-start;
+    // Blend adjoining words directly, but close for a pause or a lip seal.
+    if (keys.length && start-origin-keys.at(-1).at < .055 && !/^[bmp]/.test(sounds[0])) keys.pop();
+    else add(start,0,0);
+    sounds.forEach((sound,i) => {
+      const at = start + span * (i+.46) / sounds.length;
+      if (/^[bmp]/.test(sound)) {
+        const seal = min(.026, .32 * span / sounds.length);
+        add(at-seal,0,0);
+        add(at+seal,0,0);
+      }
+      else if (/^(qu|[ouw])/.test(sound)) add(at,.43,.96);
+      else if (/^[eiy]/.test(sound)) add(at,.37,-.83);
+      else if (sound === 'a') add(at,.77,-.15);
+      else if (/^[fv]/.test(sound)) add(at,.085,-.35);
+      else add(at,.21, /^(sh|ch)$/.test(sound) ? .55 : 0);
+    });
+    add(end,0,0);
+  }
+  return { keys, start: line.start-origin, end: line.start-origin+line.len, levels: line.levels };
+}
+
+function speak(s, track, t) {
+  const { keys, levels, start } = track;
+  const local = t - start;
+  let lo = 0, hi = keys.length;
+  while (lo < hi) {
+    const mid = (lo+hi) >>> 1;
+    if (keys[mid].at <= t) lo = mid+1; else hi = mid;
+  }
+  if (!lo || lo === keys.length) return;
+  const a = keys[lo-1], b = keys[lo], u = smooth((t-a.at)/(b.at-a.at));
+  let energy = 1;
+  if (levels?.length) {
+    const f = local * 50, i = floor(f);
+    const level = lerp(levels[i] ?? 0, levels[i+1] ?? 0, f-i);
+    energy = sqrt(clamp((level - .035) * 1.7));
+  }
+  s.mouth = lerp(a.open,b.open,u) * energy;
+  s.lips = lerp(a.shape,b.shape,u) * energy;
+}
 export const SIZES = { 'extreme-wide': [9, .45, 18], wide: [4.2, .5, 24], full: [1.3, .52, 35], medium: [.66, .72, 50], 'medium-close': [.44, .8, 65], close: [.28, .88, 85], 'extreme-close': [.11, .9, 100], insert: [1.7, .5, 65] };
 const ANGLES = { eye: [.06, 0], low: [-.26, 0], worm: [-.5, 0], high: [.48, 0], top: [1.3, 0], dutch: [.06, .2], 'dutch-low': [-.24, -.2], overhead: [1.5, 0] };
+// The top of the caption band in clip space: captions fill the bottom 165 of 1080 pixels.
+const CAPTION_LINE = -1 + 2 * 165 / 1080;
 const LIGHT_KEYS = ['key', 'key_color', 'rim', 'rim_color', 'ground', 'above', 'zenith', 'horizon', 'fog', 'sun', 'stars', 'studio', 'sky_reflect', 'exposure',
   'bloom', 'warmth', 'contrast', 'saturation', 'vignette', 'grain', 'outline', 'cel', 'palette', 'paper', 'ink', 'shade', 'mid', 'highlight',
-  'tilt', 'scanlines', 'ruled', 'halftone', 'misregister'];
+  'tilt', 'scanlines', 'ruled', 'halftone', 'misregister', 'occlusion'];
 
 export function play(sc, clock) {
   const P = sc.world.play;
+  // Unplaced ensembles would otherwise all stand at the origin. Leave solo
+  // shots and fully authored blocking alone unless the director opts in.
+  const auto = P.blocking === 'auto' || (P.blocking == null && P.cast?.length > 1 &&
+    P.cast.some(c => !c.at && !c.mark && !c.count));
   const cue = (c, fallback) => c == null ? fallback : cueTime(sc, c);
   const duration = clock.duration;
   const b = builder();
+  b.castSeed = clock.castSeed;
   const setSpec = typeof P.set === 'string' ? { kind: P.set } : (P.set || { kind: 'stage' });
   if (!SETS[setSpec.kind]) throw Error(`Unknown set "${setSpec.kind}"; use ${Object.keys(SETS).join(', ')}`);
   const set = SETS[setSpec.kind](b, setSpec);
@@ -56,11 +126,33 @@ export function play(sc, clock) {
 
   // ---------- entities ----------
   const entities = new Map(), groups = new Map();
+  const preferred = { ...set.marks, ...P.marks };
+  const marks = { centre: [0, 0], left: [-1, .25], right: [1, -.25], ...preferred };
+  function mark(name) {
+    const point = marks[name];
+    if (!Array.isArray(point) || ![2, 3].includes(point.length) || !point.every(Number.isFinite))
+      throw Error(`Unknown or invalid stage mark "${name}"`);
+    return point;
+  }
   function layout(g, n) {
-    const [cx, cz] = g.at || [0, 0], spread = g.spread ?? 2, r = () => hash(g.id, out.length * 7 + 3) - .5, out = [];
+    const origin = g.at ?? (g.mark ? mark(g.mark) : [0, 0]);
+    const cx = origin[0], cy = origin.length === 3 ? origin[1] : 0, cz = origin.at(-1);
+    const spread = g.spread ?? 2, r = () => hash(g.id, out.length * 7 + 3) - .5, out = [];
     const L = g.layout || 'scatter';
     for (let i = 0; i < n; i++) {
-      if (L === 'line') out.push([cx + (i - (n - 1) / 2) * spread, 0, cz]);
+      const offset = i - (n - 1) / 2;
+      if (L === 'line') out.push([cx + offset * spread, 0, cz]);
+      else if (L === 'arc') {
+        const angle = rad(g.sweep ?? 120) * offset / max(1, n - 1);
+        out.push([cx + spread * sin(angle), 0, cz - spread * cos(angle)]);
+      } else if (L === 'chevron') out.push([cx + offset * spread, 0, cz - abs(offset) * (g.depth ?? spread)]);
+      else if (L === 'tiers') {
+        const cols = g.cols ?? Math.ceil(sqrt(n));
+        if (!Number.isInteger(cols) || cols < 1) throw Error('tiers requires positive integer cols');
+        const row = floor(i / cols), width = min(cols, n - row * cols);
+        out.push([cx + (i % cols - (width - 1) / 2 + .5 * (row % 2)) * spread,
+          row * (g.rise ?? .35), cz - row * (g.depth ?? spread)]);
+      }
       else if (L === 'column') out.push([cx, 0, cz - i * spread]);
       else if (L === 'grid') { const cols = g.cols || Math.ceil(sqrt(n)); out.push([cx + (i % cols - (cols - 1) / 2) * spread, 0, cz + (floor(i / cols) - (Math.ceil(n / cols) - 1) / 2) * spread]); }
       else if (L === 'ring') out.push([cx + spread * sin(i * 2 * PI / n), 0, cz + spread * cos(i * 2 * PI / n)]);
@@ -71,14 +163,26 @@ export function play(sc, clock) {
         while (left >= side * side && side > 1) { left -= side * side; layer++; side--; }
         out.push([cx + (left % side - (side - 1) / 2) * size + r() * .08, layer * size * .8, cz + (floor(left / side) - (side - 1) / 2) * size + r() * .08]);
       } else if (L === 'herd') { const a = i * 2.39996, d = spread * sqrt(i + .5) * .6; out.push([cx + d * cos(a) + r() * .3, 0, cz + d * sin(a) * .6]); }
-      else { const a = hash(g.id, i) * 2 * PI, d = spread * sqrt(hash(g.id, i + 99)); out.push([cx + d * cos(a), 0, cz + d * sin(a)]); }
+      else if (L === 'scatter') { const a = hash(g.id, i) * 2 * PI, d = spread * sqrt(hash(g.id, i + 99)); out.push([cx + d * cos(a), 0, cz + d * sin(a)]); }
+      else throw Error(`Unknown layout "${L}"`);
     }
-    return out;
+    const yaw = rad(g.yaw ?? 0);
+    return out.map(([x, y, z]) => [cx + (x-cx)*cos(yaw) + (z-cz)*sin(yaw), cy + y,
+      cz + (z-cz)*cos(yaw) - (x-cx)*sin(yaw)]);
   }
   function declare(spec, isActor) {
+    if (spec.mark && !spec.at) spec = { ...spec, at: mark(spec.mark) };
     const count = spec.count || 0;
     if (count) {
       const spots = layout(spec, count), ids = [];
+      if (isActor && auto && (!spec.layout || spec.layout === 'scatter')) {
+        // A sunflower spiral has a minimum separation, unlike independent random points.
+        const spacing = max(.55 * (spec.scale ?? 1), (spec.spread ?? 2) / sqrt(count));
+        for (let i = 0; i < count; i++) {
+          const a = i * 2.39996 + hash(spec.id) * 2 * PI, d = spacing * sqrt(i + .5);
+          spots[i] = [(spec.at?.[0] ?? 0) + d * cos(a), spec.at?.length === 3 ? spec.at[1] : 0, (spec.at?.at(-1) ?? 0) + d * sin(a)];
+        }
+      }
       spots.forEach((p, i) => {
         const id = `${spec.id}-${i}`;
         ids.push(id);
@@ -97,20 +201,56 @@ export function play(sc, clock) {
     }
     entities.set(spec.id, { id: spec.id, isActor, spec, actions: [] });
   }
-  for (const c of P.cast || []) declare(c, true);
+  const automatic = [];
+  for (const c of P.cast || []) {
+    if (auto && !c.at && !c.mark && !c.count) automatic.push(c);
+    else declare(c, true);
+  }
   for (const p of P.props || []) declare(p, false);
+  const obstacles = [...(set.obstacles || []), ...(P.obstacles || [])];
+  const blocked = (x, z, radius) => obstacles.some(([cx, cz, w, d]) => abs(x - cx) < w + radius && abs(z - cz) < d + radius);
+  // Try the set's marks first, then staggered rows. Reserve all authored positions first.
+  const occupied = [...entities.values()].map(({ spec }) => [spec.at?.[0] ?? 0, spec.at?.at(-1) ?? 0, .38 * (spec.scale ?? 1)]);
+  for (const c of automatic) {
+    const radius = .38 * (c.scale ?? 1);
+    let best, score = -Infinity;
+    const candidates = [...new Set([...Object.values(preferred), ...Object.values(marks)])];
+    const priority = Object.keys(preferred).length;
+    for (let j = 0; j <= automatic.length / 5 + 2; j++) for (let i = -2; i <= 2; i++) candidates.push([i * 1.25 + .55 * (j % 2), j * 1.2]);
+    for (const [i, point] of candidates.entries()) {
+      const x = point[0], z = point.at(-1);
+      if (blocked(x, z, radius)) continue;
+      let value = -i * .025 - .1 * hypot(x, z) + (i < priority ? 1 : 0);
+      for (const [a, b, r] of occupied) {
+        if (hypot(x - a, z - b) < radius + r) { value = -Infinity; break; }
+        value -= max(0, radius + r + .2 - abs(x - a));
+      }
+      if (value > score) { score = value; best = point; }
+    }
+    if (!best) throw Error(`No clear stage mark for ${c.id}; supply at or more marks`);
+    occupied.push([best[0], best.at(-1), radius]);
+    declare({ ...c, at: best }, true);
+  }
 
   // Actions: a group action spreads over its members, staggered.
   const lights = [];
   for (const a of P.action || []) {
     const who = Array.isArray(a.who) ? a.who : [a.who];
+    // Expand once at rehearsal, not per shutter sample. Preserve the authored
+    // order so a mix of named performers and groups can hit distinct marks.
+    const members = a.do in MOVES && a.to?.layout ? who.flatMap(w => groups.get(w) || [w]) : null;
+    const spots = members && layout({ ...a.to, id: members.join(':') }, members.length);
+    let slot = 0;
     for (const w of who) {
       if (w === 'lights' || w === 'sun') { lights.push({ ...a, at: cue(a.at, 0) }); continue; }
       const ids = groups.get(w) || [w];
       ids.forEach((id, i) => {
         const e = entities.get(id);
         if (!e) throw Error(`play.action: unknown cast or prop "${w}"`);
-        e.actions.push({ ...a, who: id, at: cue(a.at, 0) + (a.stagger || 0) * (a.order === 'random' ? hash(id, 4) * ids.length : i), until: a.until == null ? undefined : cue(a.until) });
+        const index = spots ? slot++ : i;
+        const order = a.order === 'random' ? hash(id, 4) * (members ?? ids).length : index;
+        e.actions.push({ ...a, who: id, to: spots ? spots[index] : a.to,
+          at: cue(a.at, 0) + (a.stagger || 0) * order, until: a.until == null ? undefined : cue(a.until) });
       });
     }
   }
@@ -139,6 +279,7 @@ export function play(sc, clock) {
     const s = e.spec, start = s.at ? (s.at.length === 3 ? s.at.slice() : [s.at[0], 0, s.at[1]]) : [0, 0, 0];
     let pos = start, face = rad(s.face || 0);
     e.start = start; e.face0 = face;
+    e.speech = (sc.lines || []).filter(l => l.who === e.id).map(l => speechTrack(l, sc.vstart));
     e.segs = []; e.turns = []; e.keys = { scale: [], y: [], fall: [], roll: [], hinge: [], glow: [], power: [], sit: [], spin: [], squash: [] }; e.gestures = []; e.looks = [];
     const key = (ch, at, to, dur, ease = 'smooth') => e.keys[ch].push({ at, to, dur, ease });
     if (e.appearAt != null) {
@@ -150,16 +291,19 @@ export function play(sc, clock) {
     for (const a of e.actions) {
       const d = a.do;
       if (d in MOVES) {
-        const to = a.to ? (a.to.length === 3 ? a.to : [a.to[0], pos[1], a.to[1]]) : add(pos, a.by ? (a.by.length === 3 ? a.by : [a.by[0], 0, a.by[1]]) : [0, 0, 0]);
-        const length = hypot(to[0] - pos[0], to[1] - pos[1], to[2] - pos[2]);
-        const dur = a.for ?? max(.35, length / (a.speed || MOVES[d]));
-        const heading = hypot(to[0] - pos[0], to[2] - pos[2]) > .05 ? atan2(to[0] - pos[0], to[2] - pos[2]) : null;
-        e.segs.push({ t0: a.at, t1: a.at + dur, from: pos, to, kind: d, backwards: a.backwards, ease: a.ease });
+        const dest = typeof a.to === 'string' ? mark(a.to) : a.to;
+        const to = dest ? (dest.length === 3 ? dest : [dest[0], pos[1], dest[1]]) : add(pos, a.by ? (a.by.length === 3 ? a.by : [a.by[0], 0, a.by[1]]) : [0, 0, 0]);
+        const travel = hypot(to[0] - pos[0], to[2] - pos[2]);
+        const length = hypot(travel, to[1] - pos[1]);
+        const dur = a.until != null ? a.until - a.at : a.for ?? max(.35, length / (a.speed || MOVES[d]));
+        if (dur < 0) throw Error(`play.action: ${e.id} ${d} ends before it starts`);
+        const heading = travel > .05 ? atan2(to[0] - pos[0], to[2] - pos[2]) : null;
+        e.segs.push({ t0: a.at, t1: a.at + dur, from: pos, to, travel, kind: d, backwards: a.backwards, strafe: a.strafe, ease: a.ease });
         if (heading != null && !a.backwards && !a.strafe) e.turns.push({ at: a.at, dur: .3, face: heading });
         if (a.face != null) e.turns.push({ at: a.at + dur, dur: .4, face: typeof a.face === 'number' ? rad(a.face) : a.face });
         pos = to;
       } else if (d === 'turn') e.turns.push({ at: a.at, dur: a.for ?? .45, face: typeof a.face === 'number' ? rad(a.face) : a.face ?? a.target });
-      else if (d === 'look') e.looks.push({ at: a.at, target: a.target ?? 'camera', until: a.until });
+      else if (d === 'look') e.looks.push({ at: a.at, target: a.target ?? a.to ?? 'camera', until: a.until });
       else if (d === 'glance' || d === 'double-take') {
         const dur = a.for ?? (d === 'glance' ? 1.1 : 1.6);
         if (d === 'double-take') { e.looks.push({ at: a.at, target: a.target ?? 'camera', fast: true }); e.looks.push({ at: a.at + .32, target: null, fast: true }); e.looks.push({ at: a.at + .75, target: a.target ?? 'camera', fast: true }); e.looks.push({ at: a.at + dur, target: null }); }
@@ -183,11 +327,33 @@ export function play(sc, clock) {
       else if (d === 'spin') key('spin', a.at, (e.keys.spin.at(-1)?.to || 0) + 2 * PI * (a.turns ?? 1), a.for ?? 1, a.ease || 'smooth');
       else if (d === 'flatten') key('squash', a.at, a.to ?? .15, a.for ?? .12, 'snap');
       else if (d === 'restore') key('squash', a.at, 1, a.for ?? .4, 'back');
-      else if (GESTURES[d]) e.gestures.push({ ...a, end: a.until ?? (a.hold ? Infinity : a.at + (a.for ?? GESTURES[d].dur)) });
+      else if (GESTURES[d]) {
+        const freeLeft = s.hold && s.hold !== 'none' && !s.holdLeft &&
+          (['wave','point','talk','salute','scratch-head','facepalm'].includes(d) || (d === 'think' && s.hold !== 'card'));
+        e.gestures.push({ ...a, freeLeft, end: a.until ?? (a.hold ? Infinity : a.at + (a.for ?? GESTURES[d].dur)) });
+      }
       else throw Error(`play.action: unknown "do": "${d}"`);
     }
     // A held gesture lasts until this entity's next gesture.
     e.gestures.forEach((g, i) => { if (g.end === Infinity) g.end = e.gestures[i + 1]?.at ?? Infinity; });
+    // Eyelines: a listener looks at whoever is speaking, a beat after the line
+    // starts. An authored look that is still held wins, and the next one ends it.
+    if (P.eyelines && e.isActor) {
+      const authored = e.looks.slice();
+      let last;
+      (sc.lines || []).forEach((l, i) => {
+        if (!l.who || l.who === e.id || !entities.has(l.who)) return;
+        const from = l.start - sc.vstart, a = from + .12 + .3 * hash(e.id, i + 11);
+        const held = authored.findLast(x => x.at <= a);
+        if (held && held.target != null && !(held.until <= a)) return;
+        const z = min(from + l.len + .35, authored.find(x => x.at > a)?.at ?? Infinity);
+        if (z - a < .3) return;
+        // One held look across a speaker's consecutive lines, not a nod away between them.
+        if (last && last.target === l.who && a - last.until < 1) last.until = z;
+        else e.looks.push(last = { at: a, target: l.who, until: z });
+      });
+      e.looks.sort((x, y) => x.at - y.at);
+    }
     for (const ch of Object.keys(e.keys)) e.keys[ch].sort((x, y) => x.at - y.at);
   }
   function keyed(list, t, initial) {
@@ -216,7 +382,7 @@ export function play(sc, clock) {
     let p = e.start;
     for (const s of e.segs) {
       if (s.t0 > t) break;
-      const u = (EASE[s.ease] || EASE.stride)((t - s.t0) / (s.t1 - s.t0));
+      const u = s.t1 === s.t0 ? 1 : (EASE[s.ease] || EASE.stride)((t - s.t0) / (s.t1 - s.t0));
       p = mixv(s.from, s.to, u);
     }
     return p;
@@ -226,70 +392,109 @@ export function play(sc, clock) {
     const cached = memo.get(e.id);
     if (cached && cached.t === t) return cached.s;
     const s = { pos: positionAt(e, t), face: facing(e, t), bob: 0, crouch: 0, lean: 0, twist: 0, sway: 0, head: [0, 0, 0], armL: [0, .08, 0], armR: [0, .08, 0],
-      legL: 0, legR: 0, kneeL: 0, kneeR: 0, mouth: 0, blink: 0, pupil: [0, 0], squash: keyed(e.keys.squash, t, 1), scale: keyed(e.keys.scale, t, 1),
+      elbowL: .14, elbowR: .14, legL: 0, legR: 0, kneeL: 0, kneeR: 0, mouth: 0, blink: 0, pupil: [0, 0], doubt: 0, surprise: 0, squash: keyed(e.keys.squash, t, 1), scale: keyed(e.keys.scale, t, 1),
       fall: keyed(e.keys.fall, t, 0), roll: keyed(e.keys.roll, t, 0), hinge: keyed(e.keys.hinge, t, 0), glow: keyed(e.keys.glow, t, 0),
       power: keyed(e.keys.power, t, e.spec.power ?? 0), spin: keyed(e.keys.spin, t, 0), jitter: [0, 0, 0] };
     s.pos = add(s.pos, [0, keyed(e.keys.y, t, 0), 0]);
     // Gait.
-    const seg = e.segs.find(x => t >= x.t0 && t < x.t1);
-    if (seg && GAIT[seg.kind]) {
+    const seg = e.segs.findLast(x => t >= x.t0);
+    if (seg && t < seg.t1 && GAIT[seg.kind] && (seg.travel > .01 || seg.kind === 'hop')) {
       const [freq, amp] = GAIT[seg.kind];
-      const ramp = smooth((t - seg.t0) / .2) * smooth((seg.t1 - t) / .2);
-      const ph = (t - seg.t0) * freq * 2 * PI * (e.spec.pace || 1);
+      const size = max(.01, (e.spec.scale ?? 1) * s.scale);
+      const speed = seg.travel / ((seg.t1 - seg.t0) * size);
+      const strength = seg.kind === 'hop' ? 1 : min(1, speed / .65);
+      const ramp = strength * smooth((t - seg.t0) / .2) * smooth((seg.t1 - t) / .2);
+      const cadence = seg.kind === 'hop' ? 1 : clamp(speed, .6, 1) + clamp(speed / (freq * .95) - 1, 0, .45);
+      const rate = freq * cadence * (e.spec.pace || 1);
+      const ph = (t - seg.t0) * rate * 2 * PI;
       const swing = amp * ramp * sin(ph) * (seg.backwards ? -1 : 1);
       s.legL = swing; s.legR = -swing;
       s.kneeL = .6 * ramp * max(0, -sin(ph)) * amp; s.kneeR = .6 * ramp * max(0, sin(ph)) * amp;
       s.armL = [-swing * .8, .1, 0]; s.armR = [swing * .8, .1, 0];
+      s.elbowL = s.elbowR = lerp(.14, seg.kind === 'run' ? 1.42 : .42, ramp);
       s.bob = abs(sin(ph)) * .045 * ramp * amp * 2 - .02 * ramp;
+      if (e.contacts && seg.kind !== 'hop' && !seg.strafe) {
+        const lift = seg.kind === 'march' ? .2 : seg.kind === 'run' ? .15 : .085;
+        s.feet = [0, .5].map(offset => footfall(seg, t, ph / (2*PI) + offset, rate, ramp, size, lift));
+        const reach = max(0, ...s.feet.map(([z,h]) => .816 - h - sqrt(.82**2 - z*z)));
+        s.bob = -max(reach, ramp * (.018 + .023 * sin(ph) ** 2));
+        s.support = cos(ph) * ramp;
+      }
       if (seg.kind === 'run') s.lean += .22 * ramp;
       if (seg.kind === 'waddle') s.sway = .12 * ramp * sin(ph);
       if (seg.kind === 'sneak') { s.crouch = .18 * ramp; s.lean += .3 * ramp; }
       if (seg.kind === 'march') { s.armL = [-swing * 1.5, .1, 0]; s.armR = [swing * 1.5, .1, 0]; }
       if (seg.kind === 'hop') { s.pos[1] += abs(sin(ph)) * .35 * ramp; s.squash *= 1 + .15 * cos(2 * ph) * ramp; }
-    } else if (seg && seg.kind === 'fly') s.pos[1] += .06 * sin(t * 4);
+    } else if (seg && t < seg.t1 && seg.kind === 'fly') s.pos[1] += .06 * sin(t * 4);
     // Sitting.
     const sit = keyed(e.keys.sit, t, e.spec.sitting ? 1 : 0);
-    if (sit) { s.crouch += .42 * sit; s.legL += 1.45 * sit; s.legR += 1.45 * sit; s.kneeL -= 1.45 * sit; s.kneeR -= 1.45 * sit; }
+    if (sit) { s.feet = null; s.crouch += .42 * sit; s.legL += 1.45 * sit; s.legR += 1.45 * sit; s.kneeL += 1.45 * sit; s.kneeR += 1.45 * sit; }
     // Idle life: breathing, blinks.
     if (e.isActor) {
-      s.bob += .006 * sin(t * 2.1 + hash(e.id) * 6);
+      const breath = .006 * sin(t * 2.1 + hash(e.id) * 6);
+      if (e.contacts) s.breath = breath;
+      else s.bob += breath;
       const period = 2.6 + 1.8 * hash(e.id, 2), phase = (t + hash(e.id, 3) * period) % period;
       s.blink = phase < .13 ? sin(phase / .13 * PI) : 0;
     }
     for (const g of e.gestures) {
       if (t < g.at || t > g.end + .4) continue;
-      const env = smooth((t - g.at) / (GESTURES[g.do].attack ?? .22)) * (g.end === Infinity ? 1 : smooth((g.end + .35 - t) / .35));
+      if (g.end <= g.at) continue;
+      const attack = min(GESTURES[g.do].attack ?? .22, (g.end-g.at)*.5);
+      const release = g.until != null ? smooth((g.end-t)/min(.25,(g.end-g.at)*.5)) : smooth((g.end+.35-t)/.35);
+      if (release <= 0) continue;
+      const env = smooth((t - g.at) / attack) * release;
+      const { freeLeft } = g;
+      const resting = s.armR;
+      if (freeLeft) s.armR = s.armL;
       GESTURES[g.do].pose(s, t - g.at, env, g, e);
+      if (freeLeft) {
+        s.armL = [s.armR[0],s.armR[1],-s.armR[2]];
+        s.armR = resting;
+      }
+      const bend = GESTURES[g.do].bend;
+      // Impulse response of an underdamped spring, independent of sample order.
+      const age = t - g.at;
+      if (e.contacts && age < 1.4) s.follow = (s.follow || 0) + .13 * exp(-5 * age) * sin(13 * age) * smooth((1.4-age)*4);
+      if (bend) {
+        s.elbowL = lerp(s.elbowL, bend[freeLeft ? 1 : 0], env);
+        if (!freeLeft) s.elbowR = lerp(s.elbowR, bend[1], env);
+      }
     }
-    // Speech: open the mouth on each spoken word of this actor's lines.
-    for (const l of sc.lines || []) {
-      if (l.who !== e.id || t < l.start - sc.vstart - .05 || t > l.start - sc.vstart + l.len) continue;
-      const w = l.words?.find(w => t >= w.start - sc.vstart && t < w.end - sc.vstart);
-      if (w) { const syl = max(1, Math.round(w.w.length / 3)), u = (t - w.start + sc.vstart) / max(.06, (w.end - w.start) / syl); s.mouth = .25 + .75 * abs(sin(u * PI)); }
-      s.head[0] += .05 * sin(t * 2.3); s.head[1] += .03 * sin(t * 5.1);
+    for (const track of e.speech) {
+      if (t < track.start || t >= track.end) continue;
+      speak(s, track, t);
+      const beat = smooth((t-track.start)/.18) * smooth((track.end-t)/.2);
+      s.head[0] += .029 * beat * sin(t * 2.3); s.head[1] += .018 * beat * sin(t * 4.1);
     }
     // Looking: the head turns within its range; the eyes take the rest.
     const lk = e.looks.filter(x => x.at <= t);
     if (lk.length) {
       const now = lk.at(-1), prev = lk.at(-2);
       const aim = x => {
-        if (!x || x.target == null) return [0, 0];
+        if (!x || x.target == null || t >= x.until) return [0, 0];
         const p = resolve(x.target, t, e);
         if (!p) return [0, 0];
-        const eye = add(s.pos, [0, e.height * .9, 0]), d = sub(p, eye);
+        const eye = add(s.pos, [0, e.height * (e.critter ? .78 : e.duck ? .64 : .9), 0]), d = sub(p, eye);
         return [wrap(atan2(d[0], d[2]) - s.face), -atan2(d[1], hypot(d[0], d[2]))];
       };
+      const release = now.until == null ? 1 : smooth((now.until - t) / .25);
       const u = smooth((t - now.at) / (now.fast ? .12 : .32));
       const [y0, p0] = aim(prev), [y1, p1] = aim(now);
       const yaw = lerp(y0, y1, u), pitch = lerp(p0, p1, u);
-      s.head[0] += clamp(yaw, -1.25, 1.25); s.head[1] += clamp(pitch, -.55, .55);
-      s.pupil = [clamp((yaw - clamp(yaw, -1.25, 1.25)) * 2, -1, 1), clamp(-(pitch - clamp(pitch, -.55, .55)) * 2, -1, 1)];
+      // Eyes acquire the target first, then settle as the head catches up.
+      const lead = smooth((t - now.at) / (now.fast ? .05 : .12));
+      const turn = clamp(.84 * yaw, -1.25, 1.25), nod = clamp(.84 * pitch, -.55, .55);
+      s.head[0] += turn * release; s.head[1] += nod * release;
+      s.pupil = [clamp((lerp(y0, y1, lead) - turn) * 2, -1, 1) * release, clamp((nod - lerp(p0, p1, lead)) * 2, -1, 1) * release];
     }
     memo.set(e.id, { t, s });
     return s;
   }
 
   // ---------- build ----------
+  const cast = [];
+  const costumes = clock.costumes ?? wardrobe(P.cast || [], clock.castSeed);
   for (const e of entities.values()) {
     compile(e);
     const st = t => state(e, t);
@@ -299,17 +504,29 @@ export function play(sc, clock) {
     });
     const before = b.objects.length;
     if (e.isActor) {
-      const k = dress(e.spec);
-      e.height = character(b, root, k, t => st(t)) ;
+      const k = dress(e.spec, clock.castSeed, costumes);
+      e.duck = k.body === 'blob' && k.beak;
+      cast.push(e);
+      if (k.body === 'person' || k.body === 'critter') {
+        e.critter = k.body === 'critter';
+        e.height = (e.critter ? 1.15 : 1.95) * k.scale;
+        e.build = simple => character(b, root, { ...k, simple }, st);
+        continue;
+      }
+      e.height = character(b, root, k, st);
     } else {
       const kind = e.spec.kind;
       if (!PROPS[kind]) throw Error(`Unknown prop "${kind}"; use ${Object.keys(PROPS).join(', ')}`);
       e.height = PROPS[kind](b, root, { ...e.spec, id: e.id, hinge: t => st(t).hinge, spin: t => st(t).spin, flame: t => st(t).power, on: t => st(t).power || (e.spec.power == null ? 1 : 0), time: t => t * (e.spec.rate ?? 1) });
     }
-    e.height *= e.spec.scale ?? 1;
+    if (!e.isActor) e.height *= e.spec.scale ?? 1;
+    finish(e, before);
+  }
+  function finish(e, before, segments) {
     for (const o of b.objects.slice(before)) {
+      if (segments) o.segments = o.shape === 'sphere' ? min(segments, 24) : min(segments, 20);
       const base = o.glow;
-      o.glow = t => (typeof base === 'function' ? base(t) : base) + st(t).glow;
+      o.glow = t => (typeof base === 'function' ? base(t) : base) + state(e, t).glow;
     }
   }
 
@@ -349,14 +566,27 @@ export function play(sc, clock) {
     if (s.move === 'snap-zoom') lens *= 1 + (s.zoom ?? 1.4) * EASE.snap((t - s.t0 - (s.zoomAt ?? .4) * (s.t1 - s.t0)) / .22);
     if (s.move === 'zoom-in') lens *= 1 + .6 * k * m;
     let fov = 2 * Math.atan(10.125 / lens);
-    let shown = (s.frame ?? subj.height * frac);
-    if (subj.span) shown = max(shown, subj.span * 1.25 / (16 / 9));
+    const duck = subj.single?.duck;
+    const animal = (subj.single?.critter || duck) && !s.from && s.aimY == null;
+    const animalHead = animal && ['close','extreme-close','medium-close','medium'].includes(s.size ?? 'medium');
+    let shown = s.frame ?? subj.height * (animal && s.size === 'full' ? 1.6 : animalHead ? max(frac,.72) : frac);
+    if (subj.span) {
+      const margin = auto ? .55 * subj.height : 0;
+      shown = max(shown, max(subj.span * 1.25, subj.span + margin) / (16 / 9));
+    }
     let d = s.distance ?? shown / (2 * tan(fov / 2) * (1 - 2 * bars));
     const [pitch0, roll0] = ANGLES[s.angle || 'eye'] || ANGLES.eye;
     let yaw = anchor.face + rad(s.side ?? 0), pitch = s.pitch != null ? rad(s.pitch) : pitch0, roll = rad(s.roll ?? 0) + roll0;
     // Headroom: the top of the subject sits just under the top of frame, unless the shot is wide.
-    const aimAt = s.aimY != null ? s.aimY * subj.height : max(subj.height * .45, subj.height * 1.05 - shown * .45);
+    const aimAt = s.aimY != null ? s.aimY * subj.height : animalHead ? subj.height * (duck ? .62 : .79) :
+      animal && s.size === 'full' ? subj.height * .53 :
+      subj.single?.build && !subj.single.critter && ['close', 'extreme-close'].includes(s.size) ? subj.height * aim :
+      max(subj.height * .45, subj.height * 1.05 - shown * .45);
     let target = add(subj.point, [0, aimAt, 0]);
+    if (animalHead) target = add(target, scale([sin(subj.face),0,cos(subj.face)], (duck ? .35 : .48) * subj.height));
+    if (subj.single?.build && s.aimY == null && ['close', 'extreme-close', 'medium-close'].includes(s.size)) {
+      target[1] -= state(subj.single, at).crouch * (subj.single.spec.scale ?? 1);
+    }
     if (s.move === 'push') d *= 1 - .22 * k * m;
     if (s.move === 'pull') d *= 1 + .45 * k * m;
     if (s.move === 'orbit') yaw += .55 * k * m;
@@ -422,7 +652,8 @@ export function play(sc, clock) {
     }
     return { eye, target, fov, roll, focus: hypot(...sub(focusAt, eye)), aperture: s.aperture ?? apertureFor(s), subj };
   }
-  const apertureFor = s => apertureScale * (({ 'extreme-close': .02, close: .03, 'medium-close': .03, medium: .028, full: .022, wide: .012, 'extreme-wide': .006, insert: .025 })[s.size || 'medium'] ?? .025);
+  // Keep ordinary sets sharp. A focus cue or an explicit aperture opts into lens sampling.
+  const apertureFor = s => s.focus || s.rack ? apertureScale * (({ 'extreme-close': .02, close: .03, 'medium-close': .03, medium: .028, full: .022, wide: .012, 'extreme-wide': .006, insert: .025 })[s.size || 'medium'] ?? .025) : 0;
   const shotAt = t => { let i = 0; while (i + 1 < shots.length && shots[i + 1].t0 <= t) i++; return i; };
   function rawPose(t) {
     const i = shotAt(t), s = shots[i];
@@ -442,14 +673,158 @@ export function play(sc, clock) {
     const v = cross(back, h);
     const right = add(scale(h, cos(r.roll)), scale(v, sin(r.roll))), up = sub(scale(v, cos(r.roll)), scale(h, sin(r.roll)));
     const th = tan(r.fov / 2);
-    const theta = 2 * PI * (index + .5) / samples, lens = index >= 0 && samples > 1 ? r.aperture : 0;
-    const dx = lens * cos(theta), dy = lens * sin(theta), focus = max(near * 2, r.focus);
+    // A sparse ring of lens samples produces several sharp copies of distant
+    // edges. Limit the blur radius in output pixels and fill the disc in pairs.
+    const focus = max(near * 2, r.focus), pair = floor(index / 2);
+    const radius = focus * th / 540 * sqrt(samples / 2);
+    const theta = pair * 2.399963 + (index % 2) * PI + .4;
+    const lens = index >= 0 && samples > 1 ? min(r.aperture, radius) * sqrt((2 * pair + 1) / samples) : 0;
+    const dx = lens * cos(theta), dy = lens * sin(theta);
     const eye = add(r.eye, add(scale(right, dx), scale(up, dy)));
     const dot = axis => -axis.reduce((sum, value, j) => sum + value * eye[j], 0);
     const view = [0, 1, 2].flatMap(j => [right[j], up[j], back[j], 0]).concat(dot(right), dot(up), dot(back), 1);
     const projection = [1 / (aspectRatio * th), 0, 0, 0, 0, 1 / th, 0, 0, -dx / (focus * th * aspectRatio), -dy / (focus * th), -(far + near) / (far - near), -1, 0, 0, -2 * far * near / (far - near), 0];
     return { eye, camera: multiply(projection, view), target: r.target, subj: r.subj, fov: r.fov };
   }
+  // Rehearse before building the human rigs. A single detail tier for the whole
+  // play keeps silhouettes stable through cuts, focus pulls and arbitrary seeks.
+  const lint = auto || P.rehearse;
+  const warnings = new Map();
+  const warn = (t, reason) => {
+    if (warnings.size < 12 && !warnings.has(reason)) warnings.set(reason, `${sc.id} +${t.toFixed(2)}s: ${reason}`);
+  };
+  function rehearse(s, record) {
+    let penalty = 0;
+    const named = Array.isArray(s.on) ? s.on : [s.on];
+    const subjects = new Set(named.flatMap(id => groups.get(id) || [id]));
+    const steps = record ? max(2, Math.ceil((s.t1 - s.t0) * 4)) : 2;
+    for (let i = 0; i <= steps; i++) {
+      const t = lerp(s.t0, max(s.t0, s.t1 - .0001), i / steps);
+      const { camera: m, eye } = pose(t), visible = [];
+      // Obstacles are furniture with no recorded height, so only a low camera can be inside one.
+      if (record && lint && eye[1] < 1.1 && blocked(eye[0], eye[2], .05)) warn(t, `shot ${s.i + 1} puts the camera inside a set obstacle`);
+      const spoken = sc.lines?.filter(l => l.start <= sc.vstart + t && sc.vstart + t < l.start + l.len) || [];
+      const speakers = new Set(spoken.map(l => l.who));
+      // Captions fill the bottom 165 pixels while a line is spoken.
+      const captioned = spoken.length && sc.captions !== false && !['extreme-close', 'insert'].includes(s.size);
+      for (const e of cast) {
+        const p = state(e, t), [x, y, z] = p.pos, scale = p.scale * (e.spec.scale ?? 1);
+        if (scale < .05) continue;
+        const h = y + (e.height * (e.critter ? .78 : e.duck ? .64 : .88) + (p.bob - p.crouch) * (e.spec.scale ?? 1)) * p.scale * p.squash;
+        const forward = (e.critter ? .55 : e.duck ? .33 : 0) * scale;
+        const project = k => (x + forward*sin(p.face))*m[k] + h*m[k+4] + (z + forward*cos(p.face))*m[k+8] + m[k+12];
+        const depth = project(3), radius = .21 * scale;
+        const r = radius * hypot(m[1], m[5], m[9]) / max(.08, depth);
+        const u = project(0) / depth * 16/9, v = project(1) / depth;
+        const focus = subjects.has(e.id) || speakers.has(e.id);
+        if (record) {
+          if (depth > 0 && abs(u) < 16/9 + r && abs(v) < 1 + r) e.pixels = max(e.pixels || 0, r * 1080);
+          if (!lint) continue;
+          if (blocked(x, z, .28 * scale) && !e.spec.sitting) warn(t, `${e.id} intersects a set obstacle`);
+          // A lens inside a body renders its inside faces: a black or torn frame.
+          // Just outside it, a body that is not the subject fills the frame with its back.
+          const near = hypot(eye[0] - x, eye[2] - z), level = eye[1] > y && eye[1] < y + e.height * p.scale * 1.05;
+          if (s.pov !== e.id && level && near < .26 * scale) warn(t, `shot ${s.i + 1} puts the camera inside ${e.id}`);
+          else if (s.pov !== e.id && s.ots !== e.id && !subjects.has(e.id) && level && near < .7 * scale && depth > 0 && abs(u) < 16/9 + r)
+            warn(t, `${e.id} is against the lens in shot ${s.i + 1}`);
+        }
+        if (focus && (depth < .08 || abs(u) + r > 16/9 || abs(v) + r > 1 - 2 * bars)) {
+          penalty += 4;
+          if (record && s.size !== 'extreme-close' && s.size !== 'insert') warn(t, `${e.id} face may be out of frame`);
+        } else if (record && focus && captioned && v < CAPTION_LINE) warn(t, `${e.id} face is under the captions`);
+        // Bound pairwise diagnostics for large ensembles; always check named leads.
+        for (const a of visible) {
+          if (record && abs(h - a.h) < .55 && hypot(x - a.x, z - a.z) < .56 * (radius + a.radius) / .42)
+            warn(t, `${a.id} and ${e.id} may overlap`);
+          if (depth <= 0 || a.depth <= 0) continue;
+          const overlap = 1 - hypot(u - a.u, v - a.v) / (r + a.r);
+          if (overlap > 0 && (a.focus || focus)) {
+            penalty += overlap;
+            if (record && overlap > .45 && (depth > a.depth ? focus : a.focus)) warn(t, `${depth > a.depth ? e.id : a.id} face may be hidden`);
+          }
+        }
+        if (!e.group || visible.length < 48 || named.includes(e.id) || speakers.has(e.id))
+          visible.push({ id: e.id, x, z, h, radius, depth, u, v, r, focus });
+      }
+    }
+    return penalty;
+  }
+  // Continuity across a cut. Two actors define a line of action; a camera that
+  // changes sides of it swaps their screen positions and their eyelines.
+  const actorsOn = s => [...new Set((Array.isArray(s.on) ? s.on : [s.on]).flatMap(id => groups.get(id) || [id]))]
+    .filter(id => entities.get(id)?.isActor);
+  const cutPoses = (a, b) => [shotPose(a, max(a.t0, b.t0 - 1e-3)), shotPose(b, b.t0 + 1e-4)];
+  function crossing(a, b) {
+    if (!a || b.cut === false) return null;
+    const first = actorsOn(a), second = actorsOn(b), ids = [...new Set([...first, ...second])];
+    if (ids.length < 2 || !first.length || !second.length) return null;
+    if (ids.length > 2) {
+      // Three or more have no single line, so check what the viewer sees: two actors who share a shot,
+      // are in frame on both sides of the cut and swap left and right. A single on a third actor is free.
+      const views = cutPoses(a, b).map(({ eye, target, fov }) => {
+        const f = norm(sub(target, eye)), edge = tan(fov / 2) * 16 / 9;
+        return -f[1] > .8 ? null : ids.slice(0, 8).map(id => {
+          const d = sub(positionAt(entities.get(id), b.t0), eye), depth = d[0] * f[0] + d[1] * f[1] + d[2] * f[2];
+          const u = (d[2] * f[0] - d[0] * f[2]) / (depth * edge);
+          return depth > .1 && abs(u) < 1 ? u : null;
+        });
+      });
+      if (!views[0] || !views[1]) return null;
+      for (let i = 0; i < views[0].length; i++) for (let j = i + 1; j < views[0].length; j++) {
+        if (![first, second].some(g => g.includes(ids[i]) && g.includes(ids[j]))) continue;
+        if ([views[0][i], views[0][j], views[1][i], views[1][j]].includes(null)) continue;
+        const before = views[0][i] - views[0][j], after = views[1][i] - views[1][j];
+        if (abs(before) > .08 && abs(after) > .08 && before * after < 0) return [ids[i], ids[j]];
+      }
+      return null;
+    }
+    const [p, q] = ids.map(id => positionAt(entities.get(id), b.t0));
+    const dx = q[0] - p[0], dz = q[2] - p[2], length = hypot(dx, dz);
+    if (length < .3) return null;
+    // Signed distance from the line. An overhead camera has no side.
+    const [sa, sb] = cutPoses(a, b).map(({ eye, target }) =>
+      (eye[1] - target[1]) / hypot(...sub(eye, target)) > .8 ? 0 : (dx * (eye[2] - p[2]) - dz * (eye[0] - p[0])) / length);
+    return abs(sa) > .25 && abs(sb) > .25 && sa * sb < 0 ? ids : null;
+  }
+  // The same subject from nearly the same angle at nearly the same size reads as a dropped frame, not a cut.
+  function jumpCut(a, b) {
+    if (b.cut === false || a.i < 0 || a.on == null || JSON.stringify(a.on) !== JSON.stringify(b.on)) return false;
+    const [pa, pb] = cutPoses(a, b), va = sub(pa.eye, pa.target), vb = sub(pb.eye, pb.target);
+    const da = hypot(...va), db = hypot(...vb);
+    const size = da * tan(pa.fov / 2) / (db * tan(pb.fov / 2));
+    return Math.acos(clamp(va.reduce((sum, v, k) => sum + v * vb[k], 0) / (da * db), -1, 1)) < rad(20) && size > .77 && size < 1.3;
+  }
+  for (const [index, s] of shots.entries()) {
+    if (!cast.length) break;
+    const previous = shots[index - 1];
+    if (auto && s.side == null && !s.from && !s.ots && !s.pov && !s.move && s.cut !== false) {
+      let best = 0, cost = Infinity;
+      for (const side of [0, -18, 18, -35, 35]) {
+        s.side = side;
+        memo.clear();
+        const value = rehearse(s, false) + abs(side) * .002 + (crossing(previous, s) ? 2 : 0);
+        if (value < cost) { cost = value; best = side; }
+        if (!cost) break;
+      }
+      s.side = best;
+      memo.clear();
+    }
+    rehearse(s, true);
+    if (lint && previous) {
+      const line = crossing(previous, s);
+      if (line) warn(s.t0, `shot ${s.i + 1} crosses the line between ${line.join(' and ')}`);
+      if (jumpCut(previous, s)) warn(s.t0, `shot ${s.i + 1} is a jump cut: change the angle by 30 degrees or the size by a step`);
+    }
+  }
+  memo.clear();
+  for (const e of cast) if (e.build) {
+    const simple = e.spec.detail === 'extra' || (e.spec.detail !== 'hero' && (e.pixels || 0) < 56);
+    e.contacts = !simple;
+    const before = b.objects.length;
+    e.build(simple);
+    finish(e, before, simple ? 12 : 32);
+  }
+  for (const message of warnings.values()) console.warn(`[blocking] ${message}`);
   function shutter(t) {
     const i = shotAt(t), s = shots[i], next = shots[i + 1];
     return Array.from({ length: samples }, (_, j) => {
@@ -461,6 +836,7 @@ export function play(sc, clock) {
   // ---------- light ----------
   const base = moodLight(P.mood || set.mood, P.sun && [P.sun.azimuth ?? P.sun[0], P.sun.elevation ?? P.sun[1]]);
   Object.assign(base, Object.fromEntries(Object.entries(style).map(([k, v]) => [k, typeof v === 'string' ? hexRGB(v) : v])));
+  if (P.occlusion != null) base.occlusion = P.occlusion;
   Object.assign(base, Object.fromEntries(Object.entries(P.light || {}).map(([k, v]) => [k, typeof v === 'string' ? hexRGB(v) : v])));
   for (const l of lights) if (l.do === 'set') for (const [k, v] of Object.entries(l.light || {})) if (typeof v === 'string') l.light[k] = hexRGB(v);
   function lightAt(t, view) {
@@ -476,7 +852,19 @@ export function play(sc, clock) {
     const out = {};
     for (const k of LIGHT_KEYS) if (L[k] != null) out[k] = L[k];
     out.grain = (out.grain ?? 0) * .6;
+    // Ambient occlusion grounds props and darkens creases; 0 turns the pass off.
+    out.occlusion = max(0, L.occlusion ?? .8);
     const c = view.target, h = view.subj?.height || 1.7;
+    // Kicker: a rim that follows the camera. It sits behind the subject, on the
+    // side away from the key, so the shadow edge separates from the set on any angle.
+    const kick = shots[shotAt(t)].kicker ?? P.kicker;
+    if (kick) {
+      const away = norm([c[0] - view.eye[0], 0, c[2] - view.eye[2]]), side = [away[2], 0, -away[0]];
+      const far = (out.key?.[0] ?? 0) * side[0] + (out.key?.[2] ?? 0) * side[2] > 0 ? -.55 : .55;
+      out.rim = [away[0] * .8 + side[0] * far, .45, away[2] * .8 + side[2] * far].map(v => +v.toFixed(4));
+      out.rim_color = (out.rim_color ?? [.3, .4, .6]).map(v => +(v * 1.3 * (kick === true ? 1 : kick)).toFixed(4));
+      out.kicker = 1;
+    }
     const extent = clamp((P.shadow ?? 1) * max(4, h * 3, hypot(...sub(view.eye, c)) * .9), 3, set.extent * 2.5);
     out.shadow = [c[0], 0, c[2], extent];
     // Grain that changes every frame defeats the encoder; at 8 patterns a second it still reads as film.
@@ -493,7 +881,7 @@ export function play(sc, clock) {
   function labels(p, t, m) {
     for (const x of titles) if (t >= x.t0 && t < x.t1 + .6) TITLE[x.kind || 'title'](p, x, t, m, { bars, resolve: (id, at) => resolve(id, at) });
   }
-  return { objects: b.objects, plan: { pose, shutter }, light: lightAt, labels };
+  return { objects: b.objects, plan: { pose, shutter, adaptive: P.adaptive !== false }, light: lightAt, labels };
 }
 
 const hexRGB = c => c.slice(1).match(/../g).map(n => parseInt(n, 16) / 255);
@@ -502,24 +890,26 @@ const hexRGB = c => c.slice(1).match(/../g).map(n => parseInt(n, 16) / 255);
 // pose(state, seconds since start, envelope 0-1, action, entity)
 const osc = (tau, hz) => sin(tau * hz * 2 * PI);
 export const GESTURES = {
-  wave: { dur: 1.6, pose: (s, u, e) => { s.armR = mixv(s.armR, [.25, 2.55 + .3 * osc(u, 2.2), 0], e); s.head[2] += .08 * e; } },
+  sceptical: { dur: 1.4, pose: (s, u, e) => { s.doubt = e; s.head[2] += .12 * e; s.head[1] += .075 * e; } },
+  startled: { dur: .85, attack: .07, pose: (s, u, e) => { s.surprise = e; s.mouth = max(s.mouth, .65 * e); s.head[1] -= .1 * e; } },
+  wave: { dur: 1.6, bend: [.14, .95], pose: (s, u, e) => { s.armR = mixv(s.armR, [.25, 2.55 + .3 * osc(u, 2.2), 0], e); s.head[2] += .08 * e; } },
   point: { dur: 1.6, pose: (s, u, e) => { s.armR = mixv(s.armR, [1.5, .12, 0], e); } },
-  shrug: { dur: 1, attack: .15, pose: (s, u, e) => { s.armL = mixv(s.armL, [.5, .55, 0], e); s.armR = mixv(s.armR, [.5, .55, 0], e); s.head[2] += .16 * e; s.bob += .025 * e; } },
+  shrug: { dur: 1, bend: [1.62, 1.62], attack: .15, pose: (s, u, e) => { s.armL = mixv(s.armL, [.95, .8, 0], e); s.armR = mixv(s.armR, [.95, .8, 0], e); s.head[2] += .16 * e; s.bob += .025 * e; } },
   nod: { dur: 1, pose: (s, u, e) => { s.head[1] += .2 * e * (1 - cos(u * 2.4 * 2 * PI)) / 2; } },
   'shake-head': { dur: 1.1, pose: (s, u, e) => { s.head[0] += .32 * e * osc(u, 2.3); } },
   slump: { dur: 2, pose: (s, u, e) => { s.lean += .32 * e; s.head[1] += .45 * e; s.armL = mixv(s.armL, [-.05, .02, 0], e); s.armR = mixv(s.armR, [-.05, .02, 0], e); s.crouch += .04 * e; } },
   cheer: { dur: 1.6, pose: (s, u, e) => { s.armL = mixv(s.armL, [.25, 2.6, 0], e); s.armR = mixv(s.armR, [.25, 2.6, 0], e); s.bob += .18 * e * abs(osc(u, 1.4)); s.head[1] -= .2 * e; } },
-  facepalm: { dur: 1.8, pose: (s, u, e) => { s.armR = mixv(s.armR, [2.55, -.55, 0], e); s.head[1] += .35 * e; s.lean += .08 * e; } },
-  type: { dur: 2, pose: (s, u, e) => { s.armL = mixv(s.armL, [1.15 + .08 * osc(u, 5), -.2, 0], e); s.armR = mixv(s.armR, [1.15 + .08 * osc(u + .1, 5.3), -.2, 0], e); s.head[1] += .28 * e; } },
-  carry: { dur: 2, pose: (s, u, e) => { s.armL = mixv(s.armL, [1.25, -.22, 0], e); s.armR = mixv(s.armR, [1.25, -.22, 0], e); } },
-  think: { dur: 2, pose: (s, u, e) => { s.armR = mixv(s.armR, [2.1, -.5, 0], e); s.armL = mixv(s.armL, [.9, -.6, 0], e); s.head[2] += .12 * e; s.head[1] -= .12 * e; } },
+  facepalm: { dur: 1.8, bend: [.14, 1.12], pose: (s, u, e) => { s.armR = mixv(s.armR, [2.48, 0, .8], e); s.head[1] += .35 * e; s.lean += .08 * e; } },
+  type: { dur: 2, bend: [1.24, 1.24], pose: (s, u, e) => { s.armL = mixv(s.armL, [1.15 + .08 * osc(u, 5), -.2, 0], e); s.armR = mixv(s.armR, [1.15 + .08 * osc(u + .1, 5.3), -.2, 0], e); s.head[1] += .28 * e; } },
+  carry: { dur: 2, bend: [1, 1], pose: (s, u, e) => { s.armL = mixv(s.armL, [1.25, -.22, 0], e); s.armR = mixv(s.armR, [1.25, -.22, 0], e); } },
+  think: { dur: 2, bend: [1.3, 1.95], pose: (s, u, e) => { s.armR = mixv(s.armR, [1.94, 0, .68], e); s.armL = mixv(s.armL, [.9, -.6, 0], e); s.head[2] += .12 * e; s.head[1] -= .12 * e; } },
   clap: { dur: 1.5, pose: (s, u, e) => { const c = -.25 + .22 * abs(osc(u, 2.6)); s.armL = mixv(s.armL, [1.25, c, 0], e); s.armR = mixv(s.armR, [1.25, c, 0], e); } },
   bow: { dur: 1.6, attack: .4, pose: (s, u, e) => { s.lean += .85 * e; s.head[1] += .2 * e; } },
   tremble: { dur: 1.5, attack: .05, pose: (s, u, e) => { s.jitter[0] += .018 * e * osc(u, 13); s.jitter[2] += .012 * e * osc(u, 11); s.armL = mixv(s.armL, [.4, .3, 0], e); s.armR = mixv(s.armR, [.4, .3, 0], e); } },
   jump: { dur: .7, attack: .02, pose: (s, u) => { const h = max(0, sin(clamp(u / .6) * PI)); s.pos = add(s.pos, [0, .55 * h, 0]); s.squash *= u < .08 ? 1 - u * 2 : u > .55 && u < .7 ? .85 : 1 + .1 * h; s.armL = [.2, 1.2 * h + .1, 0]; s.armR = [.2, 1.2 * h + .1, 0]; } },
   panic: { dur: 2, attack: .08, pose: (s, u, e) => { s.armL = mixv(s.armL, [.5 + .5 * osc(u, 3.1), 2.2 + .4 * osc(u, 4.3), 0], e); s.armR = mixv(s.armR, [.5 - .5 * osc(u, 3.3), 2.2 + .4 * osc(u + .2, 4.1), 0], e); s.head[0] += .3 * e * osc(u, 1.7); s.bob += .03 * e * abs(osc(u, 4)); } },
   dance: { dur: 3, pose: (s, u, e) => { s.sway += .12 * e * osc(u, 1); s.bob += .05 * e * abs(osc(u, 2)); s.armL = mixv(s.armL, [.6 + .6 * osc(u, 1), 1.2, 0], e); s.armR = mixv(s.armR, [.6 - .6 * osc(u, 1), 1.2, 0], e); s.head[2] += .1 * e * osc(u, 1); } },
-  sleep: { dur: 3, pose: (s, u, e) => { s.head[1] += .5 * e; s.head[2] += .2 * e; s.blink = max(s.blink, e); s.bob += .01 * e * osc(u, .3); } },
+  sleep: { dur: 3, pose: (s, u, e, g, actor) => { s.head[1] += (actor.critter || actor.duck ? .23 : .5) * e; s.head[2] += .2 * e; s.blink = max(s.blink, e); s.bob += .01 * e * osc(u, .3); } },
   // Both hands out, index fingers cocked; each shot kicks the hands up and the head tips with it.
   'finger-guns': { dur: 1.8, attack: .12, pose: (s, u, e) => { const kick = .22 * max(0, 1 - ((u * 2.2) % 1) * 4); s.gun = max(s.gun || 0, e); s.armR = mixv(s.armR, [1.45 + kick, -.12, 0], e); s.armL = mixv(s.armL, [1.4 + kick * .8, -.16, 0], e); s.head[2] -= .14 * e; s.lean -= .05 * e; } },
   brush: { dur: 3, pose: (s, u, e) => { s.armR = mixv(s.armR, [2.35, -.72 + .1 * osc(u, 4.5), .05 * osc(u, 4.5)], e); s.mouth = max(s.mouth, .25 * e); s.head[1] -= .06 * e; } },
@@ -530,7 +920,7 @@ export const GESTURES = {
   'lean-in': { dur: 1.5, pose: (s, u, e) => { s.lean += .22 * e; s.head[1] += .05 * e; } },
   recoil: { dur: .9, attack: .06, pose: (s, u, e) => { s.lean -= .3 * e; s.head[1] -= .2 * e; s.armL = mixv(s.armL, [.6, .5, 0], e); s.armR = mixv(s.armR, [.6, .5, 0], e); } },
   peek: { dur: 1.5, pose: (s, u, e) => { s.sway += .35 * e; s.head[2] -= .2 * e; } },
-  talk: { dur: 2, pose: (s, u, e) => { s.mouth = max(s.mouth, e * (.3 + .7 * abs(osc(u, 3.8)))); s.armR = mixv(s.armR, [.9 + .2 * osc(u, .9), .3, 0], e * .7); } },
+  talk: { dur: 2, bend: [.14, 1.35], pose: (s, u, e, g, actor) => { if (!actor.speech.length) s.mouth = max(s.mouth, e * (.3 + .7 * abs(osc(u, 3.8)))); s.armR = mixv(s.armR, [1.3 + .2 * osc(u, .9), .4, 0], e * .85); } },
   wobble: { dur: 1, attack: .02, pose: (s, u, e) => { s.roll += .25 * exp(-3 * u) * sin(u * 18) * e; } },
   squash: { dur: .6, attack: .02, pose: (s, u, e) => { s.squash *= 1 - .35 * exp(-6 * u) * cos(u * 20) * e; } },
   bounce: { dur: 2, attack: .02, pose: (s, u, e) => { const h = abs(sin(u * 2 * PI * 1.3)); s.pos = add(s.pos, [0, .4 * h * e, 0]); s.squash *= h < .15 ? .8 : 1.05; } },

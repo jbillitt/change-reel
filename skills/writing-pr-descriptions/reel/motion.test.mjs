@@ -3,7 +3,15 @@ import assert from 'node:assert/strict';
 import { PerspectiveCamera, Vector3 } from 'three';
 import { direct, musicWindow, syncCue } from './motion.js';
 import { cueTime, shotPlan } from './direction.mjs';
-import { compose } from './native-film.mjs';
+import { compose, directEncode } from './native-film.mjs';
+
+test('single-pass export only runs with enough bitrate and leaves room for bursts and audio', () => {
+  const args = directEncode(6, 9.5);
+  const rate = key => parseInt(args[args.indexOf(key) + 1], 10);
+  assert.ok((rate('-maxrate') + 128) * 6 + rate('-bufsize') < 9.5 * 8192);
+  assert.equal(directEncode(60, 9.5), null);
+  assert.equal(directEncode(6, 1000), null);
+});
 
 test('score uses the visual start including transition, not the narration start', () => {
   const bed = { bars: 4, bpm: 120, accents: [1, 2.7, 4], events: [{ t: 2.72, part: 'bass' }] };
@@ -66,6 +74,12 @@ test('a directed insert can snap to the bass without moving Phonon word timings'
   assert.equal(sc.lines[0].words[0].start, 3.5);
   assert.ok(Math.abs(cueTime(sc, { line: 0, word: 0, end: true, offset: -.02 }) - 1) < 1e-8);
   assert.throws(() => cueTime(sc, { line: 0, word: 'missing' }), /missing/);
+});
+
+test('a gesture cue prefers the exact word but still accepts a stem', () => {
+  const sc = { vstart: 2, lines: [{ words: [{ w: 'Fourth', start: 3 }, { w: 'four!', start: 4 }] }] };
+  assert.equal(cueTime(sc, { line: 0, word: 'four' }), 2);
+  assert.equal(cueTime(sc, { line: 0, word: 'fou' }), 1);
 });
 
 test('native plan combines animated solids, projected camera samples and timed type across a transition', () => {

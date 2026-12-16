@@ -1,14 +1,18 @@
-import { execFileSync } from 'node:child_process';
+import { spawn } from 'node:child_process';
+import { once } from 'node:events';
+import { availableParallelism } from 'node:os';
+import { pipeline } from 'node:stream/promises';
 import { createHash } from 'node:crypto';
-import { closeSync, copyFileSync, existsSync, mkdirSync, openSync, writeSync } from 'node:fs';
+import { copyFileSync, mkdirSync, statSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as builtins from './native-scenes.mjs';
 import { frame } from './native-frames.mjs';
 import { world } from './native-world.mjs';
+import { wardrobe } from './native-cast.mjs';
 import { musicWindow } from './motion.js';
 import { backdrop, cueTime, shotPlan } from './direction.mjs';
-import { FILM } from './setup.mjs';
+import { FILM, hasFilm } from './setup.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const palettes = {
@@ -101,7 +105,7 @@ function captions(p, sc, t) {
 }
 
 export function prepare() {
-  if (!existsSync(FILM)) throw Error('Build the native renderer first: node setup.mjs');
+  if (!hasFilm()) throw Error('Build or update the native renderer first: node setup.mjs');
 }
 
 // A portable, non-executable alternative to authoring a browser sub-composition.
@@ -119,6 +123,8 @@ function layers(p, items, time) {
 export function compose(spec, bed, fps, look, genres) {
   spec.look = look;
   const worlds = [], stages = new Map(), plans = new Map();
+  const castSeed = spec.seed ?? spec.pr ?? spec.title;
+  const costumes = wardrobe(spec.scenes.flatMap(sc => sc.world?.play?.cast || []), castSeed);
   let direction = seed(spec.music?.seed ?? spec.seed ?? spec.pr ?? spec.title);
   if (spec.tone === 'humour') {
     spec.humour ||= {};
@@ -132,7 +138,7 @@ export function compose(spec, bed, fps, look, genres) {
     }
     plans.set(sc, shotPlan(sc, spec, direction + plans.size));
     if (sc.native === 'bells' || sc.world) {
-      const stage = world(sc, { duration: sc.vend - sc.vstart, beats: sc.beats, direction: direction++, fps, look });
+      const stage = world(sc, { duration: sc.vend - sc.vstart, beats: sc.beats, direction: direction++, castSeed, costumes, fps, look });
       stages.set(sc, { ...stage, index: worlds.push(stage.meshes) - 1 });
     }
   }
@@ -188,7 +194,7 @@ export function compose(spec, bed, fps, look, genres) {
 
 const BT709 = ['-color_range', 'tv', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709'];
 
-export function render({ spec, bed, look, genres, proj, out, total, clips, snapAt, run, env }) {
+export async function render({ spec, bed, look, genres, proj, out, total, clips, snapAt, run, env }) {
   const fps = Number(process.env.REEL_FPS || 30);
   if (!Number.isInteger(fps) || fps < 1 || fps > 120) throw Error('REEL_FPS must be 1-120');
   const times = snapAt ? snapAt.split(',').map(Number) : Array.from({ length: Math.ceil(total * fps) }, (_, i) => i / fps);
@@ -197,18 +203,21 @@ export function render({ spec, bed, look, genres, proj, out, total, clips, snapA
   const fonts = ['latin', 'latin-ext'].flatMap(set => [`@fontsource-variable/archivo/files/archivo-${set}-wdth-normal.woff2`,
     `@fontsource/jetbrains-mono/files/jetbrains-mono-${set}-500-normal.woff2`, `@fontsource/caveat/files/caveat-${set}-600-normal.woff2`])
     .map(name => join(here, 'node_modules', name));
-  // The renderer paints frames on every core and feeds FFmpeg itself: passing raw frames through Node is slower than drawing them.
-  const draw = (encode = []) => {
-    const input = join(proj, 'film.jsonl'), fd = openSync(input, 'w');
-    try {
-      writeSync(fd, JSON.stringify({ fonts, worlds: film.worlds, encode, yuv: encode.length > 0, lint: !!snapAt && process.env.REEL_LINT !== '0' }) + '\n');
-      for (const t of times) writeSync(fd, JSON.stringify(film.at(t)) + '\n');
-    } finally { closeSync(fd); }
-    const source = openSync(input, 'r');
-    try { execFileSync(FILM, { env, cwd: proj, stdio: [source, 'ignore', 'inherit'] }); } finally { closeSync(source); }
+  // Stream scene data with backpressure. Raw pixels go straight from Rust to FFmpeg.
+  const draw = async (encode = []) => {
+    function* frames() {
+      yield JSON.stringify({ fonts, worlds: film.worlds, encode, yuv: encode.length > 0, lint: !!snapAt && process.env.REEL_LINT !== '0' }) + '\n';
+      for (const t of times) yield JSON.stringify(film.at(t)) + '\n';
+    }
+    const child = spawn(FILM, { env, cwd: proj, stdio: ['pipe', 'ignore', 'inherit'] });
+    const [exit, stream] = await Promise.allSettled([once(child, 'close'), pipeline(frames(), child.stdin)]);
+    if (exit.status === 'rejected') throw exit.reason;
+    if (stream.status === 'rejected' && stream.reason.code !== 'EPIPE') throw stream.reason;
+    if (exit.value[0] !== 0) throw Error(`Native renderer stopped: ${exit.value.join(' ')}`);
+    if (stream.status === 'rejected') throw stream.reason;
   };
   if (snapAt) {
-    draw();
+    await draw();
     mkdirSync(out, { recursive: true });
     run('ffmpeg', ['-v', 'error', '-y', '-i', '%04d.png', '-vf', `scale=480:-2,tile=3x${Math.ceil(times.length / 3)}`,
       '-frames:v', '1', join(out, 'contact-sheet.jpg')], proj);
@@ -225,30 +234,53 @@ export function render({ spec, bed, look, genres, proj, out, total, clips, snapA
   }
   if (mix.length) args.push('-filter_complex', [...mix,
     `${mix.map((_, i) => `[a${i}]`).join('')}amix=inputs=${mix.length}:normalize=0,alimiter=limit=0.96:level=false:latency=1,apad[a]`].join(';'));
-  const fit = sized(total, spec.maxMB);
+  const mb = Number(process.env.REEL_MAX_MB || spec.maxMB || 9.5);
+  const fit = sized(total, mb);
+  const direct = directEncode(total, mb);
+  if (direct) {
+    await draw(['ffmpeg', ...args, '-map', '0:v', ...(mix.length ? ['-map', '[a]', '-c:a', 'aac', '-b:a', `${AUDIO_KBPS}k`, '-ac', '2'] : []),
+      '-t', String(total), ...direct, '-movflags', '+faststart', 'film.mp4']);
+    const file = join(proj, 'film.mp4');
+    if (statSync(file).size <= mb * 1024 * 1024) {
+      copyFileSync(file, out);
+      return;
+    }
+    // VBV bounds the video stream, not the container. Retry from the original
+    // frames rather than compressing an already fitted video a second time.
+  }
   // The fitted encode's first pass reads the same piped frames, on CPU the GPU-bound render leaves idle. It is the
   // first output because FFmpeg names the pass log by global stream index, and pass 2 reads stream 0's.
   if (fit) args.push('-map', '0:v', '-t', String(total), ...fit, '-pass', '1', '-an', '-f', 'null', '-');
   // When the reel is fitted, the master is only an intermediate: fast and near-lossless.
   args.push('-map', '0:v', ...(mix.length ? ['-map', '[a]', '-c:a', 'aac', '-b:a', '192k', '-ac', '2'] : []),
-    '-t', String(total), '-c:v', 'libx264', '-pix_fmt', 'yuv420p', ...BT709,
+    '-t', String(total), '-c:v', 'libx264', '-threads:v', fit ? halfThreads : threads, '-pix_fmt', 'yuv420p', ...BT709,
     ...(fit ? ['-preset', 'veryfast', '-crf', '10'] : ['-crf', '16']), '-movflags', '+faststart', 'film.mp4');
-  draw(['ffmpeg', ...args]);
+  await draw(['ffmpeg', ...args]);
   if (fit) run('ffmpeg', ['-v', 'error', '-y', '-i', 'film.mp4', ...fit, '-pass', '2', '-c:a', 'aac', '-b:a', `${AUDIO_KBPS}k`,
     '-movflags', '+faststart', out], proj);
   else copyFileSync(join(proj, 'film.mp4'), out);
 }
 
-// GitHub takes videos up to 10 MB on free plans (100 MB on paid), so a reel ships as a two-pass encode sized to
-// the budget: its bits go where the motion is. REEL_MAX_MB or the reel's "maxMB" sets it; 1000 or more ships the master.
+// With enough bitrate, cap a single encode and keep the burst buffer within
+// the 4% headroom. Tighter budgets benefit from two-pass allocation across cuts.
 const AUDIO_KBPS = 128;
+const threads = String(Math.max(1, Math.min(8, Math.floor(availableParallelism() / 2))));
+const halfThreads = String(Math.max(1, Math.floor(Number(threads) / 2)));
+const videoRate = (total, mb) => Math.floor(mb * 8 * 1024 * .96 / total - AUDIO_KBPS);
+export function directEncode(total, mb) {
+  const kbps = videoRate(total, mb);
+  if (mb >= 1000 || kbps < 6000 || total < 1) return null;
+  return ['-c:v', 'libx264', '-threads:v', threads, '-preset', 'veryfast', '-crf', '12', '-maxrate', `${kbps}k`,
+    '-bufsize', `${Math.floor(kbps * Math.min(1, total * .03))}k`, '-pix_fmt', 'yuv420p', ...BT709, '-x264-params', 'aq-mode=3'];
+}
+
 export function sized(total, maxMB) {
   const mb = Number(process.env.REEL_MAX_MB || maxMB || 9.5);
   if (!(mb > 0)) throw Error('REEL_MAX_MB must be a positive number of megabytes');
   if (mb >= 1000) return null;
   // 4% headroom for the container and rate-control overshoot.
-  const kbps = Math.floor(mb * 8 * 1024 * .96 / total - AUDIO_KBPS);
+  const kbps = videoRate(total, mb);
   if (kbps < 300) throw Error(`a ${mb} MB budget leaves ${kbps} kb/s of video for ${total.toFixed(1)} s; raise REEL_MAX_MB`);
-  return ['-c:v', 'libx264', '-preset', 'medium', '-b:v', `${kbps}k`, '-maxrate', `${Math.round(kbps * 1.6)}k`,
+  return ['-c:v', 'libx264', '-threads:v', halfThreads, '-preset', 'faster', '-b:v', `${kbps}k`, '-maxrate', `${Math.round(kbps * 1.6)}k`,
     '-bufsize', `${kbps * 2}k`, '-pix_fmt', 'yuv420p', ...BT709, '-x264-params', 'aq-mode=3', '-passlogfile', 'fit'];
 }

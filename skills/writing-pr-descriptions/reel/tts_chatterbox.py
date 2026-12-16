@@ -1,21 +1,33 @@
 # Voice many lines with one Chatterbox-Turbo load. Usage: python tts_chatterbox.py <jobs.json>
-# Same jobs.json as tts_batch.py. Each Kokoro voice name maps to a synthetic reference clip
-# (voices/<voice>.wav, made by tts_batch.py from Kokoro), so actors keep distinct voices and no real person is cloned.
+# Same jobs.json as tts_phonon.py, plus each job's "ref": a synthetic Phonon clip for its voice name (made by
+# tts_batch.py), so actors keep distinct voices and no real person is cloned.
+import hashlib
 import os
 import sys
+from functools import cache
+from importlib.metadata import version
+from pathlib import Path
 
-from tts_common import REFS, voice_lines
+from tts_common import voice_lines
 
-import torch
-from chatterbox.tts_turbo import ChatterboxTurboTTS
 
-torch.set_num_threads(max(1, (os.cpu_count() or 4) - 1))
-model = ChatterboxTurboTTS.from_pretrained(device="cpu")
+@cache
+def voice_key(ref):
+    return "chatterbox-turbo", version("chatterbox-tts"), hashlib.sha256(Path(ref).read_bytes()).hexdigest()
+
+
+@cache
+def load():
+    import torch
+    from chatterbox.tts_turbo import ChatterboxTurboTTS
+    torch.set_num_threads(max(1, min(6, (os.cpu_count() or 4) // 2)))
+    return ChatterboxTurboTTS.from_pretrained(device="cpu")
 
 
 def generate(text, job):
-    ref = REFS / f'{job["voice"]}.wav'
-    return model.generate(text, audio_prompt_path=str(ref) if ref.exists() else None, temperature=0.5), model.sr
+    model = load()
+    return model.generate(text, audio_prompt_path=job["ref"], temperature=0.5), model.sr
 
 
-voice_lines(sys.argv[1], generate)
+if __name__ == "__main__":
+    voice_lines(sys.argv[1], generate, voice_key=lambda job: voice_key(job["ref"]))

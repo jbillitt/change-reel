@@ -12,6 +12,11 @@ const natural = process.argv.includes('--natural-voices');
 const win = platform() === 'win32';
 export const CACHE = join(homedir(), '.cache', 'pr-reel');
 export const FILM = join(here, 'native', 'target', 'release', win ? 'film.exe' : 'film');
+// Older binaries silently ignore native character surfaces and their joint poses.
+export function hasFilm() {
+  const probe = spawnSync(FILM, ['--scene-api'], { input: '', encoding: 'utf8', timeout: 5000 });
+  return probe.status === 0 && probe.stdout.trim() === '3';
+}
 export const VENV_PY = join(CACHE, 'venv', win ? 'Scripts/python.exe' : 'bin/python');
 // Optional natural voices: Chatterbox-Turbo (MIT) in its own venv, because it pins an older torch.
 export const CB_PY = join(CACHE, 'venv-cb', win ? 'Scripts/python.exe' : 'bin/python');
@@ -21,6 +26,9 @@ export const hasNaturalVoices = () => existsSync(CB_PY) && existsSync(join(CACHE
 export const PHONON_DIR = join(CACHE, 'phonon');
 const pttsPin = () => (readFileSync(join(here, 'requirements.txt'), 'utf8').match(/^ptts==(\S+)/m) || [])[1];
 export const hasPhononVoices = () => existsSync(join(PHONON_DIR, '.ready')) && readFileSync(join(PHONON_DIR, '.ready'), 'utf8').trim() === pttsPin();
+// Chatterbox clones each reel voice from a Phonon catalogue voice reading a fixed line, made on first use. Its own
+// folder, so no clip from an earlier engine is ever reused.
+export const PHONON_REFS = join(PHONON_DIR, 'refs');
 // HyperFrames' own skills and registry, read-only, at the tag of the installed CLI: blueprints, motion and
 // transition references, and the code-* designs. The native renderer never runs the registry code.
 export const HF_SRC = join(CACHE, 'hyperframes-src');
@@ -83,9 +91,10 @@ function main() {
   else ok.push('node ' + process.versions.node);
   if (!out('ffmpeg', ['-version'])) actions.push(win ? 'Install FFmpeg: winget install Gyan.FFmpeg' : 'Install FFmpeg');
   else ok.push('ffmpeg');
-  if (!out('cargo', ['--version']) && !existsSync(FILM)) actions.push('Install Rust with Cargo and a native linker');
-  if (check && !existsSync(FILM)) actions.push('Run: node setup.mjs (build native film renderer)');
-  if (existsSync(FILM)) ok.push('native film renderer');
+  const ready = hasFilm();
+  if (!out('cargo', ['--version']) && !ready) actions.push('Install Rust with Cargo and a native linker');
+  if (check && !ready) actions.push('Run: node setup.mjs (build or update native film renderer)');
+  if (ready) ok.push('native film renderer');
 
   const py = win ? 'py' : 'python3.12';
   const pyPre = win ? ['-3.12'] : [];
@@ -95,14 +104,12 @@ function main() {
 
   if (actions.length) return report('needs_action', ok, actions);
   if (check) {
-    // Prove set-up finished: packages import and both voice model files exist.
-    const tts = join(homedir(), '.cache', 'hyperframes', 'tts');
+    // Prove set-up finished: packages import.
     const ready = existsSync(join(here, 'node_modules', 'hyperframes', 'bin', 'hyperframes.mjs'))
       && existsSync(VENV_PY)
-      && out(VENV_PY, ['-c', 'import kokoro_onnx, soundfile, transformers, torch, scipy, ptts']) !== null
-      && existsSync(join(tts, 'models', 'kokoro-v1.0.onnx')) && existsSync(join(tts, 'voices', 'voices-v1.0.bin'));
+      && out(VENV_PY, ['-c', 'import soundfile, transformers, torch, scipy, ptts']) !== null;
     if (!ready) actions.push('Run: node setup.mjs');
-    else ok.push('packages and voice model');
+    else ok.push('packages');
     if (ready && !hasHfSource()) actions.push('Run: node setup.mjs (fetches the HyperFrames references and blocks)');
     else if (ready) ok.push('HyperFrames references ' + hfTag());
     if (ready && !hasPhononVoices()) actions.push('Run: node setup.mjs (fetches the Phonon voices)');
@@ -137,10 +144,6 @@ function main() {
   run(VENV_PY, ['-m', 'pip', 'install', '-q', 'torch==2.14.1', '--index-url', 'https://download.pytorch.org/whl/cpu']);
   run(VENV_PY, ['-m', 'pip', 'install', '-q', '-r', join(here, 'requirements.txt')]);
   ok.push('python packages');
-
-  // First tts call downloads the Kokoro voice model into ~/.cache/hyperframes.
-  run(process.execPath, [join(here, 'node_modules', 'hyperframes', 'bin', 'hyperframes.mjs'), 'tts', 'ready', '-o', join(CACHE, 'warmup.wav')], CACHE);
-  ok.push('voice model');
 
   // About 75 MB of docs and blocks. Code comes in; nothing about any reel goes out.
   if (!hasHfSource()) {

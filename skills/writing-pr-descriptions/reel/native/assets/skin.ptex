@@ -1,0 +1,34 @@
+{
+  "type": "graph",
+  "name": "skin",
+  "label": "Skin detail",
+  "node_position": {"x": 0, "y": 0},
+  "parameters": {},
+  "nodes": [
+    {
+      "type": "fbm",
+      "name": "Pigment",
+      "node_position": {"x": -480, "y": -120},
+      "seed_int": 31817,
+      "parameters": {"scale_x": 5, "scale_y": 5, "noise": 0, "folds": 0, "iterations": 6, "persistence": 0.63}
+    },
+    {
+      "type": "voronoi",
+      "name": "Pores",
+      "node_position": {"x": -480, "y": 220},
+      "seed_int": 7117,
+      "parameters": {"scale_x": 32, "scale_y": 32, "stretch_x": 1, "stretch_y": 1, "intensity": 1, "randomness": 1}
+    },
+    {
+      "type": "material",
+      "name": "Skin",
+      "node_position": {"x": 0, "y": 0},
+      "export_paths": {},
+      "parameters": {"size": 8, "albedo_color": {"type": "Color", "r": 1, "g": 1, "b": 1, "a": 1}, "roughness": 1, "metallic": 0, "flags_transparent": false}
+    }
+  ],
+  "connections": [
+    {"from": "Pigment", "from_port": 0, "to": "Skin", "to_port": 0},
+    {"from": "Pores", "from_port": 0, "to": "Skin", "to_port": 2}
+  ]
+}

@@ -5,7 +5,7 @@ A Claude Code plugin that writes pull request descriptions a reviewer can read i
 - **Diagram, when the change earns one.** A gate decides. If it passes, you get an animated Mermaid diagram with colour that encodes added, changed and removed parts, and motion that traces one request's journey.
 - **Short, plain prose.** About 80% ASD-STE100: one idea per sentence, active voice, no filler.
 - **Review-request DMs.** A Slack-ready ask of 60 words or fewer.
-- **Change reels.** A narrated 20-60 s video (1920x1080, 30 fps) that explains the change as motion design. A Rust renderer draws it on every CPU core, a local voice reads it, and each reel gets its own short song with a hook. Nothing leaves your machine.
+- **Change reels.** A narrated 20-60 s video (1920x1080, 30 fps) that explains the change as motion design. A Rust renderer draws it with a bounded pool of workers, a local voice reads it, and each reel gets its own short song with a hook. Nothing leaves your machine.
 - **UI recordings.** With your consent, Claude records the changed flow in Chrome and attaches it as MP4.
 
 ## Install
@@ -28,6 +28,8 @@ node reel/setup.mjs --natural-voices # optional: Chatterbox voices (about 3.5 GB
 ```
 
 Everything installs under `~/.cache/pr-reel`. Builds refuse remote assets, strip hosted-AI API keys from their environment, and never call hosted voice, music or video services.
+
+Phonon and Chatterbox keep up to 256 MiB of verified narration and lip-sync data in `~/.cache/pr-reel/verified-lines`. Set `REEL_TTS_CACHE=0` to generate fresh takes without reading or writing the cache. To remove saved speech, delete that folder.
 
 ## Upgrading from 1.x
 

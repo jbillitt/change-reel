@@ -87,7 +87,9 @@ export const SETS = {
     }
     place(b, 'plant', [-8, -5]); place(b, 'plant', [8, -5]); place(b, 'cooler', [-8.2, -1]); place(b, 'cabinet', [7.5, -5.4]); place(b, 'cabinet', [8.1, -5.4]);
     place(b, 'whiteboard', [-8.8, 3], { face: 90 });
-    return { mood: 'office', extent: 12, aspect: 16 / 9 };
+    return { mood: 'office', extent: 12, aspect: 16 / 9,
+      marks: { presenter: [-1.2, .6], colleague: [1.2, .3], aisle: [0, 1.8] },
+      obstacles: desks.map(([x, z]) => [x, z + .35, 1, .85]) };
   },
   desert(b, o) {
     ground(b, '#d8a66a', 'stone');
@@ -136,7 +138,11 @@ export const SETS = {
       b.part(n, 'box', 'metal', '#353a40', [s * 7, 3, 1], [.3, 6, 14]);
       for (let r = 0; r < 6; r++) for (let c = 0; c < 9; c++) b.part(n, 'box', 'metal', (r + c) % 3 ? '#8a9098' : '#a8aeb6', [s * 6.82, .7 + r * .7, -4 + c * .95], [.06, .6, .85]);
     }
-    for (let i = 0; i < 4; i++) b.part(n, 'box', 'matte', '#dff2ff', [0, 5.9, -3 + i * 3], [6, .05, .3], undefined, 2.2);
+    for (let i = 0; i < 4; i++) {
+      b.part(n, 'box', 'matte', '#dff2ff', [0, 5.9, -3 + i * 3], [6, .05, .3], undefined, 2.2);
+      // The strips light the floor under them, so a face is readable from any angle.
+      b.lamp(n, [0, 5.6, -3 + i * 3], [1.7, 2.1, 2.5], 40, 10);
+    }
     return { mood: 'heist', extent: 10 };
   },
   castle(b, o) {
@@ -147,6 +153,12 @@ export const SETS = {
     place(b, 'tower', [0, -16], { radius: 2.6, height: 15, roof: '#2a3a6a' });
     for (const x of [-5, 5]) place(b, 'wall', [x, -12], { width: 8, height: 6 });
     for (const x of [-4, 4]) place(b, 'flag', [x, -10.5], { colour: x < 0 ? '#b8322c' : '#2a5aa8' });
+    // Two standing torches in front of the playing area: the torch mood's moon is behind the cast.
+    for (const x of [-3.4, 3.4]) {
+      b.part(n, 'cylinder', 'wood', '#4a3222', [x, 1.1, 2.2], [.07, 2.2, .07]);
+      b.part(n, 'sphere', 'matte', '#ffb347', [x, 2.32, 2.2], [.13, .2, .13], undefined, t => 3 + .6 * Math.sin(t * 23 + x));
+      b.lamp(n, [x, 2.4, 2.2], [2.2, 1.2, .45], 14, 11, t => .88 + .12 * Math.sin(t * 23 + x));
+    }
     for (let i = 0; i < 5; i++) place(b, 'mountain', [-90 + i * 45, -90], { radius: 28, height: 22 + (i % 2) * 10, snow: true, colour: '#5a6070' });
     const r = rand(3);
     for (let i = 0; i < 12; i++) place(b, 'tree', [(r() > .5 ? 1 : -1) * (14 + r() * 20), -5 - r() * 25], { style: 'pine', scale: .8 + r() * .6 });
@@ -163,7 +175,9 @@ export const SETS = {
     place(b, 'podium', [-3.2, 0], { face: 180 });
     b.part(n, 'box', 'wood', '#5a3a24', [3.6, .55, -1.6], [1.3, 1.1, 1]);
     for (let i = 0; i < 3; i++) for (const s of [1, -1]) place(b, 'bench', [s * 3.6, 3 + i * 1.5], { width: 4.4, face: 180 });
-    return { mood: 'interior', extent: 10 };
+    return { mood: 'interior', extent: 10,
+      marks: { counsel: [-1.4, .3], witness: [1.35, -.8], floor: [0, 1.5] },
+      obstacles: [[0, -3.6, 2.2, .6], [-3.2, 0, .6, .5], [3.6, -1.6, .65, .5], [-3.6, 4.5, 2.2, 1.8], [3.6, 4.5, 2.2, 1.8]] };
   },
   city(b, o) {
     ground(b, '#3a3c40', 'stone');
@@ -192,7 +206,9 @@ export const SETS = {
     place(b, 'hanging-lamp', [0, 0], { height: 2.1, power: 11 });
     place(b, 'one-way-mirror', [0, -4.3]);
     place(b, 'mug', [.5, .77, .1]); place(b, 'book', [-.4, .77, -.1], { colour: '#c8b894' });
-    return { mood: 'noir', extent: 6 };
+    return { mood: 'noir', extent: 6,
+      marks: { left: [-1.45, .3], right: [1.45, -.3], observer: [-.85, -2] },
+      obstacles: [[0, 0, .9, .5], [0, -1, .3, .3], [0, 1, .3, .3]] };
   },
   // A house worth less than its plot: bare boards, a hole in the roof, the light coming through it.
   ruin(b, o) {
@@ -250,7 +266,9 @@ export const SETS = {
     for (let i = 0; i < 6; i++) place(b, 'house', [-36 + i * 14 + r() * 4, -28 - r() * 10], { width: 5, colour: ['#d8ccb4', '#c8b89a', '#e0d4bc'][i % 3], roof: '#8a3a28' });
     for (let i = 0; i < 10; i++) place(b, 'tree', [(r() - .5) * 80, -20 - r() * 40], { style: 'round', scale: .9 + r() * .6 });
     for (let i = 0; i < 4; i++) place(b, 'cloud', [-40 + i * 26, 22 + i % 2 * 4, -60], { scale: 3 });
-    return { mood: 'noon', extent: 10 };
+    // Marks on the near slope, so a cast with no positions stands on the tiles and not inside the house.
+    return { mood: 'noon', extent: 10,
+      marks: { centre: [0, 6.15, 2.3], left: [-1.3, 6.15, 2.3], right: [1.1, 6.15, 2.3], 'up-left': [-.65, 6.93, 1.2], 'up-right': [.65, 6.93, 1.2] } };
   },
   // A corner shop: three aisles, a fridge humming, one till and nowhere to hide.
   shop(b, o) {

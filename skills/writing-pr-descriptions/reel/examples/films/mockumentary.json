@@ -43,6 +43,7 @@
             {
               "id": "derek",
               "kind": "person",
+              "performer": "pip",
               "at": [
                 0,
                 -0.4
@@ -185,9 +186,10 @@
               "who": "priya",
               "do": "walk",
               "to": [
-                2.6,
+                3.25,
                 3.4
-              ]
+              ],
+              "face": -90
             },
             {
               "at": {

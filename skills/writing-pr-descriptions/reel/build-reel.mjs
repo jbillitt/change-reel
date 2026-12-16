@@ -6,7 +6,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { CACHE, CB_PY, LOCKDOWN, SOUNDFONT, VENV_PY, hasNaturalVoices, hasPhononVoices } from './setup.mjs';
+import { CACHE, CB_PY, LOCKDOWN, PHONON_REFS, SOUNDFONT, VENV_PY, hasNaturalVoices, hasPhononVoices } from './setup.mjs';
 import { prepare, render } from './native-film.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -68,7 +68,7 @@ export function validate(spec) {
   need(spec.maxMB === undefined || (typeof spec.maxMB === 'number' && spec.maxMB > 0), 'maxMB', 'must be a positive number of megabytes (GitHub takes 10 on free plans, 100 on paid)');
   for (const k of ['coldOpen', 'chapters']) need(spec[k] === undefined || typeof spec[k] === 'boolean', k, 'must be true or false');
   if ((spec.scenes || []).some((s) => s.type === 'frame'))
-    need(spec.scenario && str(spec.scenario.world), 'scenario', 'a reel with frame scenes records its dealt world: "scenario": { "world", "telling", "set" } (node reel/pick-scenario.mjs)');
+    need(spec.scenario && str(spec.scenario.world), 'scenario', 'a reel with frame scenes records its dealt world: "scenario": { "world", "telling", "set", "cast", "event", "composition", "twist" } (node reel/pick-scenario.mjs)');
   need(Array.isArray(spec.scenes) && spec.scenes.length > 0, 'scenes', 'required non-empty array');
   const frameIds = new Set();
   (spec.scenes || []).forEach((s, i) => {
@@ -198,8 +198,13 @@ export function validate(spec) {
 
 // When the voice says each word of a line: from Whisper's timings when the voice engine gave them
 // (points of [fraction of the text, seconds]), else spread by word length.
-function wordTimes(say, start, len, points) {
-  const words = say.split(' '), total = say.length || 1;
+export function wordTimes(say, start, len, points) {
+  const words = say.trim().split(/\s+/), total = words.join(' ').length || 1;
+  // Preserve real gaps between aligned words. Text fractions are only needed
+  // when Whisper splits or merges a word (for example, a spoken acronym).
+  if (points?.length === 1 + 2*words.length && points.every(([,t],i) => Number.isFinite(t) && (!i || t >= points[i-1][1]))) {
+    return words.map((w,i) => ({ w, start: start + Math.min(len,points[2*i+1][1]), end: start + Math.min(len,points[2*i+2][1]) }));
+  }
   const at = (f) => {
     if (!points || points.length < 2) return len * .94 * f;
     for (let i = 1; i < points.length; i++) {
@@ -241,6 +246,19 @@ export function sayHeteronyms(text) {
     if (w === 'read-only') return keep(p, 'reed');
     return p;
   }).join('');
+}
+
+export const ENGINES = ['phonon', 'chatterbox', 'http'];
+// Phonon when set up, then Chatterbox; REEL_TTS picks one. Chatterbox clones each voice from a Phonon clip, so it
+// runs without Phonon only when every clip it needs is already made (refsReady).
+export function pickEngine(asked, { phonon, chatterbox, refsReady }) {
+  if (asked && !ENGINES.includes(asked)) throw new Error(`REEL_TTS=${asked} is not a voice engine. Use phonon, chatterbox or http.`);
+  const engine = asked || (phonon ? 'phonon' : chatterbox && refsReady ? 'chatterbox' : null);
+  if (!engine) throw new Error('No voice engine is set up. Run: node setup.mjs, or build with --silent');
+  if (engine === 'phonon' && !phonon) throw new Error('REEL_TTS=phonon, but the Phonon voices are not set up. Run: node setup.mjs');
+  if (engine === 'chatterbox' && !chatterbox) throw new Error('REEL_TTS=chatterbox, but it is not installed. Run: node setup.mjs --natural-voices');
+  if (engine === 'chatterbox' && !refsReady && !phonon) throw new Error('Chatterbox clones its voices from Phonon clips, but the Phonon voices are not set up. Run: node setup.mjs');
+  return engine;
 }
 
 // An opt-in voice server on this machine with an OpenAI-style speech endpoint.
@@ -329,31 +347,24 @@ async function main() {
     const lines = spec.scenes.flatMap((s) => (s.lines || []).map((l) => ({ s, l })));
     lines.forEach((x, i) => { x.wav = join(proj, 'audio', `line${i}.wav`); });
     if (!silent && lines.length) {
-      // Chatterbox takes its timbre from a reference clip: a Kokoro voice reading REF, so no real person is cloned.
+      // Chatterbox takes its timbre from a reference clip: a Phonon catalogue voice reading REF, so no real person is cloned.
       const REF = 'This change moves one request to a new service. The old path stays in place behind the flag. Reviewers should check the error messages, and confirm that crop still works the same way as before.';
-      const jobs = lines.map((x) => ({ text: x.l.speak || sayHeteronyms(x.l.say), voice: voiceOf(x.s, x.l), out: x.wav, ref_text: REF }));
-      writeFileSync(join(proj, 'tts.json'), JSON.stringify(jobs));
-      // Phonon when set up, then Chatterbox and Kokoro; REEL_TTS=phonon|chatterbox|kokoro|http picks one.
-      const engine = process.env.REEL_TTS || (hasPhononVoices() ? 'phonon' : hasNaturalVoices() ? 'chatterbox' : 'kokoro');
+      const jobs = lines.map((x) => ({ text: x.l.speak || sayHeteronyms(x.l.say), voice: voiceOf(x.s, x.l), out: x.wav, ref: join(PHONON_REFS, voiceOf(x.s, x.l) + '.wav') }));
+      const missing = [...new Set(jobs.filter((j) => !existsSync(j.ref)).map((j) => j.voice))];
+      const engine = pickEngine(process.env.REEL_TTS, { phonon: hasPhononVoices(), chatterbox: hasNaturalVoices(), refsReady: !missing.length });
       if (!process.env.REEL_TTS && engine !== 'phonon') console.warn(`reel: the Phonon voices are not set up, so this build uses ${engine}. Run: node setup.mjs`);
-      if (!['phonon', 'chatterbox', 'kokoro', 'http'].includes(engine)) throw new Error(`REEL_TTS=${engine} is not a voice engine. Use phonon, chatterbox, kokoro or http.`);
-      if (engine === 'phonon' && !hasPhononVoices()) throw new Error('REEL_TTS=phonon, but the Phonon voices are not set up. Run: node setup.mjs');
-      if (engine === 'chatterbox' && !hasNaturalVoices()) throw new Error('REEL_TTS=chatterbox, but it is not installed. Run: node setup.mjs --natural-voices');
+      writeFileSync(join(proj, 'tts.json'), JSON.stringify(jobs));
       if (engine === 'http') await speakHttp(jobs);
-      else if (['phonon', 'chatterbox'].includes(engine)) {
-        if (engine !== 'phonon') {
-          const refs = join(CACHE, 'voices');
-          mkdirSync(refs, { recursive: true });
-          const missing = [...new Set(lines.map((x) => voiceOf(x.s, x.l)))].filter((v) => !existsSync(join(refs, v + '.wav')));
-          if (missing.length) {
-            writeFileSync(join(proj, 'refs.json'), JSON.stringify(missing.map((v) => ({ text: REF, voice: v, out: join(refs, v + '.wav'), speed: 1.0 }))));
-            run(VENV_PY, [join(here, 'tts_batch.py'), 'refs.json'], proj);
-          }
+      else {
+        if (engine === 'chatterbox' && missing.length) {
+          mkdirSync(PHONON_REFS, { recursive: true });
+          writeFileSync(join(proj, 'refs.json'), JSON.stringify(missing.map((v) => ({ text: REF, voice: v, out: join(PHONON_REFS, v + '.wav') }))));
+          run(VENV_PY, [join(here, 'tts_batch.py'), 'refs.json'], proj);
         }
         const said = engine === 'phonon' ? run(VENV_PY, [join(here, 'tts_phonon.py'), 'tts.json'], proj)
           : run(CB_PY, [join(here, 'tts_chatterbox.py'), 'tts.json'], proj);
         for (const l of said.split('\n')) if (l.includes('closest of')) console.warn('reel: check pronunciation: (closest' + l.split('(closest')[1]);
-      } else run(VENV_PY, [join(here, 'tts_batch.py'), 'tts.json'], proj);
+      }
     }
     // The cold open (hook) runs before the first scene, unless the reel opens on a frame of its own.
     const OPEN = spec.coldOpen === false ? 0 : 1.7;
@@ -382,6 +393,8 @@ async function main() {
     lines.forEach((x) => {
       const pts = existsSync(x.wav + '.words.json') ? JSON.parse(readFileSync(x.wav + '.words.json', 'utf8')) : null;
       x.l.words = wordTimes(x.l.say, x.l.start, x.l.len, pts);
+      if (x.l.who && x.s.world?.play && existsSync(x.wav + '.levels.json'))
+        x.l.levels = JSON.parse(readFileSync(x.wav + '.levels.json', 'utf8'));
     });
     // A transition straddles the cut: the scene leaving stays up D/2 longer, the one arriving starts D/2 early.
     spec.scenes.forEach((sc) => { sc.vstart = sc.start; sc.vend = sc.end; });
@@ -514,14 +527,16 @@ async function main() {
     const look = pickLook(spec);
     // Finished stems, all from t = 0: the renderer only sums and limits them.
     const stems = [voiceWav && { src: voiceWav }, kept.length && { src: 'audio/sfx.wav' }, musicIn && { src: 'audio/music.wav', volume: 0.3 }].filter(Boolean);
-    render({ spec, bed, look, genres: HUMOUR.filter((g) => g !== 'traffic-news'), proj, out: resolve(outPath), total, clips: stems, snapAt, run, env });
+    await render({ spec, bed, look, genres: HUMOUR.filter((g) => g !== 'traffic-news'), proj, out: resolve(outPath), total, clips: stems, snapAt, run, env });
     console.log(`reel: ${total}s, ${n} lines, look ${look} -> ${outPath}`);
-    // Log the world, set and look, so pick-scenario.mjs deals something else next time. Snapshots are drafts, not logged.
-    if (!snapAt && spec.scenario) {
+    // Log every dealt axis, so pick-scenario.mjs deals something else next time. Snapshots are drafts, not logged,
+    // and REEL_NO_HISTORY=1 keeps test and timing renders out of the log.
+    if (!snapAt && spec.scenario && !process.env.REEL_NO_HISTORY) {
       const hist = join(CACHE, 'history.json');
       let h = [];
       try { h = JSON.parse(readFileSync(hist, 'utf8')); } catch { h = []; }
-      h.push({ pr: spec.pr || spec.title, world: spec.scenario.world, telling: spec.scenario.telling, set: spec.scenario.set, look: spec.look, at: new Date().toISOString() });
+      const { world, telling, set, genre, cast, event, composition, twist } = spec.scenario;
+      h.push({ pr: spec.pr || spec.title, world, telling, set, genre, cast, event, composition, twist, look: spec.look, at: new Date().toISOString() });
       writeFileSync(hist, JSON.stringify(h.slice(-50), null, 1));
     }
   } finally {

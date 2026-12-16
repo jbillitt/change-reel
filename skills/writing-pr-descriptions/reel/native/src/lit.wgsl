@@ -2,7 +2,7 @@ struct Object {
     model: mat4x4f,
     tint: vec4f,
     surface: vec4f, // metalness, roughness, clearcoat, wood
-    emission: vec4f,
+    emission: vec4f, // glow, finish (1 weave, 2 stone, 3 skin, 4 face, 5 hair, 6 pelt), pose, hinge distance
 }
 
 struct Camera {
@@ -20,7 +20,7 @@ struct Camera {
     centre: vec4f,    // shadow centre, w = bloom
     grade: vec4f,     // warmth, contrast, saturation, vignette
     film: vec4f,      // grain, seed, letterbox, lamp count
-    screen: vec4f,
+    screen: vec4f,    // width, height, kicker, occlusion strength
     lamps: array<vec4f, 8>,
     style: vec4f,     // outline, cel bands, palette mix, paper texture
     ink: vec4f,       // outline colour, w = tilt-shift blur
@@ -37,6 +37,10 @@ struct Camera {
 @group(0) @binding(4) var image: texture_2d<f32>;
 @group(0) @binding(5) var bilinear: sampler;
 @group(0) @binding(6) var glow: texture_2d<f32>;
+@group(0) @binding(7) var skin_tile: texture_2d<f32>;
+@group(0) @binding(8) var skin_repeat: sampler;
+@group(0) @binding(9) var cavity: texture_2d<f32>;
+@group(0) @binding(10) var scene_depth: texture_depth_2d;
 
 // Orthographic key projection around a fixed centre keeps texels stable as the camera moves.
 fn light_clip(p: vec3f) -> vec3f {
@@ -67,9 +71,73 @@ fn sky_color(dir: vec3f) -> vec3f {
     return c;
 }
 
+struct Surface {
+    p: vec3f,
+    n: vec3f,
+}
+
+fn rotate_x(p: vec3f, cs: vec2f) -> vec3f {
+    return vec3f(p.x, p.yz * cs.x + vec2f(-p.z, p.y) * cs.y);
+}
+
+fn posed(pos: vec3f, normal: vec3f, id: u32) -> Surface {
+    let params = objects[id].emission;
+    let open = params.z;
+    let hinge = params.w;
+    if hinge > 0.0 {
+        var p = pos;
+        var angle = open;
+        var width = 0.105;
+        if hinge < 0.1 {
+            width = 0.021;
+            let index = 1.0 - smoothstep(0.009, 0.018, abs(pos.x + 0.034));
+            let point = max(open, 0.0);
+            angle = min(open, -0.38) - point * (0.92 - 1.3 * index);
+            let thumb = smoothstep(0.039, 0.053, -pos.x) * smoothstep(0.0, 0.02, pos.z);
+            p.y += 0.044 * point * thumb;
+            angle *= 1.0 - thumb;
+        } else {
+            let flex = min(1.0, abs(angle) * 0.62);
+            let belly = 1.0 - smoothstep(0.0, 0.14, abs(pos.y + hinge * 0.53));
+            let inner = saturate(-sign(angle) * pos.z * 15.0);
+            let crease = 1.0 - smoothstep(0.0, 0.041, abs(pos.y + hinge));
+            p.z += flex * (0.011 * belly * saturate(pos.z * 14.0) + sign(angle) * 0.019 * inner * crease);
+            p.x *= 1.0 + flex * (0.055 * belly + 0.09 * crease);
+            if hinge > 0.4 {
+                // A folded, nearly horizontal thigh flattens against the seat.
+                let seated = flex * smoothstep(0.88,0.99,normalize(objects[id].model[2].xyz).y);
+                let contact = seated * belly * smoothstep(0.035,0.085,-pos.z);
+                p.z += 0.018 * contact;
+                p.x *= 1.0 + 0.12 * contact;
+            }
+        }
+        // Two-bone dual quaternion blend specialised to a local X hinge.
+        // Real (s,0,0,c), dual (0,0,hinge*s,0); angles stay in one hemisphere.
+        let w = smoothstep(hinge-width, hinge+width, -pos.y);
+        let q = normalize(vec2f(mix(1.0, cos(0.5*angle), w), w*sin(0.5*angle)));
+        let cs = vec2f(1.0 - 2.0*q.y*q.y, 2.0*q.x*q.y);
+        let translation = vec3f(0.0, -q.y, q.x) * (2.0 * hinge * q.y);
+        return Surface(rotate_x(p,cs) + translation, rotate_x(normal,cs));
+    }
+    if open > 0.0 {
+        let u = pos.x / 0.045;
+        let displacement = open * max(0.0, 1.0 - u*u*u*u);
+        let lift = select(0.006, -0.017, pos.y < 0.0) * displacement;
+        return Surface(vec3f(pos.x * (1.0 - 0.29 * open), pos.y + lift, pos.z + 0.12 * lift + 0.002 * open * u*u), normal);
+    }
+    if params.y == 4.0 && pos.z > 0.06 {
+        let pad = vec2f(abs(pos.x)-0.09,pos.y-0.15) / vec2f(0.054,0.051);
+        let m = objects[id].model;
+        let down = -vec3f(m[0].y,m[1].y,m[2].y);
+        let gravity = down * inverseSqrt(max(1e-8,dot(down,down)));
+        return Surface(pos + gravity * (0.0025 * saturate(1.0-dot(pad,pad))),normal);
+    }
+    return Surface(pos,normal);
+}
+
 @vertex
 fn shadow_vs(@location(0) pos: vec3f, @builtin(instance_index) id: u32) -> @builtin(position) vec4f {
-    return vec4f(light_clip((objects[id].model * vec4f(pos, 1.0)).xyz), 1.0);
+    return vec4f(light_clip((objects[id].model * vec4f(posed(pos, vec3f(0.0), id).p, 1.0)).xyz), 1.0);
 }
 
 struct Vertex {
@@ -83,7 +151,8 @@ struct Vertex {
 @vertex
 fn vs(@location(0) pos: vec3f, @location(1) normal: vec3f, @builtin(instance_index) id: u32) -> Vertex {
     let m = objects[id].model;
-    let p = m * vec4f(pos, 1.0);
+    let skin = posed(pos, normal, id);
+    let p = m * vec4f(skin.p, 1.0);
     var clip = camera.projection_view * p;
     clip.z = (clip.z + clip.w) * 0.5; // WebGL [-w,w] to WebGPU [0,w].
     let a = m[0].xyz;
@@ -91,7 +160,7 @@ fn vs(@location(0) pos: vec3f, @location(1) normal: vec3f, @builtin(instance_ind
     let c = m[2].xyz;
     // Inverse transpose up to sign; the fragment normal is face-forwarded.
     let transform = mat3x3f(cross(b,c), cross(c,a), cross(a,b));
-    return Vertex(clip, p.xyz, normalize(transform * normal), pos, id);
+    return Vertex(clip, p.xyz, normalize(transform * skin.n), pos, id);
 }
 
 fn visibility(p: vec3f, n: vec3f) -> f32 {
@@ -164,7 +233,26 @@ fn ggx(nh: f32, nv: f32, nl: f32, rough: f32) -> f32 {
     return a2 / max(0.0000001, 4.0 * d * d * g);
 }
 
-fn direct(n: vec3f, v: vec3f, l: vec3f, diffuse: vec3f, f0: vec3f, rough: f32, coat: f32) -> vec3f {
+fn pore_corner(cell: vec3f, d: vec3f) -> vec3f {
+    var g = fract(cell * vec3f(0.1031,0.1137,0.0973));
+    g += vec3f(dot(g,g.yzx + 31.13));
+    g = fract((g.xyz + g.yzx) * g.zxy) - 0.5;
+    let t = max(0.0, 0.6 - dot(d,d));
+    return t*t*t * (t*g - 8.0*d*dot(g,d));
+}
+
+// Analytic gradient of 3D simplex noise: no neighbouring texture reads.
+fn pores3(p: vec3f) -> vec3f {
+    let cell = floor(p + dot(p,vec3f(1.0/3.0)));
+    let d = p - cell + dot(cell,vec3f(1.0/6.0));
+    let order = step(d.yzx,d);
+    let a = min(order,1.0-order.zxy);
+    let b = max(order,1.0-order.zxy);
+    return pore_corner(cell,d) + pore_corner(cell+a,d-a+1.0/6.0)
+         + pore_corner(cell+b,d-b+1.0/3.0) + pore_corner(cell+1.0,d-0.5);
+}
+
+fn direct(n: vec3f, v: vec3f, l: vec3f, diffuse: vec3f, f0: vec3f, rough: f32, coat: f32, skin: bool) -> vec3f {
     let h = normalize(l + v);
     let nl = saturate(dot(n, l));
     let nv = saturate(dot(n, v));
@@ -172,28 +260,107 @@ fn direct(n: vec3f, v: vec3f, l: vec3f, diffuse: vec3f, f0: vec3f, rough: f32, c
     let f = fresnel(f0, dot(v, h));
     let spec = f * ggx(nh, nv, nl, max(0.17, rough));
     let varnish = coat * fresnel(vec3f(0.04), dot(v, h));
-    return nl * (((1.0-f)*diffuse + spec) * (1.0-varnish) + varnish * ggx(nh,nv,nl,0.21));
+    var light = vec3f(nl);
+    if skin {
+        let wrap = saturate((dot(n,l) + 0.32) / 1.32);
+        light += (wrap - nl) * vec3f(0.72,0.32,0.18);
+    }
+    return (light*(1.0-f)*diffuse + nl*spec) * (1.0-varnish) + nl*varnish*ggx(nh,nv,nl,0.21);
 }
 
 @fragment
 fn shade(input: Vertex) -> @location(0) vec4f {
     let obj = objects[input.id];
     let v = normalize(camera.eye_weight.xyz - input.world);
-    let n = faceForward(normalize(input.normal), -v, input.normal);
+    var n = faceForward(normalize(input.normal), -v, input.normal);
     let nv = saturate(dot(n, v));
-    let r = reflect(-v, n);
+    let skin = obj.emission.y == 3.0 || obj.emission.y == 4.0;
+    var strand = vec3f(0.0);
     let metal = saturate(obj.surface.x);
-    let rough = clamp(obj.surface.y, 0.03, 1.0);
+    var rough = clamp(obj.surface.y, 0.03, 1.0);
     let coat = saturate(obj.surface.z);
     let footprint = length(fwidth(input.local));
     var tint = obj.tint.rgb;
     if obj.surface.w > 0.0 {
         tint *= mix(1.0, grain(input.local, footprint), saturate(obj.surface.w));
     }
+    // Object-space threads stay attached to moving sleeves. Fade subpixel
+    // detail before it can shimmer across shutter samples.
+    let pixel = length(fwidth(input.world));
+    let local_normal = cross(dpdx(input.local), dpdy(input.local));
+    if obj.emission.y > 0.0 {
+        let p = input.local * vec3f(length(obj.model[0].xyz), length(obj.model[1].xyz), length(obj.model[2].xyz));
+        let uv = p.xy + p.z * vec2f(0.57, 0.83);
+        if obj.emission.y == 1.0 {
+            let threads = sin(uv * 610.0);
+            let weave = threads.x * threads.y * (1.0 - smoothstep(0.002, 0.006, pixel));
+            tint *= 1.0 + 0.14 * weave + 0.12 * pow(1.0 - nv, 3.0);
+            rough -= 0.065 * weave;
+        } else if obj.emission.y == 2.0 {
+            let fleck = (noise(uv * 47.0) - 0.5) * (1.0 - smoothstep(0.01, 0.04, pixel));
+            tint *= 0.88 + 0.24 * noise(uv * 2.2) + 0.32 * fleck;
+            rough = min(1.0, rough + 0.1 * fleck);
+        } else if obj.emission.y >= 5.0 {
+            let fur = obj.emission.y == 6.0;
+            let flow = select(vec3f(0.12,-1.0,-0.35), vec3f(0.0,-0.45,-1.0), fur);
+            let axis = (obj.model * vec4f(flow,0.0)).xyz;
+            let tangent = axis - n * dot(axis,n);
+            let t = tangent * inverseSqrt(max(1e-8,dot(tangent,tangent)));
+            let fibre = noise(vec2f(p.x + p.y * 0.12, p.z - p.y * 0.35) * vec2f(300,34));
+            tint *= 1.0 + (fibre - 0.5) * 0.32 * (1.0 - smoothstep(0.002,0.009,pixel));
+            let th = dot(t,normalize(v+camera.key.xyz)) + 0.09;
+            let band = saturate(1.0-th*th);
+            strand = (0.024 + 0.09*tint) * pow(band,18.0) * saturate(dot(n,camera.key.xyz)) * camera.key_color.rgb;
+        } else if skin && pixel < 0.012 {
+            // Blend projections in object space to avoid seams or stretched pores at the temples.
+            let weight = local_normal * local_normal;
+            let axis = weight / max(1e-24, dot(weight, vec3f(1.0)));
+            var tile = p * 7.5;
+            if obj.emission.y == 4.0 {
+                tile.y += 2.6*p.x*p.x + 0.12*abs(p.x);
+            }
+            let detail = textureSampleLevel(skin_tile, skin_repeat, tile.yz, 0.0).rg * axis.x
+                       + textureSampleLevel(skin_tile, skin_repeat, tile.xz, 0.0).rg * axis.y
+                       + textureSampleLevel(skin_tile, skin_repeat, tile.xy, 0.0).rg * axis.z;
+            let warmth = (detail.r - 0.48) * (1.0 - smoothstep(0.003, 0.012, pixel));
+            let pores = (detail.g - 0.43) * (1.0 - smoothstep(0.001, 0.0035, pixel));
+            tint *= vec3f(1.0 + 0.19 * pores) + vec3f(0.12, 0.25, 0.32) * warmth;
+            rough = clamp(rough + 0.26 * pores + 0.16 * warmth, 0.3, 0.85);
+            if pixel < 0.0022 {
+                let g = pores3(tile * vec3f(26,46,33));
+                let bump = (obj.model * vec4f(g,0.0)).xyz;
+                n = normalize(n + (bump - n*dot(n,bump)) * (1.0 - smoothstep(0.0006,0.0022,pixel)));
+            }
+            if obj.emission.y == 4.0 {
+                let x = abs(input.local.x);
+                let y = input.local.y;
+                let front = smoothstep(0.05,0.14,input.local.z);
+                let vascular = (1.0 - smoothstep(0.01,0.079,abs(y-0.154))) * front;
+                let forehead = smoothstep(0.223,0.292,y) * front;
+                let jaw = 1.0 - smoothstep(0.028,0.115,y);
+                tint *= 1.0 + vec3f(0.078,-0.038,-0.045)*vascular + vec3f(0.043,0.017,-0.062)*forehead
+                    + vec3f(-0.044,-0.012,0.044)*jaw;
+                let q = vec2f(x - 0.015, y - 0.135) / vec2f(0.008, 0.0045);
+                let cavity = (1.0 - smoothstep(0.18, 1.3, dot(q,q))) * front;
+                let socket = vec2f(x-0.066,y-0.209)/vec2f(0.058,0.038);
+                let corner = vec2f(x-0.044,y-0.092)/vec2f(0.014,0.009);
+                tint *= (1.0 - 0.89 * cavity) * (1.0 - 0.21 * front *
+                    (1.0 - smoothstep(0.24,1.3,min(dot(socket,socket),dot(corner,corner)))));
+                rough = mix(rough,0.92,cavity);
+            } else if obj.emission.w > 0.0 {
+                tint *= 1.0 + vec3f(0.1,-0.046,-0.055)*(1.0-smoothstep(0.0,0.024,abs(input.local.y+0.044)));
+            }
+        }
+    }
     let diffuse = tint * (1.0-metal);
+    let r = reflect(-v, n);
     let f0 = mix(vec3f(0.04), tint, metal);
-    let key = direct(n,v,camera.key.xyz,diffuse,f0,rough,coat) * camera.key_color.rgb;
-    let rim = direct(n,v,camera.rim.xyz,diffuse,f0,rough,coat) * camera.rim_color.rgb;
+    let key = direct(n,v,camera.key.xyz,diffuse,f0,rough,coat,skin) * camera.key_color.rgb + strand;
+    // A kicker is flagged off the floor: level surfaces take its light but not its highlight,
+    // which at a grazing angle is a mirror of the lamp whatever the material.
+    let level = camera.screen.z * smoothstep(0.92, 0.99, n.y);
+    let rim = mix(direct(n,v,camera.rim.xyz,diffuse,f0,rough,coat,skin), diffuse * saturate(dot(n, camera.rim.xyz)), level)
+        * camera.rim_color.rgb;
     let ambient = diffuse * mix(camera.ground.rgb,camera.above.rgb,0.5+0.5*n.y);
     var lamps = vec3f(0.0);
     for (var i = 0u; i < u32(camera.film.w); i++) {
@@ -201,11 +368,24 @@ fn shade(input: Vertex) -> @location(0) vec4f {
         let to = at.xyz - input.world;
         let d = length(to);
         let fall = saturate(1.0 - d / at.w);
-        lamps += direct(n,v,to / max(d, 0.001),diffuse,f0,rough,coat) * camera.lamps[i * 2u + 1u].rgb
+        lamps += direct(n,v,to / max(d, 0.001),diffuse,f0,rough,coat,skin) * camera.lamps[i * 2u + 1u].rgb
             * fall * fall / (1.0 + d * d);
     }
     let reflection = studio(r,rough) * fresnel(f0,nv) + studio(r,0.2) * coat * fresnel(vec3f(0.04),nv);
-    var color = key * visibility(input.world,n) + rim + ambient + reflection + lamps;
+    // Occlusion hides the sky and the fill, not the shadowed key. Glass is not in the depth prepass.
+    var open = 1.0;
+    if camera.screen.w > 0.0 && obj.tint.a >= 1.0 {
+        // Four bilinear taps average the 4x4 dither tile of the half-size pass, which removes its pattern.
+        let t = 1.0 / vec2f(textureDimensions(cavity));
+        let uv = input.clip.xy / camera.screen.xy;
+        let hidden = 1.0 - 0.25 * (textureSampleLevel(cavity, bilinear, uv + t * vec2f(-1.5,-1.5), 0.0).r
+            + textureSampleLevel(cavity, bilinear, uv + t * vec2f(0.5,-1.5), 0.0).r
+            + textureSampleLevel(cavity, bilinear, uv + t * vec2f(-1.5,0.5), 0.0).r
+            + textureSampleLevel(cavity, bilinear, uv + t * vec2f(0.5,0.5), 0.0).r);
+        open = saturate(1.0 - camera.screen.w * hidden);
+    }
+    var color = key * visibility(input.world,n) + (rim + lamps) * mix(1.0, open, 0.5) + ambient * open
+        + reflection * mix(1.0, open, 0.75);
     var opacity = obj.tint.a;
     if opacity < 1.0 {
         let edge = fresnel(vec3f(0.02),nv).x;
@@ -235,6 +415,62 @@ fn sky(@builtin(position) pos: vec4f) -> @location(0) vec4f {
 fn screen(@builtin(vertex_index) i: u32) -> @builtin(position) vec4f {
     let uv = vec2f(f32((i << 1u) & 2u), f32(i & 2u));
     return vec4f(uv * 2.0 - 1.0, 0.0, 1.0);
+}
+
+// World position under a pixel of the depth prepass; w is 0 on the sky.
+fn seen(pixel: vec2i, size: vec2i) -> vec4f {
+    let q = clamp(pixel, vec2i(0), size - 1);
+    let z = textureLoad(scene_depth, q, 0);
+    let ndc = (vec2f(q) + 0.5) / vec2f(size) * vec2f(2.0, -2.0) + vec2f(-1.0, 1.0);
+    let p = camera.inverse * vec4f(ndc, z * 2.0 - 1.0, 1.0);
+    return vec4f(p.xyz / p.w, step(z, 0.9999995));
+}
+
+// Ambient occlusion (scalable ambient obscurance): a nearby surface in front of this
+// pixel's tangent plane hides part of the sky from it. Twelve taps on a spiral, turned
+// per pixel on a 4x4 tile that the lit pass averages away. Drawn once a frame, at half size.
+@fragment
+fn occlude(@builtin(position) pos: vec4f) -> @location(0) vec4f {
+    let size = vec2i(textureDimensions(scene_depth));
+    let pixel = vec2i(pos.xy);
+    let c = seen(pixel, size);
+    if c.w == 0.0 { return vec4f(1.0); }
+    // The nearer neighbour on each axis, so the normal does not bend across a silhouette.
+    let l = seen(pixel - vec2i(1, 0), size).xyz - c.xyz;
+    let r = seen(pixel + vec2i(1, 0), size).xyz - c.xyz;
+    let u = seen(pixel - vec2i(0, 1), size).xyz - c.xyz;
+    let d = seen(pixel + vec2i(0, 1), size).xyz - c.xyz;
+    let dx = select(r, -l, dot(l, l) < dot(r, r));
+    let dy = select(d, -u, dot(u, u) < dot(d, d));
+    let face = cross(dy, dx);
+    if dot(face, face) < 1e-20 { return vec4f(1.0); }
+    let n = faceForward(normalize(face), c.xyz - camera.eye_weight.xyz, face);
+    let m = camera.projection_view;
+    let depth = dot(vec4f(m[0][3], m[1][3], m[2][3], m[3][3]), vec4f(c.xyz, 1.0));
+    let scale = 0.5 * f32(size.y) * length(vec3f(m[0][1], m[1][1], m[2][1]));
+    // Half a metre of reach, capped on screen: a close-up shades pores and collars, not the room.
+    let reach = min(0.5 * scale / max(depth, 0.05), 0.11 * f32(size.y));
+    if reach < 1.0 { return vec4f(1.0); }
+    let radius = reach * depth / scale;
+    let r2 = radius * radius;
+    let bias = 0.03 * radius + 0.0006 * depth;
+    var order = array<u32, 16>(0u, 8u, 2u, 10u, 12u, 4u, 14u, 6u, 3u, 11u, 1u, 9u, 15u, 7u, 13u, 5u);
+    let cell = order[(u32(pixel.y) & 3u) * 4u + (u32(pixel.x) & 3u)];
+    let turn = f32(cell) / 16.0 * 6.2831853;
+    let jitter = f32((cell * 5u + 3u) & 15u) / 16.0;
+    var sum = 0.0;
+    for (var i = 0; i < 12; i++) {
+        let a = (f32(i) + jitter) / 12.0;
+        let angle = a * 43.9823 + turn; // seven turns
+        let q = seen(pixel + vec2i(reach * a * vec2f(cos(angle), sin(angle))), size);
+        let v = q.xyz - c.xyz;
+        let vv = dot(v, v);
+        // The sine of the tap's elevation above the tangent plane, faded out at the reach:
+        // the same at any scale, so a shallow step shades less than a wall.
+        let f = max(1.0 - vv / r2, 0.0);
+        sum += q.w * f * f * max(dot(v, n) - bias, 0.0) * inverseSqrt(vv + 0.0001 * r2);
+    }
+    return vec4f(max(0.0, 1.0 - sum * 2.0 / 12.0));
 }
 
 @fragment

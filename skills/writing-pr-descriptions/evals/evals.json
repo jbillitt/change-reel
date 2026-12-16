@@ -1,0 +1,27 @@
+{
+  "skill_name": "writing-pr-descriptions",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Draft one playable reel scene and a short review plan. An office lead with a mug says 'Maybe. We can move three.' A colleague doubts the number, then listens without speaking. Give me a close reaction and a natural pause. Don't render or publish.",
+      "expected_output": "A voiced play with one cue-driven reaction and a specific plan for reviewing the actual take.",
+      "expectations": [
+        "The scene validates and compiles with a mug, one voiced speaker and a pause after Maybe.",
+        "One sceptical reaction anticipates three, ends on a cue and gets a close shot without a talk loop.",
+        "The review covers voiced silence, listener mouth and mug clearance."
+      ],
+      "files": []
+    },
+    {
+      "id": 2,
+      "prompt": "Draft one playable reel scene and a short review plan. A gnu leaves the herd, crosses the savanna, stops and looks up. Cut in on its face. The laptop has to stay usable; no quality downgrade for the lead. Don't render or publish.",
+      "expected_output": "A clear ground crossing, a separate facial shot and a bounded render and framing plan.",
+      "expectations": [
+        "The scene validates and compiles with a gnu moving between distinct ground marks before looking up.",
+        "A stationary crossing view and a separate close-up show travel and the face, with adaptive sampling and no lead downgrade.",
+        "The review covers foot contact, open and closed lids, horn and muzzle clearance, and serial rendering."
+      ],
+      "files": []
+    }
+  ]
+}

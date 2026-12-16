@@ -21,8 +21,9 @@ export function cueTime(sc, cue) {
   let time = cue.end ? line.start + line.len : line.start;
   if (cue.word != null) {
     const normal = word => String(word).toLowerCase().replace(/[^a-z0-9-]/g, '');
+    const key = normal(cue.word);
     const word = Number.isInteger(cue.word) ? line.words[cue.word] :
-      line.words.find(w => normal(w.w).startsWith(normal(cue.word)));
+      line.words.find(w => normal(w.w) === key) ?? line.words.find(w => normal(w.w).startsWith(key));
     if (!word) throw Error(`${sc.id || sc.type}: no "${cue.word}" in line ${cue.line}`);
     time = cue.end ? word.end : word.start;
   }

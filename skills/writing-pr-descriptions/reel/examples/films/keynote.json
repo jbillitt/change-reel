@@ -18,7 +18,7 @@
           "set": "stage",
           "mood": "studio",
           "cast": [
-            { "id": "host", "kind": "person", "at": [0, 2.5], "face": 0, "outfit": "#1e2a3a", "hair": "#3a2a20", "hairStyle": "bun", "skin": "#a8704a", "hold": "microphone", "voice": "af_heart" }
+            { "id": "host", "kind": "person", "performer": "vale", "at": [0, 2.5], "face": 0, "outfit": "#1e2a3a", "hair": "#3a2a20", "hairStyle": "bun", "skin": "#a8704a", "hold": "microphone", "voice": "af_heart" }
           ],
           "props": [
             { "id": "pool", "kind": "orb", "count": 8, "layout": "ring", "at": [-6, -2.5], "spread": 1.5, "colour": "#ffd27a", "glow": 0.4 },

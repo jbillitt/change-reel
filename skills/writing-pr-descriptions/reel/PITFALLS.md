@@ -5,7 +5,7 @@ Mistakes that real reels made. Read this before you write a frame, and add to it
 ## Motion and timing
 
 - **A callout appears before the voice names it.** Its time was guessed. Give the layer, shot or object a speech cue: `{"line": 1, "word": "resize"}`.
-- **A frame differs between two renders, or between a snapshot and the film.** It counted frames or used `Math.random` or `Date.now`. Draw every frame from its time `t` alone; frames are painted out of order on every core.
+- **A frame differs between two renders, or between a snapshot and the film.** It counted frames or used `Math.random` or `Date.now`. Draw every frame from its time `t` alone; render workers can paint frames out of order.
 - **Two objects on one path pass through each other in the render, but not in the silent snapshots.** They were placed by cue times, and the real voice put two cues closer together than the estimate. Space objects by their size, and run one voiced snapshot before the real render.
 - **A title that crossfades into the next one shows both at once.** The old one has no `end`. End it where the new one starts.
 - **Type smears when the camera moves.** It was drawn inside the 3D world. Project a label from its 3D point and draw it as a layer.
@@ -21,6 +21,9 @@ Mistakes that real reels made. Read this before you write a frame, and add to it
 - **A play shot shows a wall, a streaked smear or plain paper.** A `side` angle swung the camera through a wall (the office has walls at x = -9 and z = -6). Place the eye with `from` when the subject stands near a wall.
 - **An actor who moves on a cut is not in the new shot.** A shot frames its subject when it starts, so an actor that jumps at the same instant is framed where they were. Move them during the previous shot, out of its view, and aim the new shot at a point: `"on": [x, y, z], "aimY": 0`.
 - **A long walk swallows a later move.** A walk lasts its distance over 1.35 m/s, and a move that starts while it runs is lost. Give the walk `"for"` so it ends before the next move.
+- **Two actors swap sides of the screen on a reverse angle.** Both singles used the same `side`, so the second camera crossed the line between them. Mirror the sign of `side` on the reverse angle; `"rehearse": true` names the shot.
+- **A bright patch sits on the floor behind the subject.** A rim light aimed towards the camera mirrors off a glossy floor (the `stage`) at a grazing angle. A `kicker` no longer does this: the renderer keeps its highlight off level surfaces. A hand-set `rim` still can, so lower it or raise its elevation.
+- **The frame is a blank wall of one colour on the `rooftop`.** The set is a house, and a ground-level `at` such as `[1, 0]` is inside it. Leave `at` out or use a mark (`centre`, `left`, `right`, `up-left`, `up-right`), which stand on the near slope. For another spot give a height: the slope is `5.2 + 0.71 * (3.5 - |z|)` plus the tiles, so `[-1.2, 6.15, 2.3]` stands on it and a lower value sinks the feet in.
 - **A crowd of props lands on the floor beside the furniture.** `layout` lays out at ground level. Place each prop on a surface with an `[x, y, z]` `at`.
 
 ## Layout

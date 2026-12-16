@@ -1,7 +1,16 @@
 // node --test reel/
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { budgetCues, sfxGain, validate } from './build-reel.mjs';
+import { budgetCues, pickEngine, sfxGain, validate, wordTimes } from './build-reel.mjs';
+
+test('aligned words retain pauses even when the spoken spelling differs', () => {
+  const points = [[0,0],[0,.12],[.6,.4],[.6,.8],[1,1.2]];
+  assert.deepEqual(wordTimes('UI ready', 3, 1, points), [
+    { w: 'UI', start: 3.12, end: 3.4 }, { w: 'ready', start: 3.8, end: 4 }
+  ]);
+  const fallback = wordTimes('UI is ready', 3, 1.2, points);
+  assert.ok(fallback[1].start < fallback[1].end && fallback[1].end <= fallback[2].start);
+});
 
 const names = (cues) => cues.map((c) => `${c.name}@${c.at}`);
 const quiet = (fn) => { const w = console.warn; console.warn = () => {}; try { return fn(); } finally { console.warn = w; } };
@@ -35,6 +44,17 @@ test('gain levels a file to -18 LUFS momentary and caps at 4', () => {
   assert.equal(sfxGain(0.5, -18), 0.5);
   assert.ok(Math.abs(sfxGain(1, -24) - 10 ** (6 / 20)) < 1e-9);
   assert.equal(sfxGain(1, -60), 4);
+});
+
+test('voices: Phonon first, Chatterbox only with Phonon clips to clone, and no Kokoro', () => {
+  const all = { phonon: true, chatterbox: true, refsReady: false };
+  assert.equal(pickEngine(undefined, all), 'phonon');
+  assert.equal(pickEngine('chatterbox', all), 'chatterbox');
+  assert.equal(pickEngine(undefined, { phonon: false, chatterbox: true, refsReady: true }), 'chatterbox');
+  assert.throws(() => pickEngine(undefined, { phonon: false, chatterbox: true, refsReady: false }), /No voice engine is set up/);
+  assert.throws(() => pickEngine('chatterbox', { phonon: false, chatterbox: true, refsReady: false }), /Phonon voices are not set up/);
+  assert.throws(() => pickEngine('kokoro', all), /REEL_TTS=kokoro is not a voice engine\. Use phonon, chatterbox or http/);
+  assert.equal(pickEngine('http', { phonon: false, chatterbox: false, refsReady: false }), 'http');
 });
 
 test('a checklist panel brings its own checks, each cued on a spoken word', () => {
