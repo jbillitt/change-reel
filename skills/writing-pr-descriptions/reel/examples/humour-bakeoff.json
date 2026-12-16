@@ -4,7 +4,7 @@
   "humour": { "genre": "bakeoff" },
   "hook": "Bakers, your time starts now.",
   "look": "paper",
-  "music": { "style": "pop" },
+  "music": { "style": "pop", "emotion": ["warm", "tense", "triumphant"], "arrangement": "build", "ending": "stinger", "lift": true },
   "scenes": [
     {
       "type": "concept",

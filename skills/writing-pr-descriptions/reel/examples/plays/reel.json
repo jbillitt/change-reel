@@ -30,8 +30,7 @@
             { "at": { "line": 0, "word": "walk", "offset": -0.3 }, "who": "courier", "do": "walk", "to": [5.4, -3.6], "until": { "line": 1, "offset": -0.2 } },
             { "at": { "line": 1 }, "who": "courier", "do": "move", "to": [-4.7, 3.2], "for": 0, "face": -90 },
             { "at": { "line": 2 }, "who": "courier", "do": "walk", "to": [-6.48, 3.2], "until": { "line": 2, "word": "takes" } },
-            { "at": { "line": 2, "word": "takes", "offset": -0.18 }, "who": "courier", "do": "carry" },
-            { "at": { "line": 2, "word": "takes", "offset": 0.5 }, "who": "answer", "do": "vanish" },
+            { "at": { "line": 2, "word": "takes", "offset": -0.18 }, "who": "courier", "do": "carry", "target": "answer" },
             { "at": { "line": 2, "word": "gone" }, "who": "courier", "do": "nod" }
           ],
           "shots": [

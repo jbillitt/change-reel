@@ -11,7 +11,7 @@
   },
   "hook": "Diversion in place for resizes.",
   "look": "paper",
-  "music": { "style": "funk" },
+  "music": { "style": "funk", "emotion": ["curious", "playful", "playful"], "arrangement": "breath", "colour": "mutetrumpet", "ending": "stinger" },
   "scenes": [
     {
       "type": "custom",

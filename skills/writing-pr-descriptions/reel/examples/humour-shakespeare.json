@@ -4,7 +4,7 @@
   "humour": { "genre": "none" },
   "hook": "Act one. A resize arrives.",
   "look": "paper",
-  "music": { "style": "rocksteady" },
+  "music": { "style": "rocksteady", "emotion": ["calm", "tense", "warm"], "arrangement": "refrain", "colour": "harp", "ending": "ring" },
   "scenes": [
     {
       "type": "cast",

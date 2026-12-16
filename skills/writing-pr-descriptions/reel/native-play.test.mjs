@@ -415,3 +415,19 @@ test('a speaking face under the caption band is flagged unless the scene hides c
   low(true);
   assert.match(warnings.mock.calls[0].arguments[0], /\+1\.\d+s: ana face is under the captions/);
 });
+
+test('a spun vault turns its wheel, not its body, and a carried prop rides in the hands', () => {
+  const props = [{ id: 'safe', kind: 'vault', at: [0, -4], colour: '#123456' },
+    { id: 'box', kind: 'parcel', at: [2, 0.5, 0], colour: '#654321' }];
+  const cast = [{ id: 'ana', at: [2, -1], face: 0 }];
+  const action = [{ at: 0.5, who: 'safe', do: 'spin', turns: 2, for: 1 },
+    { at: 2, who: 'ana', do: 'carry', target: 'box' }, { at: 3, who: 'ana', do: 'walk', to: [-2, -1] }];
+  const { objects } = play(scene({ cast, props, action }), clock);
+  const door = objects.find(o => o.color === '#123456');
+  const near = (a, b) => a.slice(0, 12).every((v, i) => Math.abs(v - b[i]) < 1e-6);
+  assert.ok(near(door.matrix(1), door.matrix(0)), 'the door body holds still mid-spin');
+  const box = objects.find(o => o.color === '#654321');
+  assert.ok(Math.abs(box.matrix(1.9)[12] - 2) < .2, 'the box waits on its mark');
+  assert.ok(box.matrix(2.5)[13] > box.matrix(1.9)[13] + .2, 'it is lifted');
+  assert.ok(box.matrix(5.5)[12] < -1, 'and walks off with the carrier');
+});

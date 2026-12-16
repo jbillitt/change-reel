@@ -19,6 +19,8 @@ const wrap = a => ((a + PI) % (2 * PI) + 2 * PI) % (2 * PI) - PI;
 const turnTo = (a, b, u) => a + wrap(b - a) * u;
 const rad = d => d * PI / 180;
 const hash = (s, k = 0) => { let h = 2166136261 ^ k; for (const c of String(s)) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return ((h >>> 0) % 10000) / 10000; };
+// Props whose own builder turns a wheel or teeth with `spin`.
+const SPINS_A_PART = new Set(['vault', 'gear']);
 const EASE = {
   linear: u => clamp(u), smooth, snap: u => 1 - (1 - clamp(u)) ** 4,
   back: u => { u = clamp(u); const c = 1.9; return 1 + (c + 1) * (u - 1) ** 3 + c * (u - 1) ** 2; },
@@ -280,7 +282,7 @@ export function play(sc, clock) {
     let pos = start, face = rad(s.face || 0);
     e.start = start; e.face0 = face;
     e.speech = (sc.lines || []).filter(l => l.who === e.id).map(l => speechTrack(l, sc.vstart));
-    e.segs = []; e.turns = []; e.keys = { scale: [], y: [], fall: [], roll: [], hinge: [], glow: [], power: [], sit: [], spin: [], squash: [] }; e.gestures = []; e.looks = [];
+    e.segs = []; e.turns = []; e.keys = { scale: [], y: [], fall: [], roll: [], hinge: [], glow: [], power: [], sit: [], spin: [], squash: [] }; e.gestures = []; e.looks = []; e.carries = [];
     const key = (ch, at, to, dur, ease = 'smooth') => e.keys[ch].push({ at, to, dur, ease });
     if (e.appearAt != null) {
       key('scale', -1, 0, 0);
@@ -330,12 +332,14 @@ export function play(sc, clock) {
       else if (GESTURES[d]) {
         const freeLeft = s.hold && s.hold !== 'none' && !s.holdLeft &&
           (['wave','point','talk','salute','scratch-head','facepalm'].includes(d) || (d === 'think' && s.hold !== 'card'));
-        e.gestures.push({ ...a, freeLeft, end: a.until ?? (a.hold ? Infinity : a.at + (a.for ?? GESTURES[d].dur)) });
+        const lifts = d === 'carry' && a.target;
+        if (lifts) e.carries.push({ at: a.at, target: a.target, until: a.until ?? Infinity });
+        e.gestures.push({ ...a, freeLeft, lifts, end: a.until ?? (a.hold || lifts ? Infinity : a.at + (a.for ?? GESTURES[d].dur)) });
       }
       else throw Error(`play.action: unknown "do": "${d}"`);
     }
     // A held gesture lasts until this entity's next gesture.
-    e.gestures.forEach((g, i) => { if (g.end === Infinity) g.end = e.gestures[i + 1]?.at ?? Infinity; });
+    e.gestures.forEach((g, i) => { if (g.end === Infinity && !g.lifts) g.end = e.gestures[i + 1]?.at ?? Infinity; });
     // Eyelines: a listener looks at whoever is speaking, a beat after the line
     // starts. An authored look that is still held wins, and the next one ends it.
     if (P.eyelines && e.isActor) {
@@ -387,6 +391,11 @@ export function play(sc, clock) {
     }
     return p;
   }
+  function carrierOf(e, t) {
+    for (const a of entities.values())
+      for (const c of a.carries || []) if (c.target === e.id && c.at <= t && t < c.until) return { by: a, at: c.at };
+    return null;
+  }
   const memo = new Map();
   function state(e, t) {
     const cached = memo.get(e.id);
@@ -396,6 +405,12 @@ export function play(sc, clock) {
       fall: keyed(e.keys.fall, t, 0), roll: keyed(e.keys.roll, t, 0), hinge: keyed(e.keys.hinge, t, 0), glow: keyed(e.keys.glow, t, 0),
       power: keyed(e.keys.power, t, e.spec.power ?? 0), spin: keyed(e.keys.spin, t, 0), jitter: [0, 0, 0] };
     s.pos = add(s.pos, [0, keyed(e.keys.y, t, 0), 0]);
+    const lift = !e.isActor && carrierOf(e, t);
+    if (lift) {
+      const c = state(lift.by, t), u = smooth(min(1, (t - lift.at) / .25));
+      const hands = add(c.pos, [sin(c.face) * .42, .82 * (lift.by.spec.scale ?? 1), cos(c.face) * .42]);
+      s.pos = mixv(s.pos, hands, u); s.face = c.face;
+    }
     // Gait.
     const seg = e.segs.findLast(x => t >= x.t0);
     if (seg && t < seg.t1 && GAIT[seg.kind] && (seg.travel > .01 || seg.kind === 'hop')) {
@@ -500,7 +515,7 @@ export function play(sc, clock) {
     const st = t => state(e, t);
     const root = b.node(null, t => {
       const s = st(t), k = s.scale * (e.spec.scale ?? 1), q = s.squash;
-      return M(add(s.pos, s.jitter), [s.fall, s.face + s.spin, s.roll], [k / sqrt(q), k * q, k / sqrt(q)]);
+      return M(add(s.pos, s.jitter), [s.fall, s.face + (SPINS_A_PART.has(e.spec.kind) ? 0 : s.spin), s.roll], [k / sqrt(q), k * q, k / sqrt(q)]);
     });
     const before = b.objects.length;
     if (e.isActor) {

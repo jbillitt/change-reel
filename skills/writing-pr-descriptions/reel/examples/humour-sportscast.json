@@ -3,7 +3,7 @@
   "tone": "humour",
   "humour": { "genre": "sportscast" },
   "hook": "And the resize goes wide!",
-  "music": { "style": "arcade" },
+  "music": { "style": "arcade", "emotion": ["playful", "tense", "triumphant"], "arrangement": "through", "colour": "brass", "ending": "button", "lift": true },
   "scenes": [
     {
       "type": "flow",
