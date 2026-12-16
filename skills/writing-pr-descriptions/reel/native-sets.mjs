@@ -458,8 +458,16 @@ export const SETS = {
     for (let i = 0; i < 18; i++) place(b, 'tree', [(i % 2 ? 1 : -1) * (11 + r() * 8), 10 - i * 4], { style: r() > .4 ? 'round' : 'pine', scale: .9 + r() * .5 });
     b.part(n, 'box', 'stone', '#b8b0a0', [9, .004, 0], [1.6, .008, 50]);
     place(b, 'golf-cart', [9, 3]);
+    // Mown stripes, darker rough, a raised tee box with markers, a gallery rope and the clubhouse beyond the green.
+    for (let i = 0; i < 10; i++) b.part(n, 'box', 'cloth', i % 2 ? '#62aa50' : '#54984a', [0, .0045, 14 - i * 6 - 3], [13.6, .004, 3]);
+    for (const x of [-12, 12]) b.part(n, 'box', 'cloth', '#2e6228', [x, .002, -10], [10, .004, 70]);
+    b.part(n, 'box', 'cloth', '#6ab858', [0, .08, 7], [5, .16, 4]);
+    for (const x of [-1.2, 1.2]) b.part(n, 'sphere', 'enamel', '#e83a2a', [x, .22, 6], [.07, .07, .07]);
+    place(b, 'golf-ball', [.2, .16, 6.4]);
+    for (const x of [-7.6, 7.6]) { for (let z = 10; z > -40; z -= 4) b.part(n, 'cylinder', 'enamel', '#f4f0e8', [x, .4, z], [.025, .8, .025]); b.part(n, 'box', 'cloth', '#f4f0e8', [x, .72, -15], [.02, .02, 50]); }
+    place(b, 'house', [0, -52], { width: 12, colour: '#f0ece2', roof: '#3a5a3a' });
     for (let i = 0; i < 3; i++) place(b, 'cloud', [-30 + i * 28, 18, -70], { scale: 3.6 });
-    return { mood: o.mood || 'noon', extent: 16, marks: { tee: [0, 6], green: [0, -28] } };
+    return { mood: o.mood || 'noon', extent: 16, marks: { tee: [0, 6], green: [0, -28], gallery: [-9, 0] }, obstacles: [[9, 3, .8, 1.4]] };
   },
   // A long straight highway through empty country: lanes, a guardrail, a sign that is no help.
   highway(b, o) {

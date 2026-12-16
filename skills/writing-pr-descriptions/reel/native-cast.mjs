@@ -138,6 +138,8 @@ export const KINDS = {
   chef: { outfit: '#f4f4f0', hat: 'chef', trousers: '#2a2a2a' },
   worker: { outfit: '#f08a24', hat: 'hard-hat', trousers: '#33445a' },
   royal: { outfit: '#7a1f2b', robe: true, hat: 'crown' },
+  golfer: { outfit: '#f4d8e0', costume: 'shirt', hat: 'cap', hatColour: '#f4f4f0', trousers: '#c8c0a8', shoes: '#f4f4f0' },
+  caddie: { outfit: '#f4f4f0', costume: 'field', hat: 'cap', hatColour: '#2a4a2a', trousers: '#2a3a2a' },
   gnu: { body: 'critter', colour: '#6b6158', horns: true },
   duck: { body: 'blob', colour: '#f3d33b', beak: true }
 };
@@ -584,6 +586,9 @@ function held(b, hand, what, k) {
     case 'sword': part(h, 'cylinder', 'cloth', '#3a2618', [0, 0, .01], [.017, .15, .017], [PI / 2, 0, 0]); part(h, 'sphere', 'metal', '#c9a24a', [0, 0, -.08], [.03, .03, .03]);
       part(h, 'box', 'metal', '#c9a24a', [0, 0, .1], [.2, .03, .035]); part(h, 'box', 'metal', '#dfe4ea', [0, 0, .53], [.05, .011, .82]);
       part(h, 'box', 'metal', '#b8bec6', [0, .006, .53], [.012, .004, .78]); part(h, 'box', 'metal', '#dfe4ea', [0, 0, .94], [.0354, .011, .0354], [0, PI / 4, 0]); break;
+    // A golf club hangs head-down from the grip.
+    case 'club': part(h, 'cylinder', 'cloth', '#1a1a1a', [0, -.06, 0], [.016, .2, .016]); part(h, 'cylinder', 'metal', '#c8ccd2', [0, -.55, 0], [.008, .8, .008]);
+      part(h, 'box', 'metal', '#9aa0a8', [0, -.97, .04], [.03, .06, .1]); break;
     // A staff stays upright whatever the arm does, held a third of the way down.
     case 'staff': { const up = upright(b, hand); part(up, 'cylinder', 'wood', '#6b4a2b', [0, -.15, .04], [.028, 1.5, .028]); part(up, 'lathe', 'wood', '#5a3a22', [0, .6, .04], [.07, .14, .07], undefined, 0, 'cone');
       part(up, 'sphere', 'glass', '#9fd8ff', [0, .72, .04], [.08, .08, .08], undefined, 2.2); lamp(up, [0, .72, .04], [.5, .8, 1.4], 6, 6); break; }
