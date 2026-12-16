@@ -132,6 +132,15 @@ function staged(def) {
         for (let k = 0; k < 3; k++) { g.positions[v + k] *= o.size[k]; g.normals[v + k] = n[k] / l; }
       }
     }
+    if (o.local) {
+      // A swarm kit part: rotate (x then y then z) and move it within the member's own space.
+      const [ax, ay, az] = o.local.rot || [0, 0, 0], [cx, sx, cy, sy, cz, sz] = [Math.cos(ax), Math.sin(ax), Math.cos(ay), Math.sin(ay), Math.cos(az), Math.sin(az)];
+      const turn = ([x, y, z]) => { [y, z] = [y * cx - z * sx, y * sx + z * cx]; [x, z] = [x * cy + z * sy, -x * sy + z * cy]; [x, y] = [x * cz - y * sz, x * sz + y * cz]; return [x, y, z]; };
+      for (let v = 0; v < g.positions.length; v += 3) {
+        const p = turn(g.positions.slice(v, v + 3)), n = turn(g.normals.slice(v, v + 3));
+        for (let k = 0; k < 3; k++) { g.positions[v + k] = p[k] + o.local.at[k]; g.normals[v + k] = n[k]; }
+      }
+    }
     if (o.fixed) g.model = o.fixed.map(v => round(v, 1e5));
     else {
       moving.push(o);
@@ -143,7 +152,7 @@ function staged(def) {
     if (o.opacity != null) g.opacity = o.opacity;
     if (o.crowd) {
       g.crowd = o.crowd;
-      if (o.figure === 'person') g.finish = 7;
+      if (o.figure === 'head') g.finish = 7;
       crowds.push([i, o]);
     }
     meshes.push(g);

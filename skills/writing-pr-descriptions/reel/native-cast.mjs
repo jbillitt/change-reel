@@ -71,8 +71,8 @@ export function builder() {
 const look = ([yaw, pitch, roll]) => [pitch, yaw, roll];
 // A low-poly figure stays a figure from across a stadium; its head takes a skin tone in the shader.
 const SWARM_FIGURES = {
-  person: { shape: 'lathe', material: 'cloth', colour: '#7a8aa0', size: [1.7, 1.7, 1.7], spacing: .75, segments: 8,
-    profile: [[0, 0], [.1, 0], [.12, .08], [.1, .44], [.15, .5], [.16, .7], [.12, .76], [.05, .78], [.07, .82], [.08, .9], [.07, .97], [.03, 1], [0, 1]] },
+  person: { shape: 'lathe', material: 'cloth', colour: '#7a8aa0', head: true, size: [1.7, 1.7, 1.7], spacing: .75, segments: 12,
+    profile: [[0, 0], [.1, 0], [.12, .08], [.1, .44], [.15, .5], [.16, .7], [.12, .76], [.05, .78], [.05, .8], [0, .8]] },
   parcel: { shape: 'box', material: 'paper', colour: '#c89a5a', size: [.5, .36, .4], spacing: .6, segments: 4 },
   envelope: { shape: 'box', material: 'paper', colour: '#f2ece0', size: [.44, .03, .3], spacing: .5, segments: 4 },
   orb: { shape: 'sphere', material: 'enamel', colour: '#5ad8ff', size: [.3, .3, .3], spacing: .5, segments: 10 },
@@ -81,11 +81,34 @@ const SWARM_FIGURES = {
   duck: { shape: 'sphere', material: 'enamel', colour: '#f2c230', size: [.3, .26, .38], spacing: .55, segments: 8 },
   cow: { shape: 'box', material: 'cloth', colour: '#3a2e26', size: [.7, .9, 1.6], spacing: 2.2, segments: 4 },
   sheep: { shape: 'sphere', material: 'cloth', colour: '#ece6d8', size: [.55, .5, .75], spacing: 1.2, segments: 8 },
-  soldier: { shape: 'lathe', material: 'metal', colour: '#8a909a', size: [1.8, 1.8, 1.8], spacing: .9, segments: 8,
-    profile: [[0, 0], [.1, 0], [.13, .08], [.11, .44], [.17, .5], [.18, .7], [.13, .76], [.05, .78], [.08, .8], [.09, .9], [.1, .95], [.02, 1.02], [0, 1.02]] },
+  soldier: { shape: 'lathe', material: 'cloth', colour: '#7a3a30', head: true, size: [1.8, 1.8, 1.8], spacing: .9, segments: 12,
+    profile: [[0, 0], [.1, 0], [.13, .08], [.11, .44], [.17, .5], [.18, .7], [.13, .76], [.05, .78], [.05, .8], [0, .8]] },
   ball: { shape: 'sphere', material: 'enamel', colour: '#f8f8f4', size: [.1, .1, .1], spacing: .3, segments: 6 },
 };
 
+// Extra parts worn or carried by every member of a swarm. Each part is its own crowd draw with the
+// same layout and seed, so it lands on the same member; `at` and `rot` are in the member's own space (front is +z).
+// Every person-shaped member gets a head (a skin tone from its own variety) and two arms.
+const BODY = h => [
+  { shape: 'sphere', material: 'matte', colour: '#e0ac85', size: [.125, .145, .13].map(v => v * h / 1.7), at: [0, h * .865, .01], head: true },
+  ...[-1, 1].map(x => ({ shape: 'cylinder', material: 'cloth', colour: null, size: [.042, .56, .042].map(v => v * h / 1.7), at: [x * .2 * h / 1.7, h * .58, .02], rot: [0, 0, x * .12] }))];
+const SWARM_KITS = {
+  spear: [
+    { shape: 'sphere', material: 'metal', colour: '#9aa2ac', size: [.15, .115, .15], at: [0, 1.63, -.005] },
+    { shape: 'cylinder', material: 'wood', colour: '#6a4a2a', size: [.28, .035, .28], at: [-.2, 1.0, .2], rot: [PI / 2, 0, 0], tint: '#8a2a22' },
+    { shape: 'cylinder', material: 'wood', colour: '#7a5a36', size: [.018, 2.3, .018], at: [.27, 1.15, .12] },
+    { shape: 'sphere', material: 'metal', colour: '#c8ccd2', size: [.03, .12, .012], at: [.27, 2.36, .12] }],
+  sword: [
+    { shape: 'sphere', material: 'metal', colour: '#9aa2ac', size: [.15, .115, .15], at: [0, 1.63, -.005] },
+    { shape: 'cylinder', material: 'wood', colour: '#6a4a2a', size: [.28, .035, .28], at: [-.2, 1.0, .2], rot: [PI / 2, 0, 0] },
+    { shape: 'box', material: 'metal', colour: '#d4d8de', size: [.045, .78, .012], at: [.27, 1.42, .2] },
+    { shape: 'box', material: 'metal', colour: '#b08a3a', size: [.2, .035, .045], at: [.27, 1.02, .2] },
+    { shape: 'cylinder', material: 'cloth', colour: '#3a2a1e', size: [.02, .14, .02], at: [.27, .94, .2] }],
+  cap: [{ shape: 'sphere', material: 'cloth', colour: '#2c3a5a', size: [.15, .07, .15], at: [0, 1.66, 0] },
+    { shape: 'box', material: 'cloth', colour: '#2c3a5a', size: [.2, .015, .12], at: [0, 1.64, .13] }],
+  umbrella: [{ shape: 'lathe', material: 'cloth', colour: '#e8e4dc', size: [.55, .22, .55], at: [.15, 2.0, 0], profile: [[0, 1], [.2, .9], [.6, .45], [1, 0], [.98, -.02], [0, .02]] },
+    { shape: 'cylinder', material: 'metal', colour: '#2a2a2e', size: [.012, .7, .012], at: [.15, 1.7, 0] }],
+};
 const hash = (s, k = 0) => { let h = 2166136261 ^ k; for (const c of String(s)) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return ((h >>> 0) % 10000) / 10000; };
 
 // ---------- characters ----------
@@ -714,6 +737,14 @@ Object.assign(PROPS, {
       seed: Math.floor(hash(o.id) * 997), variation: o.variation ?? .6, bob: o.bob ?? 0, speed: o.speed ?? 1 };
     part.shown = o.shown;
     part.bob = o.bobAt;
+    const kit = o.kit ?? (o.figure === 'soldier' ? 'spear' : null);
+    if (kit && !SWARM_KITS[kit]) throw Error(`swarm.kit must be one of ${Object.keys(SWARM_KITS).join(', ')}`);
+    const body = fig.head ? BODY(fig.size[1]) : [];
+    for (const k of [...body, ...(kit ? SWARM_KITS[kit] : [])]) {
+      const q = b.part(n, k.shape, k.material, k.colour || o.colour || fig.colour, [0, 0, 0], [1, 1, 1], undefined, 0, k.profile);
+      Object.assign(q, { segments: 10, size: k.size.map(v => v * s), local: { at: k.at.map(v => v * s), rot: k.rot }, figure: k.head ? 'head' : 'kit',
+        crowd: part.crowd, shown: o.shown, bob: o.bobAt });
+    }
     return fig.size[1] * s;
   },
   'phone-flash'(b, n, o) { b.part(n, 'box', 'lacquer', '#1a1a1e', [0, 0, 0], [.08, .15, .015]); b.part(n, 'sphere', 'matte', '#ffffff', [0, .05, .01], [.02, .02, .02], undefined, t => (Math.floor(t * 7 + hash(o.id) * 9) % 9 === 0 ? 8 : 0)); return .15; },

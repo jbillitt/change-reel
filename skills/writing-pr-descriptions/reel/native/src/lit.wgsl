@@ -372,8 +372,8 @@ fn shade(input: Vertex) -> @location(0) vec4f {
     let coat = saturate(obj.surface.z);
     let footprint = length(fwidth(input.local));
     var tint = obj.tint.rgb * input.variety;
-    if obj.emission.y == 7.0 && input.local.y > 0.74 {
-        // A crowd figure's head: a skin tone from the member's own variety, not the clothing.
+    if obj.emission.y == 7.0 {
+        // A crowd figure's head part: a skin tone from the member's own variety, not the clothing.
         let tone = saturate(input.variety.x * 0.5);
         tint = mix(vec3f(0.47, 0.25, 0.14), vec3f(0.86, 0.6, 0.46), tone);
     }
