@@ -302,7 +302,9 @@ export function play(sc, clock) {
     for (const a of e.actions) {
       const d = a.do;
       if (d in MOVES) {
-        const dest = typeof a.to === 'string' ? mark(a.to) : a.to;
+        // A thing sent to a person (a pass, a hand-off) arrives at their feet, wherever they are by then.
+        const other = typeof a.to === 'string' && !e.isActor ? entities.get(a.to) : null;
+        const dest = other ? feet(other, a.until ?? a.at + (a.for ?? 1.2)) : typeof a.to === 'string' ? mark(a.to) : a.to;
         const to = dest ? (dest.length === 3 ? dest : [dest[0], pos[1], dest[1]]) : add(pos, a.by ? (a.by.length === 3 ? a.by : [a.by[0], 0, a.by[1]]) : [0, 0, 0]);
         const travel = hypot(to[0] - pos[0], to[2] - pos[2]);
         const length = hypot(travel, to[1] - pos[1]);
@@ -408,6 +410,12 @@ export function play(sc, clock) {
       f = turnTo(f, target, smooth((t - k.at) / k.dur));
     }
     return f;
+  }
+  function feet(o, t) {
+    const p = o.segs ? positionAt(o, t) : o.start ?? [o.spec.at?.[0] ?? 0, 0, o.spec.at?.at(-1) ?? 0];
+    const turns = (o.turns || []).filter(x => x.at <= t && typeof x.face === 'number');
+    const f = turns.length ? turns.at(-1).face : rad(o.spec.face || 0);
+    return [p[0] + .38 * sin(f), 0, p[2] + .38 * cos(f)];
   }
   function positionAt(e, t) {
     let p = e.start;

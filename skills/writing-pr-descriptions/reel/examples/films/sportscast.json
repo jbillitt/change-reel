@@ -1,885 +1,879 @@
 {
- "title": "Resize United",
- "pr": "resize: move behind a flag to rust-resizer",
- "hook": "The flag is on, and the new striker is warming up.",
- "coldOpen": false,
- "look": "studio",
- "scenario": {
-  "world": "relay",
-  "genre": "sportscast",
-  "variant": "five-a-side",
-  "set": "pitch",
-  "event": "showdown",
-  "composition": "heroic-crane"
- },
- "music": {
-  "style": "funk",
-  "emotion": [
-   "curious",
-   "tense",
-   "triumphant"
-  ],
-  "arrangement": "build",
-  "colour": "brass",
-  "ending": "button",
-  "lift": true
- },
- "scenes": [
-  {
-   "type": "frame",
-   "id": "match",
-   "voice": "bm_george",
-   "hold": 1.2,
-   "world": {
-    "play": {
-     "set": "pitch",
-     "mood": "golden",
-     "rehearse": true,
-     "eyelines": true,
-     "cast": [
-      {
-       "id": "barry",
-       "kind": "person",
-       "at": [
-        -39.6,
-        2.92,
-        3.3
-       ],
-       "face": 90,
-       "voice": "bm_george",
-       "outfit": "#2a3a5a",
-       "hold": "microphone"
-      },
-      {
-       "id": "nova",
-       "kind": "person",
-       "at": [
-        -39.6,
-        2.92,
-        4.7
-       ],
-       "face": 90,
-       "voice": "af_nova",
-       "outfit": "#5a2a4a"
-      },
-      {
-       "id": "saga",
-       "kind": "person",
-       "at": [
-        -4,
-        6
-       ],
-       "face": 180,
-       "outfit": "#e8e8e4",
-       "voice": "am_adam"
-      },
-      {
-       "id": "bff",
-       "kind": "royal",
-       "at": [
-        -15,
-        -12
-       ],
-       "face": 150,
-       "outfit": "#e8e8e4"
-      },
-      {
-       "id": "rust",
-       "kind": "robot",
-       "at": [
-        10,
-        8
-       ],
-       "face": 200,
-       "outfit": "#b5562e",
-       "eyeColour": "#ffb347"
-      },
-      {
-       "id": "keeper",
-       "kind": "person",
-       "at": [
-        0,
-        -28.6
-       ],
-       "face": 0,
-       "outfit": "#e8c23a"
-      },
-      {
-       "id": "ref",
-       "kind": "judge",
-       "at": [
-        7,
-        -8
-       ],
-       "face": -60,
-       "hold": "sign"
-      }
-     ],
-     "props": [
-      {
-       "id": "ball",
-       "kind": "football",
-       "at": [
-        -3.6,
-        0,
-        5.4
-       ]
-      },
-      {
-       "id": "crop",
-       "kind": "football",
-       "at": [
-        -20,
-        0,
-        -18
-       ],
-       "hidden": true
-      },
-      {
-       "id": "home",
-       "kind": "swarm",
-       "figure": "person",
-       "members": 9000,
-       "layout": "stands",
-       "cols": 300,
-       "spacing": 0.62,
-       "at": [
-        0,
-        37
-       ],
-       "face": 180,
-       "variation": 0.8,
-       "bob": 0.04
-      },
-      {
-       "id": "away",
-       "kind": "swarm",
-       "figure": "person",
-       "members": 6000,
-       "layout": "stands",
-       "cols": 200,
-       "spacing": 0.62,
-       "at": [
-        44,
-        0
-       ],
-       "face": -90,
-       "variation": 0.8,
-       "bob": 0.04
-      }
-     ],
-     "action": [
-      {
-       "at": {
-        "line": 0
-       },
-       "who": "saga",
-       "do": "run",
-       "to": [
-        -6,
-        -2
-       ]
-      },
-      {
-       "at": {
-        "line": 0
-       },
-       "who": "ball",
-       "do": "roll",
-       "to": [
-        -6.2,
-        0,
-        -2.6
-       ],
-       "speed": 3.8
-      },
-      {
-       "at": {
-        "line": 0,
-        "word": "pass"
-       },
-       "who": "barry",
-       "do": "point",
-       "target": "bff"
-      },
-      {
-       "at": {
-        "line": 1,
-        "word": "Media"
-       },
-       "who": "saga",
-       "do": "kick"
-      },
-      {
-       "at": {
-        "line": 1,
-        "word": "Media"
-       },
-       "who": "ball",
-       "do": "roll",
-       "to": [
-        -14.5,
-        0,
-        -11
-       ],
-       "for": 1.4
-      },
-      {
-       "at": {
-        "line": 1,
-        "word": "BFF"
-       },
-       "who": "bff",
-       "do": "run",
-       "to": [
-        -14,
-        -10.5
-       ],
-       "for": 1
-      },
-      {
-       "at": {
-        "line": 2
-       },
-       "who": "ref",
-       "do": "run",
-       "to": [
-        -9,
-        -5
-       ],
-       "face": 120
-      },
-      {
-       "at": {
-        "line": 2,
-        "word": "flag"
-       },
-       "who": "ref",
-       "do": "cheer"
-      },
-      {
-       "at": {
-        "line": 2,
-        "word": "flag"
-       },
-       "who": "home",
-       "do": "cheer",
-       "to": 0.2
-      },
-      {
-       "at": {
-        "line": 2,
-        "word": "flag"
-       },
-       "who": "bff",
-       "do": "double-take",
-       "target": "ref"
-      },
-      {
-       "at": {
-        "line": 3
-       },
-       "who": "nova",
-       "do": "turn",
-       "face": "barry"
-      },
-      {
-       "at": {
-        "line": 4
-       },
-       "who": "rust",
-       "do": "run",
-       "to": [
-        -2,
-        -16
-       ]
-      },
-      {
-       "at": {
-        "line": 4,
-        "word": "rust"
-       },
-       "who": "ball",
-       "do": "roll",
-       "to": [
-        -2.4,
-        0,
-        -16.6
-       ],
-       "for": 1.6
-      },
-      {
-       "at": {
-        "line": 4,
-        "word": "height"
-       },
-       "who": "rust",
-       "do": "kick"
-      },
-      {
-       "at": {
-        "line": 4,
-        "word": "height"
-       },
-       "who": "ball",
-       "do": "roll",
-       "to": [
-        1.6,
-        0.9,
-        -30.6
-       ],
-       "for": 0.5
-      },
-      {
-       "at": {
-        "line": 4,
-        "word": "height",
-        "offset": 0.1
-       },
-       "who": "keeper",
-       "do": "jump"
-      },
-      {
-       "at": {
-        "line": 4,
-        "word": "height",
-        "offset": 0.1
-       },
-       "who": "keeper",
-       "do": "walk",
-       "to": [
-        -2,
-        -28.4
-       ],
-       "for": 0.35
-      },
-      {
-       "at": {
-        "line": 4,
-        "word": "height",
-        "offset": 0.45
-       },
-       "who": "keeper",
-       "do": "topple",
-       "dir": "side"
-      },
-      {
-       "at": {
-        "line": 5
-       },
-       "who": [
-        "home",
-        "away"
-       ],
-       "do": "cheer",
-       "to": 0.5
-      },
-      {
-       "at": {
-        "line": 5
-       },
-       "who": "barry",
-       "do": "jump"
-      },
-      {
-       "at": {
-        "line": 6
-       },
-       "who": [
-        "home",
-        "away"
-       ],
-       "do": "hush"
-      },
-      {
-       "at": {
-        "line": 6
-       },
-       "who": "rust",
-       "do": "turn",
-       "face": 180
-      },
-      {
-       "at": {
-        "line": 6,
-        "word": "nothing"
-       },
-       "who": "rust",
-       "do": "shrug"
-      },
-      {
-       "at": {
-        "line": 7
-       },
-       "who": "saga",
-       "do": "run",
-       "to": [
-        1,
-        -27
-       ]
-      },
-      {
-       "at": {
-        "line": 7,
-        "word": "adds"
-       },
-       "who": "saga",
-       "do": "carry",
-       "target": "ball"
-      },
-      {
-       "at": {
-        "line": 7,
-        "word": "status"
-       },
-       "who": "saga",
-       "do": "nod"
-      },
-      {
-       "at": {
-        "line": 8
-       },
-       "who": "bff",
-       "do": "slump"
-      },
-      {
-       "at": {
-        "line": 9
-       },
-       "who": "crop",
-       "do": "pop"
-      },
-      {
-       "at": {
-        "line": 9
-       },
-       "who": "crop",
-       "do": "roll",
-       "to": [
-        -14.6,
-        0,
-        -11.4
-       ],
-       "for": 1.4
-      },
-      {
-       "at": {
-        "line": 9,
-        "word": "crop"
-       },
-       "who": "bff",
-       "do": "pump"
-      },
-      {
-       "at": {
-        "line": 10
-       },
-       "who": "ref",
-       "do": "turn",
-       "face": "bff"
-      },
-      {
-       "at": {
-        "line": 10,
-        "word": "off"
-       },
-       "who": "bff",
-       "do": "run",
-       "to": [
-        -3,
-        -22
-       ]
-      },
-      {
-       "at": {
-        "line": 10,
-        "word": "off"
-       },
-       "who": "crop",
-       "do": "roll",
-       "to": [
-        -3.2,
-        0,
-        -22.4
-       ],
-       "for": 1.6
-      },
-      {
-       "at": {
-        "line": 11
-       },
-       "who": "bff",
-       "do": "kick"
-      },
-      {
-       "at": {
-        "line": 11
-       },
-       "who": "crop",
-       "do": "roll",
-       "to": [
-        -2,
-        0.5,
-        -30.6
-       ],
-       "for": 0.6
-      },
-      {
-       "at": {
-        "line": 11,
-        "word": "result"
-       },
-       "who": "bff",
-       "do": "slide",
-       "to": [
-        -6,
-        -24
-       ],
-       "for": 0.9
-      },
-      {
-       "at": {
-        "line": 11,
-        "word": "result"
-       },
-       "who": "bff",
-       "do": "kneel"
-      },
-      {
-       "at": {
-        "line": 11,
-        "word": "result"
-       },
-       "who": [
-        "home",
-        "away"
-       ],
-       "do": "cheer",
-       "to": 0.5
-      },
-      {
-       "at": {
-        "line": 11,
-        "word": "route"
-       },
-       "who": "nova",
-       "do": "nod"
-      },
-      {
-       "at": {
-        "line": 5,
-        "offset": 0.1
-       },
-       "who": "nova",
-       "do": "recoil"
-      },
-      {
-       "at": {
-        "line": 5,
-        "word": "strike"
-       },
-       "who": "barry",
-       "do": "cheer"
-      },
-      {
-       "at": {
-        "line": 11,
-        "word": "route"
-       },
-       "who": "bff",
-       "do": "turn",
-       "face": 35
-      }
-     ],
-     "shots": [
-      {
-       "at": 0,
-       "on": "saga",
-       "size": "extreme-wide",
-       "angle": "high",
-       "lens": 24,
-       "move": "crane-down"
-      },
-      {
-       "at": {
-        "line": 0,
-        "word": "pass"
-       },
-       "on": [
-        "barry",
-        "nova"
-       ],
-       "size": "medium",
-       "lens": 45
-      },
-      {
-       "at": {
-        "line": 1
-       },
-       "on": "bff",
-       "size": "wide",
-       "angle": "high",
-       "lens": 30,
-       "move": "push"
-      },
-      {
-       "at": {
-        "line": 2
-       },
-       "on": "ref",
-       "size": "full",
-       "lens": 40,
-       "move": "push"
-      },
-      {
-       "at": {
-        "line": 2,
-        "word": "flag"
-       },
-       "on": "bff",
-       "size": "medium-close",
-       "lens": 75
-      },
-      {
-       "at": {
-        "line": 3
-       },
-       "on": "nova",
-       "size": "medium-close",
-       "side": 25,
-       "lens": 65
-      },
-      {
-       "at": {
-        "line": 4
-       },
-       "on": "rust",
-       "size": "full",
-       "lens": 35,
-       "move": "track"
-      },
-      {
-       "at": {
-        "line": 4,
-        "word": "height"
-       },
-       "on": "keeper",
-       "size": "full",
-       "side": 35,
-       "lens": 32
-      },
-      {
-       "at": {
-        "line": 5
-       },
-       "on": "home",
-       "size": "extreme-wide",
-       "lens": 24,
-       "move": "orbit"
-      },
-      {
-       "at": {
-        "line": 5,
-        "word": "strike"
-       },
-       "on": [
-        "barry",
-        "nova"
-       ],
-       "size": "medium",
-       "lens": 40
-      },
-      {
-       "at": {
-        "line": 6
-       },
-       "on": "rust",
-       "size": "medium",
-       "lens": 55
-      },
-      {
-       "at": {
-        "line": 7
-       },
-       "on": "saga",
-       "size": "full",
-       "lens": 40,
-       "move": "track"
-      },
-      {
-       "at": {
-        "line": 8
-       },
-       "on": "bff",
-       "from": [
-        -12.8,
-        1.9,
-        -8.4
-       ],
-       "size": "medium-close",
-       "lens": 50
-      },
-      {
-       "at": {
-        "line": 9
-       },
-       "on": [
-        "barry",
-        "nova"
-       ],
-       "size": "medium",
-       "side": -20,
-       "lens": 45
-      },
-      {
-       "at": {
-        "line": 10,
-        "word": "off"
-       },
-       "on": "bff",
-       "size": "full",
-       "side": -60,
-       "lens": 28,
-       "move": "track"
-      },
-      {
-       "at": {
-        "line": 11,
-        "word": "result"
-       },
-       "on": "keeper",
-       "size": "wide",
-       "side": -30,
-       "lens": 28
-      },
-      {
-       "at": {
-        "line": 11,
-        "word": "route",
-        "offset": 0.2
-       },
-       "on": "bff",
-       "from": [
-        -1.2,
-        1.1,
-        -17.6
-       ],
-       "size": "full",
-       "lens": 35,
-       "move": "push"
-      }
-     ],
-     "titles": [
-      {
-       "kind": "tag",
-       "at": {
-        "line": 0
-       },
-       "until": {
-        "line": 0,
-        "end": true
-       },
-       "on": "saga",
-       "text": "media-ui saga"
-      },
-      {
-       "kind": "tag",
-       "at": {
-        "line": 1,
-        "word": "Media"
-       },
-       "until": {
-        "line": 1,
-        "end": true,
-        "offset": 0.4
-       },
-       "on": "bff",
-       "text": "Media BFF"
-      },
-      {
-       "kind": "tag",
-       "at": {
-        "line": 4
-       },
-       "until": {
-        "line": 4,
-        "end": true
-       },
-       "on": "rust",
-       "text": "rust-resizer"
-      },
-      {
-       "kind": "tag",
-       "at": {
-        "line": 2
-       },
-       "until": {
-        "line": 2,
-        "end": true,
-        "offset": 0.3
-       },
-       "on": "ref",
-       "text": "resize feature flag"
-      }
-     ]
-    }
-   },
-   "lines": [
-    {
-     "who": "barry",
-     "say": "And the saga has the resize. It looks for the usual pass."
-    },
-    {
-     "who": "barry",
-     "say": "Out wide to the Media BFF, a save with status RESIZED!"
-    },
-    {
-     "who": "barry",
-     "say": "But wait! The referee says the resize feature flag is on!"
-    },
-    {
-     "who": "nova",
-     "say": "So the resize goes to rust-resizer instead."
-    },
-    {
-     "who": "barry",
-     "say": "Here comes rust! It takes the image id, the width and the height!"
-    },
-    {
-     "who": "barry",
-     "say": "GOAL! What a strike!"
-    },
-    {
-     "who": "nova",
-     "say": "It sends back nothing. An empty reply."
-    },
-    {
-     "who": "nova",
-     "say": "The saga adds the image id and the status itself."
-    },
-    {
-     "who": "barry",
-     "say": "Spare a thought for the Media BFF, Nova."
-    },
-    {
-     "who": "nova",
-     "say": "It still does every crop. It is fine."
-    },
-    {
-     "who": "barry",
-     "say": "And if the flag goes off?"
-    },
-    {
-     "who": "nova",
-     "say": "The old play. Same result, different route.",
-     "pause": 0.6
-    }
-   ]
+  "title": "Resize United",
+  "pr": "resize: move behind a flag to rust-resizer",
+  "hook": "The flag is on, and the new striker is warming up.",
+  "coldOpen": false,
+  "look": "studio",
+  "scenario": {
+    "world": "relay",
+    "genre": "sportscast",
+    "variant": "five-a-side",
+    "set": "pitch",
+    "event": "showdown",
+    "composition": "heroic-crane"
   },
-  {
-   "type": "card",
-   "text": "Full time.",
-   "sub": "Flag on: rust-resizer. Flag off: Media BFF. Crops: always Media BFF."
-  }
- ]
+  "music": {
+    "style": "funk",
+    "emotion": [
+      "curious",
+      "tense",
+      "triumphant"
+    ],
+    "arrangement": "build",
+    "colour": "brass",
+    "ending": "button",
+    "lift": true
+  },
+  "scenes": [
+    {
+      "type": "frame",
+      "id": "match",
+      "voice": "bm_george",
+      "hold": 1.2,
+      "world": {
+        "play": {
+          "set": "pitch",
+          "mood": "golden",
+          "rehearse": true,
+          "eyelines": true,
+          "cast": [
+            {
+              "id": "barry",
+              "kind": "person",
+              "at": [
+                -39.6,
+                2.92,
+                3.3
+              ],
+              "face": 90,
+              "voice": "bm_george",
+              "outfit": "#2a3a5a",
+              "hold": "microphone"
+            },
+            {
+              "id": "nova",
+              "kind": "person",
+              "at": [
+                -39.6,
+                2.92,
+                4.7
+              ],
+              "face": 90,
+              "voice": "af_nova",
+              "outfit": "#5a2a4a"
+            },
+            {
+              "id": "saga",
+              "kind": "person",
+              "at": [
+                -4,
+                6
+              ],
+              "face": 180,
+              "voice": "am_adam",
+              "kit": "#c8282a"
+            },
+            {
+              "id": "bff",
+              "kind": "person",
+              "at": [
+                -15,
+                -12
+              ],
+              "face": 150,
+              "kit": "#c8282a"
+            },
+            {
+              "id": "rust",
+              "kind": "person",
+              "at": [
+                10,
+                8
+              ],
+              "face": 200,
+              "eyeColour": "#ffb347",
+              "kit": "#c8282a"
+            },
+            {
+              "id": "keeper",
+              "kind": "person",
+              "at": [
+                0,
+                -28.6
+              ],
+              "face": 0,
+              "outfit": "#e8c23a",
+              "kit": {
+                "shirt": "#2ad84a",
+                "shorts": "#141414",
+                "socks": "#2ad84a"
+              }
+            },
+            {
+              "id": "ref",
+              "kind": "person",
+              "at": [
+                7,
+                -8
+              ],
+              "face": -60,
+              "hold": "sign",
+              "kit": {
+                "shirt": "#141414",
+                "shorts": "#141414",
+                "socks": "#141414"
+              }
+            }
+          ],
+          "props": [
+            {
+              "id": "ball",
+              "kind": "football",
+              "at": [
+                -3.6,
+                0,
+                5.4
+              ]
+            },
+            {
+              "id": "crop",
+              "kind": "football",
+              "at": [
+                -20,
+                0,
+                -18
+              ],
+              "hidden": true
+            },
+            {
+              "id": "home",
+              "kind": "swarm",
+              "figure": "person",
+              "members": 9000,
+              "layout": "stands",
+              "cols": 300,
+              "spacing": 0.62,
+              "at": [
+                0,
+                37
+              ],
+              "face": 180,
+              "variation": 0.8,
+              "bob": 0.04
+            },
+            {
+              "id": "away",
+              "kind": "swarm",
+              "figure": "person",
+              "members": 6000,
+              "layout": "stands",
+              "cols": 200,
+              "spacing": 0.62,
+              "at": [
+                44,
+                0
+              ],
+              "face": -90,
+              "variation": 0.8,
+              "bob": 0.04
+            }
+          ],
+          "action": [
+            {
+              "at": {
+                "line": 0
+              },
+              "who": "saga",
+              "do": "run",
+              "to": [
+                -6,
+                -2
+              ]
+            },
+            {
+              "at": {
+                "line": 0
+              },
+              "who": "ball",
+              "do": "roll",
+              "to": "saga",
+              "speed": 3.8
+            },
+            {
+              "at": {
+                "line": 0,
+                "word": "pass"
+              },
+              "who": "barry",
+              "do": "point",
+              "target": "bff"
+            },
+            {
+              "at": {
+                "line": 1,
+                "word": "Media"
+              },
+              "who": "saga",
+              "do": "kick"
+            },
+            {
+              "at": {
+                "line": 1,
+                "word": "Media"
+              },
+              "who": "ball",
+              "do": "roll",
+              "to": "bff",
+              "for": 1.4
+            },
+            {
+              "at": {
+                "line": 1,
+                "word": "BFF"
+              },
+              "who": "bff",
+              "do": "run",
+              "to": [
+                -14,
+                -10.5
+              ],
+              "for": 1
+            },
+            {
+              "at": {
+                "line": 2
+              },
+              "who": "ref",
+              "do": "run",
+              "to": [
+                -9,
+                -5
+              ],
+              "face": 120
+            },
+            {
+              "at": {
+                "line": 2,
+                "word": "flag"
+              },
+              "who": "ref",
+              "do": "cheer"
+            },
+            {
+              "at": {
+                "line": 2,
+                "word": "flag"
+              },
+              "who": "home",
+              "do": "cheer",
+              "to": 0.2
+            },
+            {
+              "at": {
+                "line": 2,
+                "word": "flag"
+              },
+              "who": "bff",
+              "do": "double-take",
+              "target": "ref"
+            },
+            {
+              "at": {
+                "line": 3
+              },
+              "who": "nova",
+              "do": "turn",
+              "face": "barry"
+            },
+            {
+              "at": {
+                "line": 4
+              },
+              "who": "rust",
+              "do": "run",
+              "to": [
+                -2,
+                -16
+              ]
+            },
+            {
+              "at": {
+                "line": 4,
+                "word": "rust"
+              },
+              "who": "ball",
+              "do": "roll",
+              "to": "rust",
+              "for": 1.6
+            },
+            {
+              "at": {
+                "line": 4,
+                "word": "height"
+              },
+              "who": "rust",
+              "do": "kick"
+            },
+            {
+              "at": {
+                "line": 4,
+                "word": "height"
+              },
+              "who": "ball",
+              "do": "roll",
+              "to": [
+                1.6,
+                0.9,
+                -30.6
+              ],
+              "for": 0.5
+            },
+            {
+              "at": {
+                "line": 4,
+                "word": "height",
+                "offset": 0.1
+              },
+              "who": "keeper",
+              "do": "jump"
+            },
+            {
+              "at": {
+                "line": 4,
+                "word": "height",
+                "offset": 0.1
+              },
+              "who": "keeper",
+              "do": "walk",
+              "to": [
+                -2,
+                -28.4
+              ],
+              "for": 0.35
+            },
+            {
+              "at": {
+                "line": 4,
+                "word": "height",
+                "offset": 0.45
+              },
+              "who": "keeper",
+              "do": "topple",
+              "dir": "side"
+            },
+            {
+              "at": {
+                "line": 5
+              },
+              "who": [
+                "home",
+                "away"
+              ],
+              "do": "cheer",
+              "to": 0.5
+            },
+            {
+              "at": {
+                "line": 5
+              },
+              "who": "barry",
+              "do": "jump"
+            },
+            {
+              "at": {
+                "line": 6
+              },
+              "who": [
+                "home",
+                "away"
+              ],
+              "do": "hush"
+            },
+            {
+              "at": {
+                "line": 6
+              },
+              "who": "rust",
+              "do": "turn",
+              "face": 180
+            },
+            {
+              "at": {
+                "line": 6,
+                "word": "nothing"
+              },
+              "who": "rust",
+              "do": "shrug"
+            },
+            {
+              "at": {
+                "line": 7
+              },
+              "who": "saga",
+              "do": "run",
+              "to": [
+                1,
+                -27
+              ]
+            },
+            {
+              "at": {
+                "line": 7,
+                "word": "adds"
+              },
+              "who": "saga",
+              "do": "carry",
+              "target": "ball"
+            },
+            {
+              "at": {
+                "line": 7,
+                "word": "status"
+              },
+              "who": "saga",
+              "do": "nod"
+            },
+            {
+              "at": {
+                "line": 8
+              },
+              "who": "bff",
+              "do": "slump"
+            },
+            {
+              "at": {
+                "line": 9
+              },
+              "who": "crop",
+              "do": "pop"
+            },
+            {
+              "at": {
+                "line": 9
+              },
+              "who": "crop",
+              "do": "roll",
+              "to": [
+                -14.6,
+                0,
+                -11.4
+              ],
+              "for": 1.4
+            },
+            {
+              "at": {
+                "line": 9,
+                "word": "crop"
+              },
+              "who": "bff",
+              "do": "pump"
+            },
+            {
+              "at": {
+                "line": 10
+              },
+              "who": "ref",
+              "do": "turn",
+              "face": "bff"
+            },
+            {
+              "at": {
+                "line": 10,
+                "word": "off"
+              },
+              "who": "bff",
+              "do": "run",
+              "to": [
+                -3,
+                -22
+              ]
+            },
+            {
+              "at": {
+                "line": 10,
+                "word": "off"
+              },
+              "who": "crop",
+              "do": "roll",
+              "to": "bff",
+              "for": 1.6
+            },
+            {
+              "at": {
+                "line": 11
+              },
+              "who": "bff",
+              "do": "kick"
+            },
+            {
+              "at": {
+                "line": 11
+              },
+              "who": "crop",
+              "do": "roll",
+              "to": [
+                -2,
+                0.5,
+                -30.6
+              ],
+              "for": 0.6
+            },
+            {
+              "at": {
+                "line": 11,
+                "word": "result"
+              },
+              "who": "bff",
+              "do": "slide",
+              "to": [
+                -6,
+                -24
+              ],
+              "for": 0.9
+            },
+            {
+              "at": {
+                "line": 11,
+                "word": "result"
+              },
+              "who": "bff",
+              "do": "kneel"
+            },
+            {
+              "at": {
+                "line": 11,
+                "word": "result"
+              },
+              "who": [
+                "home",
+                "away"
+              ],
+              "do": "cheer",
+              "to": 0.5
+            },
+            {
+              "at": {
+                "line": 11,
+                "word": "route"
+              },
+              "who": "nova",
+              "do": "nod"
+            },
+            {
+              "at": {
+                "line": 5,
+                "offset": 0.1
+              },
+              "who": "nova",
+              "do": "recoil"
+            },
+            {
+              "at": {
+                "line": 5,
+                "word": "strike"
+              },
+              "who": "barry",
+              "do": "cheer"
+            },
+            {
+              "at": {
+                "line": 11,
+                "word": "route"
+              },
+              "who": "bff",
+              "do": "turn",
+              "face": 35
+            }
+          ],
+          "shots": [
+            {
+              "at": 0,
+              "on": "saga",
+              "size": "extreme-wide",
+              "angle": "high",
+              "lens": 24,
+              "move": "crane-down"
+            },
+            {
+              "at": {
+                "line": 0,
+                "word": "pass"
+              },
+              "on": [
+                "barry",
+                "nova"
+              ],
+              "size": "medium",
+              "lens": 45
+            },
+            {
+              "at": {
+                "line": 1
+              },
+              "on": "bff",
+              "size": "wide",
+              "angle": "high",
+              "lens": 30,
+              "move": "push"
+            },
+            {
+              "at": {
+                "line": 2
+              },
+              "on": "ref",
+              "size": "full",
+              "lens": 40,
+              "move": "push"
+            },
+            {
+              "at": {
+                "line": 2,
+                "word": "flag"
+              },
+              "on": "bff",
+              "size": "medium-close",
+              "lens": 75
+            },
+            {
+              "at": {
+                "line": 3
+              },
+              "on": "nova",
+              "size": "medium-close",
+              "side": 25,
+              "lens": 65
+            },
+            {
+              "at": {
+                "line": 4
+              },
+              "on": "rust",
+              "size": "full",
+              "lens": 35,
+              "move": "track"
+            },
+            {
+              "at": {
+                "line": 4,
+                "word": "height"
+              },
+              "on": "keeper",
+              "size": "full",
+              "side": 35,
+              "lens": 32
+            },
+            {
+              "at": {
+                "line": 5
+              },
+              "on": "home",
+              "size": "extreme-wide",
+              "lens": 24,
+              "move": "orbit"
+            },
+            {
+              "at": {
+                "line": 5,
+                "word": "strike"
+              },
+              "on": [
+                "barry",
+                "nova"
+              ],
+              "size": "medium",
+              "lens": 40
+            },
+            {
+              "at": {
+                "line": 6
+              },
+              "on": "rust",
+              "size": "medium",
+              "lens": 55
+            },
+            {
+              "at": {
+                "line": 7
+              },
+              "on": "saga",
+              "size": "full",
+              "lens": 40,
+              "move": "track"
+            },
+            {
+              "at": {
+                "line": 8
+              },
+              "on": "bff",
+              "from": [
+                -12.8,
+                1.9,
+                -8.4
+              ],
+              "size": "medium-close",
+              "lens": 50
+            },
+            {
+              "at": {
+                "line": 9
+              },
+              "on": [
+                "barry",
+                "nova"
+              ],
+              "size": "medium",
+              "side": -20,
+              "lens": 45
+            },
+            {
+              "at": {
+                "line": 10,
+                "word": "off"
+              },
+              "on": "bff",
+              "size": "full",
+              "side": -60,
+              "lens": 28,
+              "move": "track"
+            },
+            {
+              "at": {
+                "line": 11,
+                "word": "result"
+              },
+              "on": "keeper",
+              "size": "wide",
+              "side": -30,
+              "lens": 28
+            },
+            {
+              "at": {
+                "line": 11,
+                "word": "route",
+                "offset": 0.2
+              },
+              "on": "bff",
+              "from": [
+                -1.2,
+                1.1,
+                -17.6
+              ],
+              "size": "full",
+              "lens": 35,
+              "move": "push"
+            }
+          ],
+          "titles": [
+            {
+              "kind": "tag",
+              "at": {
+                "line": 0
+              },
+              "until": {
+                "line": 0,
+                "end": true
+              },
+              "on": "saga",
+              "text": "media-ui saga"
+            },
+            {
+              "kind": "tag",
+              "at": {
+                "line": 1,
+                "word": "Media"
+              },
+              "until": {
+                "line": 1,
+                "end": true,
+                "offset": 0.4
+              },
+              "on": "bff",
+              "text": "Media BFF"
+            },
+            {
+              "kind": "tag",
+              "at": {
+                "line": 4
+              },
+              "until": {
+                "line": 4,
+                "end": true
+              },
+              "on": "rust",
+              "text": "rust-resizer"
+            },
+            {
+              "kind": "tag",
+              "at": {
+                "line": 2
+              },
+              "until": {
+                "line": 2,
+                "end": true,
+                "offset": 0.3
+              },
+              "on": "ref",
+              "text": "resize feature flag"
+            }
+          ]
+        }
+      },
+      "lines": [
+        {
+          "who": "barry",
+          "say": "And the saga has the resize. It looks for the usual pass."
+        },
+        {
+          "who": "barry",
+          "say": "Out wide to the Media BFF, a save with status RESIZED!"
+        },
+        {
+          "who": "barry",
+          "say": "But wait! The referee says the resize feature flag is on!"
+        },
+        {
+          "who": "nova",
+          "say": "So the resize goes to rust-resizer instead."
+        },
+        {
+          "who": "barry",
+          "say": "Here comes rust! It takes the image id, the width and the height!"
+        },
+        {
+          "who": "barry",
+          "say": "GOAL! What a strike!"
+        },
+        {
+          "who": "nova",
+          "say": "It sends back nothing. An empty reply."
+        },
+        {
+          "who": "nova",
+          "say": "The saga adds the image id and the status itself."
+        },
+        {
+          "who": "barry",
+          "say": "Spare a thought for the Media BFF, Nova."
+        },
+        {
+          "who": "nova",
+          "say": "It still does every crop. It is fine."
+        },
+        {
+          "who": "barry",
+          "say": "And if the flag goes off?"
+        },
+        {
+          "who": "nova",
+          "say": "The old play. Same result, different route.",
+          "pause": 0.6
+        }
+      ]
+    },
+    {
+      "type": "card",
+      "text": "Full time.",
+      "sub": "Flag on: rust-resizer. Flag off: Media BFF. Crops: always Media BFF."
+    }
+  ]
 }

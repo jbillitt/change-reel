@@ -181,6 +181,13 @@ export function dress(actor, seed = '', assigned) {
     if (!costumes.includes(k.costume)) throw Error(`Unknown costume "${k.costume}"; use ${costumes.join(', ')}`);
   }
   k.skin ||= pick(SKINS, 1);
+  // A sports kit: a team colour (shirt and socks, white shorts) or each part named, e.g. a keeper.
+  if (k.kit) {
+    const c = typeof k.kit === 'string' ? { shirt: k.kit } : k.kit;
+    if (!c.shirt) throw Error(`${actor.id}: kit needs a shirt colour`);
+    Object.assign(k, { outfit: c.shirt, shorts: c.shorts || '#f4f4f0', socks: c.socks || c.shirt, trousers: k.skin, robe: false, hat: c.hat || 'none', costume: 'shirt',
+      shoes: c.boots || '#141414', hold: k.hold, tie: false });
+  }
   k.outfit ||= k.colour || assigned?.get(actor.id) || pick(OUTFITS, 2);
   k.colour ||= k.outfit;
   k.hair ||= pick(HAIR, 3);
@@ -303,6 +310,10 @@ export function character(b, root, k, pose) {
         return M([0, -.39, 0], [pose(t).feet ? thigh - bend : 0, 0, 0]);
       });
       part(ankle, 'costume', 'lacquer', k.shoes, undefined, undefined, undefined, 0, { costume: 'shoe', simple: k.simple });
+      if (k.shorts) {
+        part(hip, 'lathe', 'cloth', k.shorts, undefined, [min(1, wide) * 1.14, .5, 1.14], undefined, 0, 'thigh');
+        part(knee, 'lathe', 'cloth', k.socks, [0, -.05, 0], [1.08, .86, 1.08], undefined, 0, 'trouser');
+      }
     }
     return 1.95 * s;
   }
@@ -719,7 +730,11 @@ Object.assign(PROPS, {
   skull(b, n, o) { b.part(n, 'sphere', 'enamel', '#ece4cc', [0, .11, 0], [.1, .11, .12]); b.part(n, 'box', 'enamel', '#ece4cc', [0, .03, .04], [.12, .06, .1]); for (const x of [-.04, .04]) b.part(n, 'sphere', 'matte', '#1a1410', [x, .12, .1], [.028, .03, .02]); return .22; },
   cauldron(b, n, o) { b.part(n, 'lathe', 'metal', '#1e1e22', [0, 0, 0], [.7, .8, .7], undefined, 0, [[0, .1], [.7, 0], [1, .35], [.92, .9], [.82, 1], [0, 1]]); b.part(n, 'cylinder', 'matte', o.colour || '#6aff5a', [0, .76, 0], [.6, .02, .6], undefined, t => 2.4 + .6 * sin(t * 3)); b.lamp(n, [0, 1.1, 0], [.6, 2.4, .5], o.power ?? 7, 6); for (let i = 0; i < 5; i++) b.part(n, 'cylinder', 'wood', '#3a2a1a', [.3 * cos(i * 1.3), .06, .3 * sin(i * 1.3)], [.05, .5, .05], [PI / 2, i * 1.3, 0]); return .8; },
   goal(b, n, o) { const w = o.width || 7.3, h = 2.44; for (const x of [-w / 2, w / 2]) b.part(n, 'cylinder', 'enamel', '#f8f8f4', [x, h / 2, 0], [.06, h, .06]); b.part(n, 'cylinder', 'enamel', '#f8f8f4', [0, h, 0], [.06, w, .06], [0, 0, PI / 2]); const net = b.part(n, 'box', 'cloth', '#e8e8e4', [0, h / 2, -1], [w, h, .02]); net.opacity = .15; for (const x of [-w / 2, w / 2]) { const side = b.part(n, 'box', 'cloth', '#e8e8e4', [x, h / 2, -.5], [.02, h, 1]); side.opacity = .15; } return h; },
-  football(b, n, o) { b.part(n, 'sphere', 'enamel', '#f8f8f4', [0, .11, 0], [.11, .11, .11]); for (let i = 0; i < 4; i++) b.part(n, 'sphere', 'matte', '#1a1a1a', [.09 * cos(i * PI / 2), .11 + .05 * (i % 2 ? 1 : -1), .09 * sin(i * PI / 2)], [.035, .035, .035]); return .22; },
+  // Bigger than regulation (16 cm, not 11) so it reads beside stylised players; black patches on white.
+  football(b, n, o) { const r = o.radius ?? .16, k = r / .11; b.part(n, 'sphere', 'enamel', '#f8f8f4', [0, r, 0], [r, r, r]);
+    for (const [x, y, z] of [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1], [.6, .6, .6], [-.6, -.6, .6], [.6, -.6, -.6], [-.6, .6, -.6]]) {
+      const l = Math.hypot(x, y, z); b.part(n, 'sphere', 'matte', '#1a1a1a', [x / l * r * .93, r + y / l * r * .93, z / l * r * .93], [.035 * k, .035 * k, .035 * k]); }
+    return 2 * r; },
   // A raised commentary box: a desk, two seats and two microphones above the touchline.
   'commentary-box'(b, n, o) { b.part(n, 'box', 'wood', '#3a3e46', [0, 1.4, 0], [3.4, 2.8, 2.2]); b.part(n, 'box', 'wood', '#2a2e36', [0, 2.86, .2], [3.4, .12, 1.8]); b.part(n, 'box', 'lacquer', '#1a1c20', [0, 3.3, .9], [3.2, .5, .5]); for (const x of [-.7, .7]) b.part(n, 'cylinder', 'metal', '#c8ccd0', [x, 3.7, .95], [.02, .3, .02]); b.part(n, 'box', 'matte', o.colour || '#2a6ad8', [0, 2.2, 1.11], [3.4, .5, .02], undefined, 1.4); return 2.92; },
   floodlight(b, n, o) { b.part(n, 'cylinder', 'metal', '#8a8e96', [0, 7, 0], [.15, 14, .15]); b.part(n, 'box', 'metal', '#5a5e66', [0, 14.2, 0], [2.4, 1.4, .3], [-.4, 0, 0]); b.part(n, 'box', 'matte', '#fffbe8', [0, 14.2, .17], [2.2, 1.2, .02], [-.4, 0, 0], 6); return 15; },
