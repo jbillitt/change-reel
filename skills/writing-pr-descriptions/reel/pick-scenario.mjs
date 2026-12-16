@@ -12,7 +12,7 @@ import {
   PATTERNS, WORLDS, TELLINGS, GENRES, LOOK_STYLES, SET_MOODS, PLAYS, PLAY_FILM_FOR,
   GENRE_BRIEFS, CAST_ARCHETYPES, EVENT_MECHANICS, COMPOSITIONS, STORYBOARDS, TAG_KEYWORDS,
   EVENT_STAGING, FRAMING_RULES, LOOK_RULES, TWISTS, REGISTERS,
-  COMIC_ENGINES, MUSIC_STYLES_FOR, MUSIC_EMOTION_FOR_EVENT, MUSIC_ARRANGEMENT_FOR, MUSIC_ENDING_FOR, MUSIC_COLOURS_FOR,
+  COMIC_ENGINES, MUSIC_STYLES_FOR, MUSIC_STYLES_FOR_SET, MUSIC_EMOTION_FOR_EVENT, MUSIC_ARRANGEMENT_FOR, MUSIC_ENDING_FOR, MUSIC_COLOURS_FOR,
 } from './scenarios.mjs';
 import { MUSIC_STYLES } from './build-reel.mjs';
 import { VARIANTS } from './variants.mjs';
@@ -183,10 +183,10 @@ const usedLooks = new Set(), usedBoards = new Set(), usedTwists = new Set(), use
 
 // The score for a pitch: a style that suits the pattern (the wildcard reaches outside it), an emotional arc from the
 // event, an arrangement from the composition, an ending from the twist, and a colour voice for the arc's middle.
-function musicCue(role, event, comp, twist) {
-  const suits = patterns.flatMap((p) => MUSIC_STYLES_FOR[p] || []);
+function musicCue(role, event, comp, twist, set) {
+  const suits = [...new Set([...(MUSIC_STYLES_FOR_SET[set] || []), ...patterns.flatMap((p) => MUSIC_STYLES_FOR[p] || [])])];
   const pool = role === 'wildcard' ? MUSIC_STYLES.filter((s) => !suits.includes(s)) : suits.length ? suits : MUSIC_STYLES;
-  const style = choose(pool.map((id) => ({ id })), recentMusic, usedMusic, () => true, (x) => rnd() + (suits.indexOf(x.id) === 0 ? 0.6 : 0)).id;
+  const style = choose(pool.map((id) => ({ id })), recentMusic, usedMusic, () => true, (x) => rnd() + (suits.indexOf(x.id) < 2 ? 0.6 : 0)).id;
   const emotion = MUSIC_EMOTION_FOR_EVENT[event.id] || ['curious', 'warm', 'warm'];
   const colours = MUSIC_COLOURS_FOR[emotion[1]];
   const music = {
@@ -266,7 +266,7 @@ const hand = Array.from({ length: n }, (_, i) => {
     composition: { id: comp.id, label: comp.label, brief: comp.brief },
     twist: { id: twist.id, brief: twist.brief },
     ambient_cue: temporal.ambient,
-    music: musicCue(role, event, comp, twist),
+    music: musicCue(role, event, comp, twist, p.set),
     note: 'or a set from native-sets.mjs that stages this world better',
   };
   c.build = BUILD;

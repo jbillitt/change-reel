@@ -6,7 +6,7 @@ import { MOVES } from './native-play.mjs';
 // Gestures big enough to read in a wide shot; a nod or a talk is not a beat.
 // Doing the job counts as moving: a roofer laying tiles is not a talking head.
 const WORK = new Set(['hammer', 'saw', 'stir', 'sweep', 'dig', 'paint', 'scrub', 'knead', 'lay-tile', 'pour', 'manic', 'type', 'brush', 'pump']);
-const BIG = new Set(['topple', 'fall', 'jump', 'spin', 'drop', 'launch', 'run', 'panic', 'double-take', 'recoil', 'dance', 'cheer',
+const BIG = new Set(['pipe', 'topple', 'fall', 'jump', 'spin', 'drop', 'launch', 'run', 'panic', 'double-take', 'recoil', 'dance', 'cheer',
   'flatten', 'lunge', 'swing', 'kick', 'kneel', 'stagger', 'parry', 'grow', 'shrink', 'rise', 'sink', 'sit', 'stand', 'get-up', 'carry', 'pump', 'bow', 'stomp', 'tremble', 'slump', 'facepalm', 'open', 'vanish', 'pop']);
 const TURNS = new Set(['turn', 'look', 'glance', 'double-take']);
 const words = s => (s || '').split(/\s+/).filter(Boolean).length;
@@ -42,7 +42,7 @@ export function critique(spec, variant) {
         notes.push(`${where(x)}: "${id}" talks to the camera and never turns. Face them to whoever they talk to, or move them.`);
     }
     big += acts.filter(a => BIG.has(a.do)).length;
-    const travels = acts.filter(a => a.do in MOVES).length;
+    const travels = acts.filter(a => a.do in MOVES || a.do === 'pipe').length;
     const spoken = lines.length + (s.lines || []).filter(l => !l.who).length;
     if (spoken >= 2 && travels === 0)
       notes.push(`${where(x)}: nobody crosses the set. Give at least one entrance, exit, chase or walk to a mark.`);

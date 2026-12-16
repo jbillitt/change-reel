@@ -401,6 +401,30 @@ export const SETS = {
     place(b, 'door', [-7.85, 3], { face: 90 }); place(b, 'poster', [-7.9, 2, 0], { face: 90, colour: '#c8822a' });
     return { mood: 'neon', extent: 8, marks: { bar: [0, -1.4], left: [-1.2, -1.2], right: [1.2, -1.2], pool: [5, 3.8] }, obstacles: [[0, -2.6, 3.6, .45], [5, 2, .8, 1.4]] };
   },
+  // A skatepark half-pipe along x: flat bottom 6 m, quarter pipes of radius 3 to the coping at 3 m, decks, a crowd.
+  skatepark(b, o) {
+    const n = b.node(null, M());
+    ground(b, '#8a8a86', 'stone');
+    const W = 6, wood = '#d8b47a';
+    b.part(n, 'box', 'wood', wood, [0, .03, 0], [6, .06, W]);
+    for (const sd of [-1, 1]) {
+      for (let k = 0; k < 14; k++) {
+        const a0 = k / 14 * PI / 2, a1 = (k + 1) / 14 * PI / 2, am = (a0 + a1) / 2;
+        const x = sd * (3 + 3 * sin(am)), y = 3 - 3 * cos(am), len = 3 * (a1 - a0) + .02;
+        b.part(n, 'box', 'wood', k % 2 ? wood : '#d0ac72', [x + sd * .03 * sin(am), y - .03 * cos(am), 0], [len, .06, W], [0, 0, sd * am]);
+      }
+      b.part(n, 'box', 'wood', '#a88a5a', [sd * 6.6, 1.5, 0], [1.2, 3, W]);
+      b.part(n, 'box', 'wood', wood, [sd * 7.2, 3, 0], [2.4, .08, W]);
+      b.part(n, 'cylinder', 'metal', '#d8dce0', [sd * 6.02, 3.03, 0], [.05, W, .05], [PI / 2, 0, 0]);
+      b.part(n, 'box', 'lacquer', sd > 0 ? '#2a8ad8' : '#e83a8a', [sd * 4.6, 1.2, -W / 2], [3.2, 2.4, .06]);
+      b.part(n, 'box', 'metal', '#5a5e64', [sd * 8.2, 3.5, 0], [.04, 1, W]);
+    }
+    for (const [x, c] of [[-6, '#ffd21a'], [-2, '#e83a8a'], [2, '#3ad8a8'], [6, '#2a8ad8']]) b.part(n, 'box', 'matte', c, [x, 2.6, -9], [3.4, 1.4, .1], [0, 0, .08 * x / 6], 1.1);
+    b.part(n, 'box', 'stone', '#6a6a70', [0, 1.6, -9.1], [18, 3.2, .2]);
+    for (const x of [-9, 9]) place(b, 'floodlight', [x, -6]);
+    place(b, 'swarm', [0, -6.4], { figure: 'person', members: 180, layout: 'stands', cols: 45, spacing: .7, face: 0, variation: .9, kit: 'cap' });
+    return { mood: o.mood || 'noon', extent: 12, marks: { left: [-7.2, 3, 2], right: [7.2, 3, 2], flat: [0, 0, 2], deck: [8, 3, -1] }, obstacles: [[0, 0, 8.4, 3.1]] };
+  },
   // A haunted house hall: a grand stair, dust sheets, portraits, guttering candles, cobwebs, a chandelier.
   haunted(b, o) {
     const n = b.node(null, M());

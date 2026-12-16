@@ -753,6 +753,14 @@ export const PROPS = {
     b.part(n, 'box', 'paper', '#f4f0e8', [w / 2 - .3, y0 + h / 2 - .12, .05], [.4, .12, .004]); b.part(n, 'box', 'matte', '#c8102e', [w / 2 - .3, y0 + h / 2 - .12, .053], [.3, .04, .002]);
     return y0 + h / 2;
   },
+  // A BMX: forward is +z. Ride it with a rider's pipe action ("bike": its id).
+  bmx(b, n, o) { const c = o.colour || '#e83a8a';
+    for (const z of [-.48, .48]) { b.part(n, 'torus', 'lacquer', '#1a1a1a', [0, .26, z], [.26, .26, .2], [0, PI / 2, 0]); b.part(n, 'cylinder', 'metal', '#c8ccd2', [0, .26, z], [.03, .06, .03], [0, 0, PI / 2]); }
+    const tube = (a, z0, y0, z1, y1) => b.part(n, 'cylinder', 'lacquer', c, [0, (y0 + y1) / 2, (z0 + z1) / 2], [.025, Math.hypot(z1 - z0, y1 - y0), .025], [Math.atan2(z1 - z0, y1 - y0), 0, 0]);
+    tube(0, -.48, .26, -.02, .3); tube(0, -.02, .3, .38, .62); tube(0, -.48, .26, -.12, .66); tube(0, -.12, .66, .38, .62); tube(0, .48, .26, .38, .62); tube(0, .38, .62, .36, .9);
+    b.part(n, 'cylinder', 'metal', '#2a2a2a', [0, .92, .36], [.02, .56, .02], [0, 0, PI / 2]); b.part(n, 'box', 'cloth', '#1a1a1a', [0, .7, -.14], [.1, .04, .24]);
+    for (const x of [-.1, .1]) b.part(n, 'box', 'lacquer', '#2a2a2a', [x, .3, -.02], [.1, .02, .05]);
+    return 1; },
   keyboard(b, n, o) { b.part(n, 'box', 'lacquer', o.colour || '#1e2026', [0, .015, 0], [.44, .03, .15], [.08, 0, 0]);
     for (let r = 0; r < 4; r++) for (let c = 0; c < 12; c++) b.part(n, 'box', 'enamel', '#3a3e48', [-.195 + c * .0355, .034 + r * .003, -.05 + r * .033], [.03, .012, .028]);
     b.part(n, 'box', 'enamel', '#3a3e48', [0, .036, .085], [.2, .012, .028]); return .05; },

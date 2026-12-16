@@ -175,7 +175,7 @@ test('every staged genre has scene variants whose needs the engine can meet', ()
   const holds = [...readFileSync(new URL('./native-cast.mjs', import.meta.url), 'utf8').matchAll(/case '([a-z-]+)':/g)].map(m => m[1]);
   const kinds = new Set([...Object.keys(PROPS), ...holds, ...Object.keys(KINDS), ...Object.keys(SETS), 'swarm', 'crowd']);
   const actions = new Set([...Object.keys(MOVES), ...Object.keys(GESTURES), 'turn', 'look', 'open', 'pop', 'rise', 'sink', 'topple', 'fall', 'launch',
-    'spin', 'drop', 'sit', 'stand', 'get-up', 'vanish', 'grow', 'shrink', 'flatten', 'cheer', 'double-take', 'glance', 'close', 'on', 'off', 'hush', 'change']);
+    'spin', 'drop', 'sit', 'stand', 'get-up', 'vanish', 'grow', 'shrink', 'flatten', 'cheer', 'double-take', 'glance', 'close', 'on', 'off', 'hush', 'change', 'pipe']);
   for (const id of Object.keys(PLAYS)) {
     assert.ok(VARIANTS[id]?.length, `${id} has variants`);
     for (const v of VARIANTS[id]) {
@@ -210,4 +210,11 @@ test('no prop name is defined twice (a later one silently replaces the first)', 
   const names = [...src.matchAll(/^  '?([a-z][a-z-]*)'?\(b, n, o\)/gm)].map(m => m[1]);
   const twice = names.filter((n, i) => names.indexOf(n) !== i);
   assert.deepEqual(twice, []);
+});
+
+test('every set suggests real music styles, and together the sets reach all of them', async () => {
+  const { MUSIC_STYLES_FOR_SET } = await import('./scenarios.mjs');
+  const { MUSIC_STYLES } = await import('./build-reel.mjs');
+  for (const id of Object.keys(SETS)) assert.ok(MUSIC_STYLES_FOR_SET[id]?.every((x) => MUSIC_STYLES.includes(x)), id);
+  assert.deepEqual([...new Set(Object.values(MUSIC_STYLES_FOR_SET).flat())].sort(), [...MUSIC_STYLES].sort());
 });

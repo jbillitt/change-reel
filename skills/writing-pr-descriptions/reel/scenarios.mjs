@@ -235,6 +235,7 @@ export const GENRES = [
   { id: 'planetary-defence', frame: 'A planetary defence system: track it, decide, intercept, stand down' },
   { id: 'small-town-soap', frame: 'A small-town soap: coffee, pie, long stares and a secret everyone already knows' },
   { id: 'angry-mob', frame: 'An angry mob with torches and pitchforks at the town hall door' },
+  { id: 'bmx', frame: 'Extreme sports: a BMX rider on the half-pipe, airs, a trick, and a wipeout' },
   { id: 'roofing', frame: 'Fitting new roof tiles: from the gutter up, each row overlapping the last' },
   { id: 'shop-encounter', frame: 'An awkward encounter in a corner shop: same aisle, twice, then the till' },
   { id: 'petrol', frame: 'Filling the car at the petrol station, then paying at the kiosk' },
@@ -296,7 +297,7 @@ export const SET_MOODS = {
   ranch: ['golden', 'noon', 'night', 'dusk'], battlefield: ['overcast', 'dusk', 'storm'], lab: ['lab', 'night'], home: ['interior', 'dusk'],
   bar: ['neon', 'noir'], golf: ['noon', 'golden', 'overcast'], highway: ['dusk', 'night', 'noon'], dorm: ['interior'], kitchen: ['office', 'night'],
   factory: ['torch', 'noir', 'night'], tent: ['interior', 'golden'], pitch: ['night', 'noon', 'golden'],
-  newsroom: ['studio'], haunted: ['night', 'noir'], diner: ['dusk', 'night'], townhall: ['night', 'noon'], bunker: ['interior', 'noir'], arcade: ['neon'], gameshow: ['studio'],
+  newsroom: ['studio'], haunted: ['night', 'noir'], skatepark: ['noon', 'dusk'], diner: ['dusk', 'night'], townhall: ['night', 'noon'], bunker: ['interior', 'noir'], arcade: ['neon'], gameshow: ['studio'],
 };
 // Cinematic plays: a set and mood for each genre, and the example film to learn its grammar from.
 // Genres without a set here are not dealt. variants.mjs says what happens in each.
@@ -357,6 +358,7 @@ export const PLAYS = {
   'planetary-defence': { set: 'space', mood: 'space', film: 'space' },
   'small-town-soap': { set: 'diner', mood: 'dusk' },
   'angry-mob': { set: 'townhall', mood: 'night' },
+  bmx: { set: 'skatepark', mood: 'noon' },
   roofing: { set: 'rooftop', mood: 'noon', film: 'nature-documentary' },
   'shop-encounter': { set: 'shop', mood: 'office', film: 'mockumentary' },
   petrol: { set: 'forecourt', mood: 'night', film: 'western' },
@@ -586,6 +588,21 @@ export const MUSIC_STYLES_FOR = {
   permission: ['jazz', 'fighter', 'garage'], refactor: ['lofi', 'jazz', 'deephouse'], deps: ['rocksteady', 'lofi', 'pop'],
   perf: ['arcade', 'techno', 'powermetal'], observe: ['garage', 'techno', 'deephouse'], 'ui-state': ['pop', 'arcade', 'funk'],
   config: ['lofi', 'jazz', 'rocksteady'],
+};
+// The setting steers the score first (a haunted house wants future garage, a skatepark wants power metal); the pattern
+// second. Every style suits some sets, so a run of reels hears all twelve.
+export const MUSIC_STYLES_FOR_SET = {
+  stage: ['pop', 'funk', 'jazz'], office: ['lofi', 'deephouse', 'jazz'], desert: ['rumba', 'rocksteady', 'fighter'], savanna: ['rumba', 'lofi', 'rocksteady'],
+  street: ['garage', 'funk', 'techno'], space: ['garage', 'techno', 'deephouse'], vault: ['garage', 'jazz', 'techno'], castle: ['powermetal', 'fighter', 'rumba'],
+  courtroom: ['jazz', 'garage', 'rocksteady'], city: ['garage', 'deephouse', 'funk'], meadow: ['lofi', 'rumba', 'pop'], interrogation: ['garage', 'jazz', 'techno'],
+  ruin: ['powermetal', 'garage', 'fighter'], bigtop: ['rumba', 'funk', 'arcade'], fairground: ['arcade', 'pop', 'rumba'], rooftop: ['rocksteady', 'lofi', 'funk'],
+  shop: ['lofi', 'rocksteady', 'pop'], forecourt: ['rocksteady', 'funk', 'garage'], bathroom: ['lofi', 'deephouse', 'pop'], photo: ['deephouse', 'pop', 'funk'],
+  catwalk: ['deephouse', 'techno', 'garage'], ranch: ['rocksteady', 'rumba', 'fighter'], battlefield: ['powermetal', 'fighter', 'techno'], lab: ['garage', 'arcade', 'deephouse'],
+  home: ['lofi', 'jazz', 'rocksteady'], bar: ['rocksteady', 'jazz', 'deephouse'], skatepark: ['powermetal', 'fighter', 'techno'], haunted: ['garage', 'lofi', 'jazz'],
+  diner: ['jazz', 'garage', 'rocksteady'], townhall: ['powermetal', 'rumba', 'fighter'], newsroom: ['techno', 'funk', 'deephouse'], bunker: ['garage', 'techno', 'powermetal'],
+  arcade: ['arcade', 'techno', 'fighter'], gameshow: ['pop', 'arcade', 'funk'], golf: ['jazz', 'lofi', 'rumba'], highway: ['rocksteady', 'garage', 'powermetal'],
+  dorm: ['lofi', 'pop', 'deephouse'], kitchen: ['funk', 'rumba', 'jazz'], factory: ['techno', 'powermetal', 'funk'], pitch: ['powermetal', 'pop', 'fighter'],
+  tent: ['rumba', 'lofi', 'garage'], outpost: ['garage', 'deephouse', 'techno'],
 };
 export const MUSIC_EMOTION_FOR_EVENT = {
   'exponential-pileup': ['playful', 'tense', 'triumphant'], 'lights-reveal': ['curious', 'tense', 'warm'],

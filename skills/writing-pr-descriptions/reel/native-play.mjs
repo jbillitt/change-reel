@@ -287,12 +287,14 @@ export function play(sc, clock) {
   }
   const angleTo = (from, to) => atan2(to[0] - from[0], to[2] - from[2]);
 
+  const rides = new Map();
   function compile(e) {
     const s = e.spec, start = s.at ? (s.at.length === 3 ? s.at.slice() : [s.at[0], 0, s.at[1]]) : [0, 0, 0];
     let pos = start, face = rad(s.face || 0);
     e.start = start; e.face0 = face;
     e.speech = (sc.lines || []).filter(l => l.who === e.id).map(l => speechTrack(l, sc.vstart));
-    e.segs = []; e.turns = []; e.keys = { scale: [], y: [], fall: [], roll: [], hinge: [], glow: [], power: [], sit: [], spin: [], squash: [], bob: [] }; e.gestures = []; e.looks = []; e.carries = []; e.changes = [];
+    const ride = rides.get(e.id); e.orient = ride?.orient || e.orient || [];
+    e.segs = ride?.segs || []; e.turns = []; e.keys = { scale: [], y: [], fall: [], roll: [], hinge: [], glow: [], power: [], sit: [], spin: [], squash: [], bob: [] }; e.gestures = []; e.looks = []; e.carries = []; e.changes = [];
     const key = (ch, at, to, dur, ease = 'smooth') => e.keys[ch].push({ at, to, dur, ease });
     if (e.appearAt != null) {
       key('scale', -1, 0, 0);
@@ -353,6 +355,59 @@ export function play(sc, clock) {
       else if (d === 'ignite' || d === 'on') key('power', a.at, a.to ?? 1, a.for ?? .3);
       else if (d === 'off') key('power', a.at, 0, a.for ?? .2);
       else if (d === 'spin') key('spin', a.at, (e.keys.spin.at(-1)?.to || 0) + 2 * PI * (a.turns ?? 1), a.for ?? 1, a.ease || 'smooth');
+      else if (d === 'pipe') {
+        // A half-pipe run along x (the skatepark set): passes from coping to coping, an air at each lip, an
+        // optional trick, and an optional wipeout that throws the rider (and the bike) down onto the flat.
+        const P0 = { flat: 3, r: 3, top: 3 }, A = P0.flat + P0.r, z = a.lane ?? pos[2];
+        const prof = x => { const d = abs(x) - P0.flat; return d <= 0 ? [0, 0] : [P0.r - sqrt(max(0, P0.r ** 2 - d * d)), Math.sign(x) * Math.asin(min(1, d / P0.r))]; };
+        const T = (a.until != null ? a.until : a.at + (a.for ?? 8)) - a.at, n = a.passes ?? 4, air = a.air ?? 1.2;
+        const tp = T / (n * 1.45 + (a.wipeout ? 1.2 : 0)), ta = tp * .45;
+        if (a.bike && !entities.get(a.bike)) throw Error(`play.action: ${e.id} pipe: no bike "${a.bike}"`);
+        const bk = a.bike && entities.get(a.bike);
+        if (bk && !rides.has(bk.id)) rides.set(bk.id, bk.segs ? { segs: bk.segs, orient: bk.orient ||= [] } : { segs: [], orient: [] });
+        const bike = bk && rides.get(bk.id), riders = [e, ...(bike ? [bike] : [])];
+        let t = a.at, dir = 1;
+        for (let i = 0; i < n; i++) {
+          const d0 = dir, t0 = t;
+          for (const r of riders) {
+            const lift = r === e ? .3 : 0;
+            r.segs.push({ t0, t1: t0 + tp, curve: u => { const x = -d0 * A * cos(PI * u), [y, rl] = prof(x); return [x - lift * sin(rl), y + lift * cos(rl), z]; } });
+            r.orient.push({ t0, t1: t0 + tp, fn: u => { const x = -d0 * A * cos(PI * u); return { yaw: d0 * PI / 2, roll: prof(x)[1] }; } });
+          }
+          t += tp;
+          const last = i === n - 1, end = d0 * A, spin = a.trick === 'spin' && i === (a.trickOn ?? n - 2) ? 2 * PI : 0;
+          if (last && a.wipeout) break;
+          if (!last) {
+            const t1 = t;
+            for (const r of riders) {
+              const lift = r === e ? .3 : 0;
+              r.segs.push({ t0: t1, t1: t1 + ta, curve: u => [end + d0 * .05 - d0 * lift, P0.top + air * 4 * u * (1 - u), z] });
+              r.orient.push({ t0: t1, t1: t1 + ta, fn: u => ({ yaw: d0 * PI / 2 - d0 * (PI + spin) * smooth(u), roll: d0 * PI / 2 }) });
+            }
+            t += ta; dir = -dir;
+          }
+        }
+        if (a.wipeout) {
+          // The lip goes wrong: thrown off at the top, tumbling down the wall, two bounces, a slide, and lying still.
+          const end = dir * A, t1 = t, fly = tp * 1.2, land = -dir * 2.2;
+          const tumble = (to, hops, turns, rest) => u => {
+            const k = min(1, u / .62), b = u < .62 ? 0 : (u - .62) / .38;
+            const x = u < .62 ? end + (to - end) * k : to - dir * 1.4 * b;
+            const y = u < .62 ? P0.top * (1 - k * k) + 2.2 * air * k * (1 - k) : hops * abs(sin(PI * b * 2)) * (1 - b) * .45;
+            return [x, max(y, prof(x)[0]), z];
+          };
+          e.segs.push({ t0: t1, t1: t1 + fly, curve: tumble(land, 1, 0) });
+          e.orient.push({ t0: t1, t1: t1 + fly, rest: true, fn: u => ({ yaw: dir * PI / 2, roll: dir * PI / 2 * (1 - min(1, u * 1.5)), fall: u < .8 ? -u * 3.4 * PI : -PI / 2 - (1 - u) * .4 }) });
+          e.gestures.push({ at: t1, do: 'flail', until: t1 + fly * .78, end: t1 + fly * .78 }, { at: t1 + fly * .78, do: 'sprawl', end: Infinity, hold: true });
+          if (bike) {
+            bike.segs.push({ t0: t1, t1: t1 + fly * .9, curve: tumble(-dir * .8, 1.4, 0) });
+            bike.orient.push({ t0: t1, t1: t1 + fly * .9, rest: true, fn: u => ({ yaw: dir * PI / 2 + u * 5, roll: dir * PI / 2 * (1 - u) + u * PI / 2 }) });
+          }
+          t += fly;
+        }
+        e.gestures.push({ at: a.at, do: 'ride', until: a.wipeout ? t - tp * 1.2 : t, end: a.wipeout ? t - tp * 1.2 : t });
+        pos = positionAt(e, t + 1e-3); 
+      }
       else if (d === 'change') {
         if (!e.spec.looks?.[a.look] && a.look !== null) throw Error(`play.action: ${e.id} change: no look "${a.look}" in its looks (${Object.keys(e.spec.looks || {}).join(', ') || 'none'})`);
         e.changes.push({ at: a.at, look: a.look });
@@ -440,6 +495,7 @@ export function play(sc, clock) {
     let p = e.start;
     for (const s of e.segs) {
       if (s.t0 > t) break;
+      if (s.curve) { p = s.curve(clamp((t - s.t0) / max(1e-6, s.t1 - s.t0))); continue; }
       const u = s.t1 === s.t0 ? 1 : (EASE[s.ease] || EASE.stride)((t - s.t0) / (s.t1 - s.t0));
       p = mixv(s.from, s.to, u);
     }
@@ -466,6 +522,10 @@ export function play(sc, clock) {
       fall: keyed(e.keys.fall, t, 0), roll: keyed(e.keys.roll, t, 0), hinge: keyed(e.keys.hinge, t, 0), glow: keyed(e.keys.glow, t, 0),
       power: keyed(e.keys.power, t, e.spec.power ?? 0), spin: keyed(e.keys.spin, t, 0), jitter: [0, 0, 0] };
     s.pos = add(s.pos, [0, keyed(e.keys.y, t, 0), 0]);
+    // Scripted orientation (a half-pipe run, a wipeout): roll pitches a rider along x, yaw replaces facing.
+    for (const o of e.orient || []) if (t >= o.t0 && t < o.t1) { const r = o.fn((t - o.t0) / (o.t1 - o.t0), t); if (r.yaw != null) s.face = r.yaw; s.roll += r.roll || 0; s.fall += r.fall || 0; }
+    const last = (e.orient || []).findLast(o => t >= o.t1);
+    if (last?.rest && !(e.orient || []).some(o => t >= o.t0 && t < o.t1)) { const r = last.fn(1, t); if (r.yaw != null) s.face = r.yaw; s.roll += r.roll || 0; s.fall += r.fall || 0; }
     const lift = !e.isActor && carrierOf(e, t);
     // Once let go, a prop rests where it left the hands (at its own height); a hand-off starts from the last hands.
     const prev = !e.isActor && lastCarry(e, lift ? lift.at : t);
@@ -1121,6 +1181,12 @@ export const GESTURES = {
   pour: { dur: 2, bend: [.4, .5], pose: (s, u, e) => { s.armR = mixv(s.armR, [1.25, .1, -.8 * e], e); s.head[1] += .2 * e; } },
   // Manic conspiracy energy: jittering, eyes wide, jabbing at the board, words tumbling out.
   manic: { dur: 3, attack: .05, pose: (s, u, e) => { s.jitter[0] += .012 * e * osc(u, 7); s.jitter[2] += .01 * e * osc(u, 5.5); s.surprise = max(s.surprise, .8 * e); s.armR = mixv(s.armR, [1.6 + .25 * max(0, osc(u, 2.4)), .2 + .3 * osc(u, .7), 0], e); s.armL = mixv(s.armL, [.4 + .5 * abs(osc(u, 1.3)), -.6, 0], e); s.head[0] += .15 * e * osc(u, 1.9); s.lean += .1 * e * osc(u, 1.1); } },
+  // On a bike: crouched over the bars, knees bent on the pedals.
+  ride: { dur: 3, bend: [.7, .7], pose: (s, u, e) => { s.crouch += .22 * e; s.lean += .3 * e; s.legL += .9 * e; s.kneeL += 1.3 * e; s.legR += .5 * e; s.kneeR += 1.1 * e; s.armL = mixv(s.armL, [1.05, -.1, 0], e); s.armR = mixv(s.armR, [1.05, -.1, 0], e); } },
+  // A ragdoll tumble: every limb thrown about, nothing under control.
+  flail: { dur: 1.5, attack: .02, pose: (s, u, e) => { s.armL = mixv(s.armL, [1.6 * osc(u, 2.3), 1.2 + .8 * osc(u, 1.7), 0], e); s.armR = mixv(s.armR, [-1.4 * osc(u, 2.1), 1.3 + .7 * osc(u + .3, 1.9), 0], e); s.legL += 1.1 * e * osc(u, 2.6); s.legR -= 1.0 * e * osc(u + .2, 2.4); s.kneeL += .8 * e * abs(osc(u, 3)); s.kneeR += .9 * e * abs(osc(u, 2.7)); s.head[0] += .4 * e * osc(u, 3.1); s.surprise = e; } },
+  // Lying where they landed: arms and legs splayed, one knee up.
+  sprawl: { dur: 3, attack: .25, pose: (s, u, e) => { s.armL = mixv(s.armL, [.2, 1.5, 0], e); s.armR = mixv(s.armR, [-.1, 1.2, 0], e); s.legL -= .3 * e; s.legR += .5 * e; s.kneeR += .9 * e; s.head[2] += .3 * e; s.blink = max(s.blink, .7 * e); } },
   'lean-in': { dur: 1.5, pose: (s, u, e) => { s.lean += .22 * e; s.head[1] += .05 * e; } },
   recoil: { dur: .9, attack: .06, pose: (s, u, e) => { s.lean -= .3 * e; s.head[1] -= .2 * e; s.armL = mixv(s.armL, [.6, .5, 0], e); s.armR = mixv(s.armR, [.6, .5, 0], e); } },
   peek: { dur: 1.5, pose: (s, u, e) => { s.sway += .35 * e; s.head[2] -= .2 * e; } },
