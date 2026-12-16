@@ -641,6 +641,15 @@ function held(b, hand, what, k) {
     case 'sword': part(h, 'cylinder', 'cloth', '#3a2618', [0, 0, .01], [.017, .15, .017], [PI / 2, 0, 0]); part(h, 'sphere', 'metal', '#c9a24a', [0, 0, -.08], [.03, .03, .03]);
       part(h, 'box', 'metal', '#c9a24a', [0, 0, .1], [.2, .03, .035]); part(h, 'box', 'metal', '#dfe4ea', [0, 0, .53], [.05, .011, .82]);
       part(h, 'box', 'metal', '#b8bec6', [0, .006, .53], [.012, .004, .78]); part(h, 'box', 'metal', '#dfe4ea', [0, 0, .94], [.0354, .011, .0354], [0, PI / 4, 0]); break;
+    case 'hammer': part(h, 'cylinder', 'wood', '#a07a4a', [0, .1, 0], [.02, .32, .02]); part(h, 'box', 'metal', '#5a5e64', [0, .27, .03], [.05, .05, .14]); break;
+    case 'saw': part(h, 'box', 'wood', '#c8622a', [0, 0, 0], [.04, .1, .1]); part(h, 'box', 'metal', '#c8ccd2', [0, -.02, .32], [.005, .12, .55]); break;
+    case 'spade': part(h, 'cylinder', 'wood', '#a07a4a', [0, -.35, 0], [.02, 1.1, .02]); part(h, 'box', 'metal', '#6a6e74', [0, -.95, 0], [.2, .26, .02]); break;
+    case 'broom': part(h, 'cylinder', 'wood', '#c8a060', [0, -.4, 0], [.018, 1.3, .018]); part(h, 'box', 'cloth', '#d8b048', [0, -1.08, 0], [.28, .14, .08]); break;
+    case 'roller': part(h, 'cylinder', 'lacquer', '#2a2a2a', [0, .1, 0], [.02, .3, .02]); part(h, 'cylinder', 'cloth', k.accent || '#f4f0e8', [0, .3, .06], [.05, .24, .05], [0, 0, PI / 2]); break;
+    case 'whisk': part(h, 'cylinder', 'metal', '#c8ccd2', [0, .05, 0], [.015, .14, .015]); part(h, 'sphere', 'metal', '#c8ccd2', [0, .2, 0], [.04, .1, .04]); break;
+    case 'watering-can': part(h, 'cylinder', 'metal', '#4a8a5a', [0, -.15, .05], [.1, .2, .1]); part(h, 'cylinder', 'metal', '#4a8a5a', [0, -.05, .22], [.015, .3, .015], [1, 0, 0]); break;
+    case 'cloth': part(h, 'box', 'cloth', '#e8e0c8', [0, -.04, .05], [.14, .03, .18]); break;
+    case 'tile': part(h, 'box', 'stone', '#8a3a2a', [0, -.02, .1], [.22, .015, .3]); break;
     case 'pitchfork': part(h, 'cylinder', 'wood', '#6a4a2a', [0, .25, 0], [.02, 1.5, .02]); part(h, 'box', 'metal', '#8a8e94', [0, .98, 0], [.2, .025, .025]);
       for (const x of [-.09, 0, .09]) part(h, 'cylinder', 'metal', '#8a8e94', [x, 1.1, 0], [.008, .24, .008]); break;
     case 'pint': part(h, 'lathe', 'glass', '#d89a2a', [0, -.1, .05], [.045, .16, .045], undefined, 0, [[0, 0], [.85, 0], [1, 1], [0, 1]]); part(h, 'cylinder', 'cloth', '#f8f4e8', [0, .07, .05], [.046, .02, .046]); break;
@@ -714,6 +723,28 @@ export const PROPS = {
     const c = ['#e86a9a', '#c8282a', '#f4d8c0', '#3a2a1e'];
     for (let i = 0; i < 4; i++) b.part(n, 'cylinder', 'lacquer', c[i], [-.45 + i * .14, .86, .05], [.025, .1 + (i % 2) * .06, .025]);
     b.part(n, 'cylinder', 'wood', '#3a2a1e', [.35, .9, .1], [.02, .16, .02]); b.part(n, 'sphere', 'cloth', '#e8c8a8', [.35, .99, .1], [.03, .04, .03]); return 2.1; },
+  // A cork board crammed with photos, clippings and sticky notes, pinned and strung together with red string.
+  'conspiracy-board'(b, n, o) {
+    const w = o.width || 3, h = 1.8, y0 = 1.5; let seed = o.seed || 7; const r = () => ((seed = Math.imul(seed ^ (seed >>> 15), 2246822507) ^ Math.imul(seed ^ (seed >>> 13), 3266489909) + 1) >>> 0) / 4294967296;
+    b.part(n, 'box', 'wood', '#5a3a22', [0, y0, 0], [w + .12, h + .12, .05]); b.part(n, 'box', 'cloth', '#b8885a', [0, y0, .03], [w, h, .02]);
+    const pins = [];
+    for (let i = 0; i < 22; i++) {
+      const x = (r() - .5) * (w - .4), y = y0 + (r() - .5) * (h - .35), kind = r();
+      const [pw, ph, col] = kind < .4 ? [.26, .2, '#e8e4dc'] : kind < .7 ? [.14, .14, ['#f4e04a', '#f49ac8', '#8ad8f4'][i % 3]] : [.22, .28, '#f0ead8'];
+      b.part(n, 'box', 'paper', col, [x, y, .045], [pw, ph, .004], [0, 0, (r() - .5) * .3]);
+      if (kind < .4) b.part(n, 'box', 'matte', ['#5a6a8a', '#8a5a4a', '#4a6a4a'][i % 3], [x, y + .02, .048], [pw * .8, ph * .6, .002]);
+      else if (kind >= .7) for (let l = 0; l < 4; l++) b.part(n, 'box', 'matte', '#5a5a5a', [x, y + .08 - l * .05, .048], [pw * .75, .008, .002]);
+      b.part(n, 'sphere', 'enamel', '#d8282a', [x, y + ph / 2 - .03, .06], [.018, .018, .018]);
+      pins.push([x, y + ph / 2 - .03]);
+    }
+    for (let i = 0; i < 30; i++) {
+      const a = pins[Math.floor(r() * pins.length)], c = pins[Math.floor(r() * pins.length)], dx = c[0] - a[0], dy = c[1] - a[1], L = Math.hypot(dx, dy);
+      if (L < .2) continue;
+      b.part(n, 'box', 'cloth', '#e0141e', [(a[0] + c[0]) / 2, (a[1] + c[1]) / 2, .065], [L, .01, .004], [0, 0, Math.atan2(dy, dx)]);
+    }
+    b.part(n, 'box', 'paper', '#f4f0e8', [w / 2 - .3, y0 + h / 2 - .12, .05], [.4, .12, .004]); b.part(n, 'box', 'matte', '#c8102e', [w / 2 - .3, y0 + h / 2 - .12, .053], [.3, .04, .002]);
+    return y0 + h / 2;
+  },
   keyboard(b, n, o) { b.part(n, 'box', 'lacquer', o.colour || '#1e2026', [0, .015, 0], [.44, .03, .15], [.08, 0, 0]);
     for (let r = 0; r < 4; r++) for (let c = 0; c < 12; c++) b.part(n, 'box', 'enamel', '#3a3e48', [-.195 + c * .0355, .034 + r * .003, -.05 + r * .033], [.03, .012, .028]);
     b.part(n, 'box', 'enamel', '#3a3e48', [0, .036, .085], [.2, .012, .028]); return .05; },

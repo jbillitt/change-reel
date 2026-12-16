@@ -401,6 +401,65 @@ export const SETS = {
     place(b, 'door', [-7.85, 3], { face: 90 }); place(b, 'poster', [-7.9, 2, 0], { face: 90, colour: '#c8822a' });
     return { mood: 'neon', extent: 8, marks: { bar: [0, -1.4], left: [-1.2, -1.2], right: [1.2, -1.2], pool: [5, 3.8] }, obstacles: [[0, -2.6, 3.6, .45], [5, 2, .8, 1.4]] };
   },
+  // A haunted house hall: a grand stair, dust sheets, portraits, guttering candles, cobwebs, a chandelier.
+  haunted(b, o) {
+    const n = b.node(null, M());
+    room(b, n, { floor: '#2a2018', wall: '#3a3040', width: 16, depth: 12, material: 'wood', height: 5, deep: true });
+    for (let i = 0; i < 10; i++) b.part(n, 'box', 'wood', '#3a2a20', [4.2, .12 + i * .25, -5.6 + i * .32], [2.4, .25, .4]);
+    b.part(n, 'box', 'wood', '#2a1c14', [3, 1.8, -3.6], [.08, 1, 3.4], [-.66, 0, 0]);
+    for (const [x, c] of [[-5, '#7a4a3a'], [-2.6, '#3a5a4a'], [0, '#5a3a5a']]) {
+      b.part(n, 'box', 'metal', '#b8922a', [x, 2.6, -5.88], [1.1, 1.4, .06]); b.part(n, 'box', 'matte', c, [x, 2.6, -5.84], [.9, 1.2, .02]);
+      b.part(n, 'sphere', 'matte', '#e8d8b8', [x, 2.75, -5.82], [.18, .22, .02]);
+      for (const dx of [-.06, .06]) b.part(n, 'sphere', 'matte', '#ffe8a8', [x + dx, 2.8, -5.8], [.025, .015, .01], undefined, t => 1.2 + 1.2 * (sin(t * .7 + x) > .6));
+    }
+    for (const [x, z] of [[-6, -1], [-3.4, 2.2]]) { b.part(n, 'box', 'cloth', '#d8d4cc', [x, .5, z], [1.8, 1, .9]); b.part(n, 'sphere', 'cloth', '#d8d4cc', [x, 1, z], [.9, .18, .45]); }
+    b.part(n, 'box', 'wood', '#2a1c14', [6.9, 1.1, 2.6], [.6, 2.2, .5]); place(b, 'clock', [6.6, 1.7, 2.6], { face: -90, scale: .35, time: t => 3 + t * .02 });
+    for (const [x, z] of [[-1.6, -5.4], [1.6, -5.4], [-7.6, 2], [-7.6, -3]]) {
+      b.part(n, 'cylinder', 'metal', '#8a7a4a', [x, 1, z], [.03, 2, .03]);
+      for (const dx of [-.15, 0, .15]) { b.part(n, 'cylinder', 'enamel', '#f4ecd8', [x + dx, 2.08, z], [.025, .14, .025]); b.part(n, 'sphere', 'matte', '#ffb347', [x + dx, 2.2, z], [.025, .05, .025], undefined, t => 2.4 + .8 * sin(t * 17 + dx * 40 + x)); }
+    }
+    const ch = b.node(n, t => M([0, 4.1, 0], [0, 0, .04 * sin(t * .9)]));
+    b.part(ch, 'cylinder', 'metal', '#2a2a2a', [0, .5, 0], [.01, 1, .01]); b.part(ch, 'torus', 'metal', '#8a7a4a', [0, 0, 0], [.7, .2, .7]);
+    for (let i = 0; i < 8; i++) b.part(ch, 'sphere', 'matte', '#ffb347', [.7 * cos(i * PI / 4), .1, .7 * sin(i * PI / 4)], [.03, .05, .03], undefined, 2);
+    for (const [x, y, z, r] of [[-7.7, 4.6, -5.7, .8], [7.7, 4.6, -5.7, -.8], [-7.7, 4.6, 5, .8]]) for (let i = 0; i < 4; i++) b.part(n, 'box', 'matte', '#c8c8c0', [x - Math.sign(r) * i * .12, y - i * .12, z], [.01, .9 - i * .15, .01], [0, 0, r + i * .3]);
+    place(b, 'door', [-7.85, 3.6], { face: 90, width: 1.6, height: 2.8 });
+    return { mood: o.mood || 'night', extent: 9, marks: { hall: [0, 1], stair: [4.2, -2.6], portraits: [-2.6, -4.6], door: [-6.8, 3.6] }, obstacles: [[-6, -1, .9, .45], [-3.4, 2.2, .9, .45], [4.2, -4, 1.2, 1.8]] };
+  },
+  // A small-town diner at dusk: booths, a counter with pie and coffee, blinds, a jukebox, and red curtains in the back room.
+  diner(b, o) {
+    const n = b.node(null, M());
+    room(b, n, { floor: '#1a1414', wall: '#6a4a32', width: 16, depth: 12, material: 'wood', deep: true });
+    for (let i = 0; i < 16; i++) for (let j = 0; j < 10; j++) if ((i + j) % 2) b.part(n, 'box', 'enamel', '#e8e0d0', [-7.5 + i, .004, -5.5 + j], [1, .006, 1]);
+    place(b, 'counter', [-2, -3], { width: 6, till: false, colour: '#8a2a2a' });
+    for (let i = 0; i < 5; i++) place(b, 'stool', [-4.4 + i * 1.2, -2], { colour: '#b82a2a' });
+    place(b, 'cake', [-3.6, 1.05, -3], { icing: '#7a2a3a', colour: '#d8a060' }); place(b, 'mug', [-1, 1.05, -2.8]); place(b, 'mug', [.4, 1.05, -2.8]);
+    for (const z of [-1, 1.8]) { b.part(n, 'box', 'enamel', '#e8e0d0', [6.2, .75, z], [1.6, .05, .9]); for (const dz of [-.75, .75]) b.part(n, 'box', 'lacquer', '#b82a2a', [6.2, .5, z + dz], [1.8, 1, .35]); place(b, 'mug', [6, .78, z]); }
+    for (let i = 0; i < 9; i++) b.part(n, 'box', 'paper', '#e8d8b0', [7.88, 1.2 + i * .14, 0], [.02, .05, 3.2], undefined, .9);
+    b.part(n, 'box', 'lacquer', '#c8622a', [-7.4, .9, 1], [.7, 1.8, 1], undefined); b.part(n, 'cylinder', 'matte', '#ffd27a', [-7.05, 1.4, 1], [.3, .02, .3], [0, 0, PI / 2], t => 1.4 + .4 * sin(t * 3));
+    for (let i = 0; i < 14; i++) b.part(n, 'box', 'cloth', i % 2 ? '#8a0a14' : '#a0141e', [1.4 + i * .45, 1.8, -5.75], [.45, 3.6, .14 + .08 * (i % 3)]);
+    for (const x of [-2, 2]) place(b, 'hanging-lamp', [x, -2.8], { height: 2.5, power: 7, colour: '#4a2a1a' });
+    place(b, 'door', [7.85, 3.8], { face: -90 });
+    return { mood: o.mood || 'dusk', extent: 8, marks: { counter: [-2, -1.6], booth: [5.2, .4], curtains: [4.4, -4.6], door: [6.8, 3.8] }, obstacles: [[-2, -3, 3.1, .45], [6.2, -1, 1, .9], [6.2, 1.8, 1, .9]] };
+  },
+  // The town hall steps at night: columns, a big double door, a clock, lamps, cobbles: room for a mob.
+  townhall(b, o) {
+    const n = b.node(null, M());
+    ground(b, '#4a4640', 'stone');
+    for (let i = 0; i < 18; i++) for (let j = 0; j < 8; j++) b.part(n, 'box', 'stone', (i + j) % 3 ? '#57524a' : '#4e4a44', [-12 + i * 1.4, .004, -2 + j * 1.4], [1.3, .008, 1.3]);
+    b.part(n, 'box', 'stone', '#b8b0a0', [0, 3.5, -9], [16, 7, 4]); b.part(n, 'box', 'stone', '#a8a090', [0, 7.6, -8.4], [17, 1.2, 4.6]);
+    b.part(n, 'box', 'stone', '#a8a090', [0, 9, -8], [10, 1.8, .4]);
+    for (let i = 0; i < 4; i++) b.part(n, 'box', 'stone', '#c8c0b0', [0, .15 + i * .3, -6.6 + i * -.3], [12, .3, 1.2]);
+    for (const x of [-5, -3, 3, 5]) place(b, 'pillar', [x, 1.2, -5.9], { height: 5.2, colour: '#d8d0c0' });
+    place(b, 'door', [-.6, 1.2, -6.95], { width: 1.2, height: 3 }); place(b, 'door', [.6, 1.2, -6.95], { width: 1.2, height: 3 });
+    place(b, 'clock', [0, 8.9, -7.75], { scale: 1.2, time: t => 11.9 + t * .01 });
+    // A balcony over the door for proclamations: stand on it with "at": [0, 3.4, -6.4].
+    b.part(n, 'box', 'stone', '#c8c0b0', [0, 3.3, -6.4], [4.2, .2, 1.4]);
+    b.part(n, 'box', 'stone', '#d8d0c0', [0, 3.85, -5.75], [4.2, .08, .1]); for (let i = 0; i < 13; i++) b.part(n, 'cylinder', 'stone', '#d8d0c0', [-2 + i / 3, 3.6, -5.75], [.05, .45, .05]);
+    b.part(n, 'box', 'cloth', '#8a1420', [0, 2.75, -5.68], [2.4, 1, .02]); b.part(n, 'box', 'cloth', '#e8c23a', [0, 2.75, -5.66], [.5, .5, .02], [0, 0, PI / 4]);
+    for (const x of [-7, 7]) place(b, 'streetlamp', [x, -3]);
+    for (let i = 0; i < 4; i++) b.part(n, 'box', 'matte', '#ffd27a', [-4.8 + i * 3.2, 4.6, -6.99], [.8, 1.2, .02], undefined, 1.2);
+    return { mood: o.mood || 'night', extent: 12, marks: { steps: [0, -5.2], door: [0, -6.4], square: [0, 2], balcony: [0, 3.4, -6.4] }, obstacles: [[0, -9, 8, 2.2]] };
+  },
   // A broadcast news studio: the anchor desk, a wall of screens behind it, lights and studio cameras.
   newsroom(b, o) {
     const n = b.node(null, M());

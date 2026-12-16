@@ -1107,6 +1107,20 @@ export const GESTURES = {
   salute: { dur: 1.4, pose: (s, u, e) => { s.armR = mixv(s.armR, [2.4, -.95, 0], e); } },
   'scratch-head': { dur: 1.6, pose: (s, u, e) => { s.armR = mixv(s.armR, [2.6 + .1 * osc(u, 4), -.2, 0], e); s.head[2] += .14 * e; } },
   sigh: { dur: 1.4, pose: (s, u, e) => { const k = e * sin(clamp(u / 1.2) * PI); s.bob -= .03 * k; s.head[1] += .18 * k; s.armL = mixv(s.armL, [0, .02, 0], k); s.armR = mixv(s.armR, [0, .02, 0], k); } },
+  // Work loops: give `until` (a line's end or later) and the job carries on under the dialogue.
+  hammer: { dur: 3, bend: [.9, 1.2], pose: (s, u, e) => { const k = max(0, osc(u, 1.6)); s.armR = mixv(s.armR, [1.3 + .9 * k, .1, 0], e); s.armL = mixv(s.armL, [.9, -.2, 0], e); s.lean += .25 * e; s.head[1] += .3 * e; } },
+  saw: { dur: 3, bend: [.6, 1.1], pose: (s, u, e) => { const k = osc(u, 1.3); s.armR = mixv(s.armR, [.9 + .35 * k, .1, 0], e); s.elbowR += .4 * k * e; s.lean += .3 * e; s.head[1] += .25 * e; } },
+  stir: { dur: 3, bend: [.4, 1.3], pose: (s, u, e) => { s.armR = mixv(s.armR, [.95 + .12 * osc(u, 1.1), .15 + .15 * osc(u + .25, 1.1), 0], e); s.armL = mixv(s.armL, [.7, -.2, 0], e); s.head[1] += .22 * e; } },
+  sweep: { dur: 3, bend: [.6, .6], pose: (s, u, e) => { const k = osc(u, .8); s.armL = mixv(s.armL, [.7 + .2 * k, -.1, 0], e); s.armR = mixv(s.armR, [.5 + .25 * k, .1, 0], e); s.twist += .2 * k * e; s.lean += .15 * e; } },
+  dig: { dur: 3, bend: [.5, .8], pose: (s, u, e) => { const k = max(0, osc(u, .7)); s.lean += (.2 + .35 * k) * e; s.crouch += .1 * k * e; s.armR = mixv(s.armR, [.6 + .5 * k, .1, 0], e); s.armL = mixv(s.armL, [.8 + .3 * k, -.1, 0], e); } },
+  paint: { dur: 3, bend: [.3, .5], pose: (s, u, e) => { s.armR = mixv(s.armR, [1.5 + .45 * osc(u, .9), .15, 0], e); s.head[1] -= .1 * e; } },
+  scrub: { dur: 3, bend: [.4, 1.1], pose: (s, u, e) => { s.armR = mixv(s.armR, [1.05, .2 + .25 * osc(u, 2.2), 0], e); s.lean += .35 * e; s.head[1] += .3 * e; } },
+  knead: { dur: 3, bend: [1.2, 1.2], pose: (s, u, e) => { const k = max(0, osc(u, 1.4)); s.armL = mixv(s.armL, [1.0 + .2 * k, -.15, 0], e); s.armR = mixv(s.armR, [1.0 + .2 * k, -.15, 0], e); s.lean += (.2 + .1 * k) * e; s.head[1] += .25 * e; } },
+  // Kneeling at a job on the floor or a roof: laying tiles, planting, fixing; one hand places, the other steadies.
+  'lay-tile': { dur: 3, bend: [.8, 1], pose: (s, u, e) => { const k = max(0, osc(u, .6)); s.crouch += .38 * e; s.legL += 1.5 * e; s.kneeL += 1.9 * e; s.legR -= .2 * e; s.kneeR += 1.6 * e; s.lean += .45 * e; s.armR = mixv(s.armR, [1 + .35 * k, .1, 0], e); s.armL = mixv(s.armL, [.9, -.15, 0], e); s.head[1] += .25 * e; } },
+  pour: { dur: 2, bend: [.4, .5], pose: (s, u, e) => { s.armR = mixv(s.armR, [1.25, .1, -.8 * e], e); s.head[1] += .2 * e; } },
+  // Manic conspiracy energy: jittering, eyes wide, jabbing at the board, words tumbling out.
+  manic: { dur: 3, attack: .05, pose: (s, u, e) => { s.jitter[0] += .012 * e * osc(u, 7); s.jitter[2] += .01 * e * osc(u, 5.5); s.surprise = max(s.surprise, .8 * e); s.armR = mixv(s.armR, [1.6 + .25 * max(0, osc(u, 2.4)), .2 + .3 * osc(u, .7), 0], e); s.armL = mixv(s.armL, [.4 + .5 * abs(osc(u, 1.3)), -.6, 0], e); s.head[0] += .15 * e * osc(u, 1.9); s.lean += .1 * e * osc(u, 1.1); } },
   'lean-in': { dur: 1.5, pose: (s, u, e) => { s.lean += .22 * e; s.head[1] += .05 * e; } },
   recoil: { dur: .9, attack: .06, pose: (s, u, e) => { s.lean -= .3 * e; s.head[1] -= .2 * e; s.armL = mixv(s.armL, [.6, .5, 0], e); s.armR = mixv(s.armR, [.6, .5, 0], e); } },
   peek: { dur: 1.5, pose: (s, u, e) => { s.sway += .35 * e; s.head[2] -= .2 * e; } },
