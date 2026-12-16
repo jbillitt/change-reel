@@ -167,13 +167,13 @@ export const VARIANTS = {
     { id: 'good-cop', scene: 'Good cop, bad cop, against a calm suspect.', blocking: 'One officer paces behind the suspect, slams the table; the other sits and offers a drink; the suspect answers only facts.', needs: ['walk'] },
   ],
   fancam: [
-    { id: 'stage-cam', scene: 'A fan camera on one performer.', blocking: 'A band performs; the camera stays on the one in the back doing the real work; the fans swarm cheers when they step forward.', needs: ['swarm'] },
+    { id: 'stage-cam', scene: 'Shaky phone footage from the crowd at a gig, locked on one performer.', blocking: 'Shot handheld (hand 0.6) over the heads of a swarm crowd holding up phones; a band plays under coloured stage lights; the camera ignores the singer and stays on the one at the back doing the real work; the fans scream when they step forward.', needs: ['swarm', 'spotlight'] },
   ],
   catwalk: [
     { id: 'season-show', scene: 'A fashion show where the plain outfit steals it.', blocking: 'Each model strides the full length of the runway, poses at the end and turns back, while the audience sit along both sides; the last one is plain and gets the applause.', needs: ['stride', 'swarm'] },
   ],
   'finger-guns': [
-    { id: 'sales-floor', scene: 'An overconfident salesperson on the floor.', blocking: 'They slide between desks with finger guns; trip on a cable; get up and do it again.', needs: ['fall'] },
+    { id: 'sales-floor', scene: 'An overconfident salesperson on the sales floor, all swagger.', blocking: 'They slide between desks and fire the finger-guns gesture into dramatic close-ups on their best lines (a stage direction: never say it); trip on a cable; get up and do it again.', needs: ['fall', 'desk'] },
   ],
   circus: [
     { id: 'high-wire', scene: 'A high-wire act with a new safety net.', blocking: 'Inside the big top: the ringmaster announces; a clown in face paint juggles in the ring below; the walker steps out on the high wire, wobbles, falls into the net and bounces; the crowd swarm cheers.', needs: ['fall', 'swarm'] },
@@ -215,7 +215,7 @@ export const VARIANTS = {
     { id: 'uncanny', scene: 'A normal room where one thing is wrong.', blocking: 'A character walks in, sees the prop float, does a double-take, and walks out backwards.', needs: ['double-take', 'walk'] },
   ],
   'food-network': [
-    { id: 'plating', scene: 'Plating one tiny thing like it matters.', blocking: 'A chef places one item with tweezers; a second chef leans in; the presenter whispers.', needs: ['lean-in'] },
+    { id: 'plating', scene: 'A TV cookery show: a chef chops, sizzles and plates, and the presenter narrates to camera.', blocking: 'Ingredients, a chopping board, a knife and a hot pan on the counter; the chef chops, tosses the pan, then places one tiny item with tweezers; a second chef leans in; the presenter whispers. A channel logo sits in a corner of the frame.', needs: ['lean-in', 'kitchen'] },
   ],
   'disaster-briefing': [
     { id: 'pileup', scene: 'A pile-up that grows while the briefing stays calm.', blocking: 'A swarm of items grows exponentially behind the officials; a calm official keeps briefing; the fix drains it.', needs: ['swarm'] },
