@@ -660,6 +660,15 @@ function held(b, hand, what, k, pose, right) {
     case 'tile': part(h, 'box', 'stone', '#8a3a2a', [0, -.02, .1], [.22, .015, .3]); break;
     case 'pitchfork': part(h, 'cylinder', 'wood', '#6a4a2a', [0, .25, 0], [.02, 1.5, .02]); part(h, 'box', 'metal', '#8a8e94', [0, .98, 0], [.2, .025, .025]);
       for (const x of [-.09, 0, .09]) part(h, 'cylinder', 'metal', '#8a8e94', [x, 1.1, 0], [.008, .24, .008]); break;
+    // A working experiment: a round flask of green liquid, bubbles rising through it and smoke curling off the top.
+    case 'beaker': { const f = node(h, M([0, -.12, .05]));
+      part(f, 'sphere', 'glass', '#e8f4f0', [0, 0, 0], [.08, .08, .08]); part(f, 'cylinder', 'glass', '#e8f4f0', [0, .1, 0], [.025, .1, .025]);
+      part(f, 'sphere', 'enamel', k.brewColour || '#5ce05a', [0, -.012, 0], [.068, .06, .068], undefined, 1.6);
+      for (let i = 0; i < 6; i++) { const q = node(f, t => { const u = (t * .9 + i / 6) % 1; return M([.03 * Math.sin(i * 2.3), -.05 + .1 * u, .03 * Math.cos(i * 1.9)], [0, 0, 0], [1 - u, 1 - u, 1 - u]); });
+        part(q, 'sphere', 'glass', '#f4fff4', [0, 0, 0], [.012, .012, .012]); }
+      for (let i = 0; i < 5; i++) { const q = node(f, t => { const u = (t * .45 + i / 5) % 1; return M([.04 * Math.sin(u * 5 + i), .2 + .35 * u, .03 * Math.cos(u * 4 + i)], [0, 0, 0], [.4 + 1.6 * u, .4 + 1.6 * u, .4 + 1.6 * u]); });
+        part(q, 'sphere', 'matte', '#dfe8e0', [0, 0, 0], [.035, .035, .035]); }
+      break; }
     case 'pint': {
       // A glass stays upright whatever the arm does: undo the arm's swing and the body's lean, then tip it only to sip.
       // The beer inside drops with each sip (pose.drunk) and the head sits on top of it.

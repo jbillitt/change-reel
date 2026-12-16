@@ -84,6 +84,10 @@ export function critique(spec, variant) {
       }
     });
   }
+  // Too many reels open the same way: a two-shot of two people standing face to face. Ask for another opening.
+  const first = plays[0]?.p, s0 = first?.shots?.[0];
+  if (s0 && Array.isArray(s0.on) && s0.on.length === 2 && !s0.move && !(first.action || []).some(a => (a.at?.line ?? 0) === 0 && a.at?.word == null && (a.do in MOVES || WORK.has(a.do))))
+    notes.push('The reel opens on a still two-shot of two people facing each other, like most reels. Use the dealt opening instead: an insert, a tracking shot, an entrance, a screen within the screen, or the job already under way.');
   // Props a role would not pick up: a football is kicked, and only a keeper handles it.
   for (const x of plays) {
     const play = x.p;

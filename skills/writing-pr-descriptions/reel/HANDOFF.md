@@ -54,3 +54,23 @@ For native-only work run `cargo build --release --locked --bin film` and `cargo 
 - The build logs every dealt axis to `~/.cache/pr-reel/history.json`; set `REEL_NO_HISTORY=1` for test and timing renders.
 - `music_procedural.py --arc` takes the story's energy and emotion per scene from `build-reel.mjs`, and `--speech` the narration spans. Without them a bed plays its seeded song form, as before.
 - The skill trials in `../evals/evals.json` cover dialogue and creature direction; grade the play and the review instructions separately from visual quality.
+
+
+## Open notes from the review artefacts (2026-12-16)
+
+Feedback lives in two artefacts' `feedback` collections: the first review (slug f7b7a864-e506-4c0b-86c1-d9cf66b4bc30, 79 notes) and "Change Reel 3.1" (slug 702f709e-0c5a-443b-9073-57226da5d489). Render with `REEL_NO_HISTORY=1 node build-reel.mjs <spec> <out>.mp4`, check a contact sheet of frames across the film (not three stills), then publish to the 3.1 artefact's `v2/` and its `/*REMADE*/` rows.
+
+Done this round: golf swing and hole in one, dribble, round football, two typists at one keyboard, upright draining pints and sips, a bubbling beaker in Eureka, medieval music, the promised-action critic rule, dealt openings and the samey-opening critic rule. Eureka is re-rendered but not yet published to the artefact.
+
+Still to do (newest notes first):
+- Shakespeare: medieval music (set `music.style: 'medieval'` in the film), the parcel zooms for no reason (a pop/scale key on the prop), the fight teleports (combat closes to 1.2 m in one jump; ease it as a step-in), and more celebration gestures.
+- Traffic news: cars are two boxes. Build varied car bodies (hatchback, van, saloon, lorry; wheels, windows, lights) for the `car` swarm figure and kit.
+- Abduction: eerie "X-files" music. Another agent is working on music; coordinate before touching `music_procedural.py`.
+- Ghost tour: the grey boxes make no sense; the ghost needs an actor model (a pale, glowing, see-through person, not a blob); the haunted stairs go nowhere (add a landing); more dramatic close-ups.
+- Red string: the house set is missing its roof and walls; one shot is blocked and misses his head; he shakes (`manic`) into the desks. Collision: shaking and gestures must not push a body through furniture.
+- Small-town soap: the stranger clips through chairs. Walk routing must treat seats as obstacles.
+- Angry mob: nobody comes out of the town-hall doors; open them and bring the mayor out.
+- BMX: wheels are oriented wrong (spin axis) and the rider does not pedal; add a pedal cycle to the `ride` gesture.
+- Empty camera angles are a general trend. Add a pre-render shot check: the shot's target must be in frame, unblocked and not inside a body (Eureka line 4's snap-zoom sits inside the face).
+- First-review notes not yet done: awards (a stage, a seated crowd, a crowd in clothes, not "topless"), birthday (unwrap a present), circus (juggling, high wire, clown make-up, inside a big top), estate agent (a real house exterior), runway as a wrestling entrance, wrestling (ring, crowd, outfits), safety brief (construction site, unsafe things behind), sci-fi anthology (a trope), silent slapstick (real slapstick, varied by seed), snooker (rework), soap (louder, more dramatic), spy brief (laptop self-destructs; a second, tuxedo-style briefing variant), staff meal, theme park (no watching crowd), trailer ("In a world where..." voice, "coming to a cinema near you"), trucker (dirt road, forest, night; the red wall), unboxing, urbex (explore together, eerie), weather (a studio with a weather map, pointing at it), weather front (ride inside the front over the globe), wildlife expedition (an expedition, and music that sounds broken), wine tasting (wines, no chef or robot), the RPG quest scene itself (orcs, out on the road) and the symmetry comedy scene.
+- About 40 genres from the first review have engine fixes but no re-render yet (the list is in the first artefact's notes). Author gen3 specs for them and render in one batch.

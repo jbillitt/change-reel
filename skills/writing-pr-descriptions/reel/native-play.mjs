@@ -21,7 +21,7 @@ const rad = d => d * PI / 180;
 const hash = (s, k = 0) => { let h = 2166136261 ^ k; for (const c of String(s)) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return ((h >>> 0) % 10000) / 10000; };
 // Props whose own builder turns a wheel or teeth with `spin`.
 const SPINS_A_PART = new Set(['vault', 'gear']);
-const REST_HOLD = { sign: [.75, .32, 0], flag: [.6, .3, 0], torch: [.7, .25, 0], pitchfork: [.4, .25, 0], staff: [.3, .2, 0], lantern: [.5, .2, 0], spade: [.2, .2, 0], broom: [.25, .2, 0] };
+const REST_HOLD = { beaker: [1.15, .15, 0], sign: [.75, .32, 0], flag: [.6, .3, 0], torch: [.7, .25, 0], pitchfork: [.4, .25, 0], staff: [.3, .2, 0], lantern: [.5, .2, 0], spade: [.2, .2, 0], broom: [.25, .2, 0] };
 const COMBAT = new Set(['lunge', 'parry', 'swing', 'thrust', 'slash', 'block']), ATTACKS = new Set(['lunge', 'swing', 'thrust', 'slash']);
 const EASE = {
   linear: u => clamp(u), smooth, snap: u => 1 - (1 - clamp(u)) ** 4,

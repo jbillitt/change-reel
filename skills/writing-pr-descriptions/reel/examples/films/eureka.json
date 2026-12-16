@@ -44,7 +44,8 @@
               "face": 30,
               "voice": "am_michael",
               "outfit": "#f0f0f0",
-              "glasses": true
+              "glasses": true,
+              "hold": "beaker"
             },
             {
               "id": "col",

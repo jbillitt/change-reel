@@ -287,6 +287,22 @@ const invent = {
   sets_for_this_hour: [...new Map(timely.map((p) => [p.set, p])).values()].slice(0, 3),
 };
 
+// Reels kept opening on two people facing each other. Each candidate is dealt a different opening mechanic,
+// dealt last so it never reshuffles the rest of the hand.
+const OPENINGS = [
+  'Open on an insert of the key prop (the beaker, the ball, the keyboard) before any face.',
+  'Open with a tracking shot that follows one person through the set, mid-task, before they meet anyone.',
+  'Open on an empty set; the first person bursts in through a door.',
+  'Open inside or riding with the thing itself (a vehicle, a weather front, a parcel in transit), not on the people.',
+  'Open on the crowd or swarm reacting, then find the speaker inside it.',
+  'Open on a screen within the screen (a TV report, a laptop, a CCTV feed), then pull out to the room.',
+  'Open mid-action: the physical job (roofing, a swing, a chase) is already under way when the first line lands.',
+  'Open with a POV or over-the-shoulder shot from one character looking at the other doing something odd.',
+  'Open high and wide (a crane or a planet-scale view), then drop down to one person.',
+  'Open on a single close-up reaction that only makes sense two lines later.',
+];
+shuffle(OPENINGS).slice(0, hand.length).forEach((o, i) => { hand[i].opening = o; });
+
 console.log(JSON.stringify({
   pattern: pattern || null,
   ...(patterns.length > 1 ? { also: patterns.slice(1) } : {}),
