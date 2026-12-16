@@ -604,6 +604,17 @@ export const MUSIC_STYLES_FOR_SET = {
   dorm: ['lofi', 'pop', 'deephouse'], kitchen: ['funk', 'rumba', 'jazz'], factory: ['techno', 'powermetal', 'funk'], pitch: ['powermetal', 'pop', 'fighter'],
   tent: ['rumba', 'lofi', 'garage'], outpost: ['garage', 'deephouse', 'techno'],
 };
+// Some genres have a sound everyone expects; honour it over the set and the pattern.
+export const MUSIC_FOR_GENRE = {
+  'true-crime': { style: 'jazz', emotion: ['calm', 'curious', 'calm'], colour: 'warmpad' }, trailer: { style: 'powermetal', emotion: ['tense', 'tense', 'triumphant'], colour: 'choir' },
+  'heist-montage': { style: 'techno', emotion: ['tense', 'tense', 'triumphant'], colour: 'tremolo' }, urbex: { style: 'garage', emotion: ['curious', 'tense', 'tense'], colour: 'celesta' },
+  'wes-symmetry': { style: 'pop', emotion: ['calm', 'playful', 'warm'], colour: 'glock' }, catwalk: { style: 'deephouse', emotion: ['calm', 'playful', 'triumphant'], colour: 'warmpad' },
+  runway: { style: 'powermetal', emotion: ['tense', 'triumphant', 'triumphant'], colour: 'brass' }, 'ghost-tour': { style: 'garage', emotion: ['curious', 'tense', 'playful'], colour: 'celesta' },
+  'small-town-soap': { style: 'jazz', emotion: ['curious', 'tense', 'warm'], colour: 'organ' }, soap: { style: 'pop', emotion: ['tense', 'tense', 'tense'], colour: 'strings' },
+  bmx: { style: 'powermetal', emotion: ['playful', 'tense', 'triumphant'] }, 'red-string': { style: 'deephouse', emotion: ['tense', 'tense', 'triumphant'], colour: 'tremolo' },
+  'spy-brief': { style: 'garage', emotion: ['tense', 'curious', 'tense'], colour: 'mutetrumpet' }, 'quiz-show': { style: 'pop', emotion: ['playful', 'tense', 'triumphant'] },
+  'game-show': { style: 'pop', emotion: ['playful', 'tense', 'triumphant'] }, 'dating-show': { style: 'pop', emotion: ['warm', 'playful', 'warm'] },
+};
 export const MUSIC_EMOTION_FOR_EVENT = {
   'exponential-pileup': ['playful', 'tense', 'triumphant'], 'lights-reveal': ['curious', 'tense', 'warm'],
   'prop-switcheroo': ['curious', 'playful', 'warm'], 'synchronised-regroup': ['calm', 'curious', 'triumphant'],

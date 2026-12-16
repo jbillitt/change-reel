@@ -12,7 +12,7 @@ import {
   PATTERNS, WORLDS, TELLINGS, GENRES, LOOK_STYLES, SET_MOODS, PLAYS, PLAY_FILM_FOR,
   GENRE_BRIEFS, CAST_ARCHETYPES, EVENT_MECHANICS, COMPOSITIONS, STORYBOARDS, TAG_KEYWORDS,
   EVENT_STAGING, FRAMING_RULES, LOOK_RULES, TWISTS, REGISTERS,
-  COMIC_ENGINES, MUSIC_STYLES_FOR, MUSIC_STYLES_FOR_SET, MUSIC_EMOTION_FOR_EVENT, MUSIC_ARRANGEMENT_FOR, MUSIC_ENDING_FOR, MUSIC_COLOURS_FOR,
+  COMIC_ENGINES, MUSIC_STYLES_FOR, MUSIC_STYLES_FOR_SET, MUSIC_FOR_GENRE, MUSIC_EMOTION_FOR_EVENT, MUSIC_ARRANGEMENT_FOR, MUSIC_ENDING_FOR, MUSIC_COLOURS_FOR,
 } from './scenarios.mjs';
 import { MUSIC_STYLES } from './build-reel.mjs';
 import { VARIANTS } from './variants.mjs';
@@ -183,19 +183,21 @@ const usedLooks = new Set(), usedBoards = new Set(), usedTwists = new Set(), use
 
 // The score for a pitch: a style that suits the pattern (the wildcard reaches outside it), an emotional arc from the
 // event, an arrangement from the composition, an ending from the twist, and a colour voice for the arc's middle.
-function musicCue(role, event, comp, twist, set) {
+function musicCue(role, event, comp, twist, set, genre) {
+  const fixed = MUSIC_FOR_GENRE[genre];
   const suits = [...new Set([...(MUSIC_STYLES_FOR_SET[set] || []), ...patterns.flatMap((p) => MUSIC_STYLES_FOR[p] || [])])];
   const pool = role === 'wildcard' ? MUSIC_STYLES.filter((s) => !suits.includes(s)) : suits.length ? suits : MUSIC_STYLES;
   const style = choose(pool.map((id) => ({ id })), recentMusic, usedMusic, () => true, (x) => rnd() + (suits.indexOf(x.id) < 2 ? 0.6 : 0)).id;
-  const emotion = MUSIC_EMOTION_FOR_EVENT[event.id] || ['curious', 'warm', 'warm'];
+  if (fixed) usedMusic.add(fixed.style);
+  const emotion = fixed?.emotion || MUSIC_EMOTION_FOR_EVENT[event.id] || ['curious', 'warm', 'warm'];
   const colours = MUSIC_COLOURS_FOR[emotion[1]];
   const music = {
-    style, emotion, arrangement: MUSIC_ARRANGEMENT_FOR[comp.id] || 'through', ending: MUSIC_ENDING_FOR[twist.id] || (emotion[2] === 'triumphant' ? 'button' : 'ring'),
-    colour: colours[Math.floor(rnd() * colours.length)],
+    style: fixed?.style || style, emotion, arrangement: MUSIC_ARRANGEMENT_FOR[comp.id] || 'through', ending: MUSIC_ENDING_FOR[twist.id] || (emotion[2] === 'triumphant' ? 'button' : 'ring'),
+    colour: fixed?.colour || colours[Math.floor(rnd() * colours.length)],
   };
-  if (emotion[2] === 'triumphant' && ['pop', 'funk', 'arcade', 'jazz', 'rocksteady'].includes(style)) music.lift = true;
+  if (emotion[2] === 'triumphant' && ['pop', 'funk', 'arcade', 'jazz', 'rocksteady'].includes(music.style)) music.lift = true;
   const moves = emotion.filter((x, i) => x !== emotion[i - 1]);
-  music.brief = `${/^[aeiou]/.test(style) ? 'An' : 'A'} ${style} bed that ${moves.length > 1 ? 'moves ' + moves.join(' to ') : 'stays ' + moves[0]}: colour parts on ${music.colour}, arranged ${music.arrangement}, ending on a ${music.ending}`
+  music.brief = `${/^[aeiou]/.test(music.style) ? 'An' : 'A'} ${music.style} bed that ${moves.length > 1 ? 'moves ' + moves.join(' to ') : 'stays ' + moves[0]}: colour parts on ${music.colour}, arranged ${music.arrangement}, ending on a ${music.ending}`
     + `${music.lift ? ', with the last hook lifted a tone' : ''}. Put the "music" object in reel.json as it is (without this brief), and give a scene `
     + '"music": { "energy", "emotion" } where the story turns harder than its kind of scene suggests.';
   return music;
@@ -266,7 +268,7 @@ const hand = Array.from({ length: n }, (_, i) => {
     composition: { id: comp.id, label: comp.label, brief: comp.brief },
     twist: { id: twist.id, brief: twist.brief },
     ambient_cue: temporal.ambient,
-    music: musicCue(role, event, comp, twist, p.set),
+    music: musicCue(role, event, comp, twist, p.set, c.genre),
     note: 'or a set from native-sets.mjs that stages this world better',
   };
   c.build = BUILD;
