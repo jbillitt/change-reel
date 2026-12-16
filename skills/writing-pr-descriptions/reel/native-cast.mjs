@@ -148,6 +148,15 @@ export const KINDS = {
   worker: { outfit: '#f08a24', hat: 'hard-hat', trousers: '#33445a' },
   royal: { outfit: '#7a1f2b', robe: true, hat: 'crown' },
   orc: { skin: '#6a8a4a', outfit: '#4a3a2a', costume: 'field', outfitMaterial: 'cloth', hairStyle: 'bald', build: 'broad', trousers: '#2a2018' },
+  nerd: { outfit: '#c8b48a', costume: 'pullover', glasses: '#1a1a1a', hairStyle: 'crop', trousers: '#5a5444', shoes: '#4a3a2a', accessories: ['backpack', 'pens'], build: 'slim' },
+  jock: { outfit: '#b8282a', costume: 'field', hat: 'cap', hatColour: '#b8282a', trousers: '#2a3448', shoes: '#f4f4f0', accessories: ['emblem'], accent: '#f4f4f0', build: 'regular' },
+  biker: { outfit: '#1a1a1c', outfitMaterial: 'lacquer', costume: 'blazer', beard: '#3a2a1e', hairStyle: 'long', trousers: '#2a3448', shoes: '#141414', accessories: ['headband', 'chain'], accent: '#8a2a2a', build: 'round' },
+  hero: { outfit: '#2a4ab8', costume: 'shirt', trousers: '#2a4ab8', shoes: '#c8282a', accessories: ['cape', 'mask', 'emblem'], accent: '#c8282a', build: 'round' },
+  prisoner: { outfit: '#e8782a', costume: 'shirt', trousers: '#e8782a', shoes: '#f4f4f0', accessories: ['cuffs'] },
+  villager: { outfit: '#7a5a3a', costume: 'field', trousers: '#4a3a2a', hat: 'cap', hatColour: '#5a4a3a', hold: 'pitchfork' },
+  mover: { outfit: '#2a6a4a', costume: 'field', hat: 'cap', hatColour: '#2a6a4a', trousers: '#2a2f3a', accessories: ['gloves'] },
+  guide: { outfit: '#2a2a2e', robe: true, hold: 'lantern', hairStyle: 'bun', hair: '#d8d8d0', accessories: ['necklace'] },
+  ghost: { body: 'blob', colour: '#e8eef8' },
   golfer: { outfit: '#f4d8e0', costume: 'shirt', hat: 'cap', hatColour: '#f4f4f0', trousers: '#c8c0a8', shoes: '#f4f4f0' },
   caddie: { outfit: '#f4f4f0', costume: 'field', hat: 'cap', hatColour: '#2a4a2a', trousers: '#2a3a2a' },
   gnu: { body: 'critter', colour: '#6b6158', horns: true },
@@ -264,6 +273,7 @@ export function character(b, root, k, pose) {
     face(b, neck, k, pose);
     hairdo(b, neck, k, pose);
     if (k.beard && k.hat !== 'helmet') beard(b, neck, k);
+    accessorise(b, hips, neck, k, wide, pose);
     for (const side of [1, -1]) {
       const right = side < 0;
       const flex = p => right ? p.elbowR : p.elbowL;
@@ -282,6 +292,7 @@ export function character(b, root, k, pose) {
         sleeve.bend = t => -flex(pose(t));
       }
       const hand = node(elbow, t => M([0, -.29, 0], [flex(pose(t)) / 2, 0, 0]));
+      if (k.cuffed) part(hand, 'torus', 'metal', '#c8ccd2', [0, .03, 0], [.05, .1, .05]);
       if (k.simple) mitten(b, hand, k.gloves || k.skin, side, t => pose(t).gun || 0);
       else {
         const grip = right ? k.hold && k.hold !== 'none' : k.holdLeft;
@@ -583,6 +594,29 @@ function upright(b, hand) {
     return [c[0][0], c[1][0], c[2][0], 0, c[0][1], c[1][1], c[2][1], 0, c[0][2], c[1][2], c[2][2], 0, 0, 0, .04, 1];
   });
 }
+// Accessories a scene calls for, worn over the costume. `accent` colours them.
+export const ACCESSORIES = ['cape', 'mask', 'emblem', 'backpack', 'scarf', 'chain', 'necklace', 'headband', 'earrings', 'pens', 'gloves', 'cuffs', 'badge', 'apron', 'sash'];
+function accessorise(b, hips, neck, k, wide, pose) {
+  const part = (n, ...a) => b.part(n, ...a), c = k.accent || '#c8282a';
+  for (const a of k.accessories || []) {
+    if (!ACCESSORIES.includes(a)) throw Error(`${k.id}: unknown accessory "${a}"; use ${ACCESSORIES.join(', ')}`);
+    if (a === 'cape') { const cape = b.node(hips, t => M([0, .58, -.15 * wide], [.12 + .25 * pose(t).lean + .05 * sin(t * 3), 0, 0])); part(cape, 'box', 'cloth', c, [0, -.42, 0], [.52 * wide, .86, .02]); }
+    if (a === 'mask') part(neck, 'box', 'cloth', k.maskColour || '#141418', [0, .155, .19], [.215, .055, .03]);
+    if (a === 'emblem') { part(hips, 'box', 'cloth', c, [0, .4, .15 * wide + .025], [.15, .15, .02], [0, 0, PI / 4]); part(hips, 'box', 'cloth', k.outfit, [0, .4, .155 * wide + .025], [.07, .07, .02], [0, 0, PI / 4]); }
+    if (a === 'backpack') { part(hips, 'box', 'cloth', k.packColour || '#3a5a8a', [0, .32, -.2 * wide], [.32, .4, .15]); for (const x of [-.11, .11]) part(hips, 'box', 'cloth', '#2a2a2a', [x, .4, .02], [.03, .3, .27 * wide]); }
+    if (a === 'scarf') { part(hips, 'torus', 'cloth', c, [0, .6, 0], [.13, .32, .12]); part(hips, 'box', 'cloth', c, [.06, .42, .13 * wide], [.06, .3, .02]); }
+    if (a === 'chain') part(hips, 'torus', 'metal', '#c8ccd2', [0, .56, .03], [.12, .04, .12], [.35, 0, 0]);
+    if (a === 'necklace') { part(hips, 'torus', 'metal', '#e8c23a', [0, .57, .03], [.11, .035, .11], [.35, 0, 0]); part(hips, 'sphere', 'enamel', c, [0, .5, .12 * wide], [.025, .025, .015]); }
+    if (a === 'headband') part(neck, 'torus', 'cloth', c, [0, .23, -.01], [.2, .1, .21]);
+    if (a === 'earrings') for (const x of [-.19, .19]) part(neck, 'sphere', 'metal', '#e8c23a', [x, .07, .01], [.018, .018, .018]);
+    if (a === 'pens') for (let i = 0; i < 3; i++) part(hips, 'cylinder', 'lacquer', ['#2a4ab8', '#c8282a', '#1a1a1a'][i], [.08 + i * .025, .46, .15 * wide + .025], [.008, .1, .008]);
+    if (a === 'gloves') k.gloves ||= '#3a3a3a';
+    if (a === 'cuffs') k.cuffed = true;
+    if (a === 'badge') part(hips, 'box', 'metal', '#e8c23a', [-.1, .44, .15 * wide + .025], [.06, .07, .015]);
+    if (a === 'apron') part(hips, 'box', 'cloth', c, [0, .12, .15 * wide + .03], [.36 * wide, .6, .02]);
+    if (a === 'sash') part(hips, 'box', 'cloth', c, [0, .32, .15 * wide + .025], [.08, .62, .02], [0, 0, .7]);
+  }
+}
 // A blocky low-resolution photo on a screen (a street at dusk, a face): the joke of every enhance scene.
 const PICTURES = {
   street: ['SSSSSSSSSSSS', 'SSBBSSSBBBSS', 'SBBBBSBBBBBS', 'BBWBBBBBWBBB', 'BBBBBBBBBBBB', 'RRRRCCCRRRRR', 'RRRRCCCRRRRR'],
@@ -607,6 +641,8 @@ function held(b, hand, what, k) {
     case 'sword': part(h, 'cylinder', 'cloth', '#3a2618', [0, 0, .01], [.017, .15, .017], [PI / 2, 0, 0]); part(h, 'sphere', 'metal', '#c9a24a', [0, 0, -.08], [.03, .03, .03]);
       part(h, 'box', 'metal', '#c9a24a', [0, 0, .1], [.2, .03, .035]); part(h, 'box', 'metal', '#dfe4ea', [0, 0, .53], [.05, .011, .82]);
       part(h, 'box', 'metal', '#b8bec6', [0, .006, .53], [.012, .004, .78]); part(h, 'box', 'metal', '#dfe4ea', [0, 0, .94], [.0354, .011, .0354], [0, PI / 4, 0]); break;
+    case 'pitchfork': part(h, 'cylinder', 'wood', '#6a4a2a', [0, .25, 0], [.02, 1.5, .02]); part(h, 'box', 'metal', '#8a8e94', [0, .98, 0], [.2, .025, .025]);
+      for (const x of [-.09, 0, .09]) part(h, 'cylinder', 'metal', '#8a8e94', [x, 1.1, 0], [.008, .24, .008]); break;
     case 'pint': part(h, 'lathe', 'glass', '#d89a2a', [0, -.1, .05], [.045, .16, .045], undefined, 0, [[0, 0], [.85, 0], [1, 1], [0, 1]]); part(h, 'cylinder', 'cloth', '#f8f4e8', [0, .07, .05], [.046, .02, .046]); break;
     // A golf club hangs head-down from the grip.
     case 'club': part(h, 'cylinder', 'cloth', '#1a1a1a', [0, -.06, 0], [.016, .2, .016]); part(h, 'cylinder', 'metal', '#c8ccd2', [0, -.55, 0], [.008, .8, .008]);

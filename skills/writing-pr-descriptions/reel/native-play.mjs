@@ -292,7 +292,7 @@ export function play(sc, clock) {
     let pos = start, face = rad(s.face || 0);
     e.start = start; e.face0 = face;
     e.speech = (sc.lines || []).filter(l => l.who === e.id).map(l => speechTrack(l, sc.vstart));
-    e.segs = []; e.turns = []; e.keys = { scale: [], y: [], fall: [], roll: [], hinge: [], glow: [], power: [], sit: [], spin: [], squash: [], bob: [] }; e.gestures = []; e.looks = []; e.carries = [];
+    e.segs = []; e.turns = []; e.keys = { scale: [], y: [], fall: [], roll: [], hinge: [], glow: [], power: [], sit: [], spin: [], squash: [], bob: [] }; e.gestures = []; e.looks = []; e.carries = []; e.changes = [];
     const key = (ch, at, to, dur, ease = 'smooth') => e.keys[ch].push({ at, to, dur, ease });
     if (e.appearAt != null) {
       key('scale', -1, 0, 0);
@@ -353,6 +353,10 @@ export function play(sc, clock) {
       else if (d === 'ignite' || d === 'on') key('power', a.at, a.to ?? 1, a.for ?? .3);
       else if (d === 'off') key('power', a.at, 0, a.for ?? .2);
       else if (d === 'spin') key('spin', a.at, (e.keys.spin.at(-1)?.to || 0) + 2 * PI * (a.turns ?? 1), a.for ?? 1, a.ease || 'smooth');
+      else if (d === 'change') {
+        if (!e.spec.looks?.[a.look] && a.look !== null) throw Error(`play.action: ${e.id} change: no look "${a.look}" in its looks (${Object.keys(e.spec.looks || {}).join(', ') || 'none'})`);
+        e.changes.push({ at: a.at, look: a.look });
+      }
       else if (d === 'flatten') key('squash', a.at, a.to ?? .15, a.for ?? .12, 'snap');
       else if (d === 'restore') key('squash', a.at, 1, a.for ?? .4, 'back');
       else if (GESTURES[d]) {
@@ -650,7 +654,14 @@ export function play(sc, clock) {
       if (k.body === 'person' || k.body === 'critter') {
         e.critter = k.body === 'critter';
         e.height = (e.critter ? 1.15 : 1.95) * k.scale;
-        e.build = simple => character(b, root, { ...k, simple }, st);
+        // Wardrobe changes: each look is a whole dressing, shown from its `change` until the next.
+        const looks = e.spec.looks ? [null, ...Object.keys(e.spec.looks)] : [null];
+        const wearing = t => { let l = null, at = -Infinity; for (const c of e.changes) if (c.at <= t && c.at >= at) { l = c.look; at = c.at; } return l; };
+        e.build = simple => looks.forEach(l => {
+          const kk = l ? dress({ ...e.spec, ...e.spec.looks[l] }, clock.castSeed, costumes) : k;
+          const n = looks.length > 1 ? b.node(root, t => wearing(t) === l ? M() : M([0, -50, 0], undefined, [1e-3, 1e-3, 1e-3])) : root;
+          character(b, n, { ...kk, simple }, st);
+        });
         continue;
       }
       e.height = character(b, root, k, st);
