@@ -50,7 +50,7 @@ export function critique(spec, variant) {
     const sizes = new Set(shots.map(t => t.size));
     if (spoken >= 2 && (shots.length < 3 || sizes.size < 2))
       notes.push(`${where(x)}: ${shots.length} shot(s) in ${sizes.size} size(s). Cut at least three times, across wide, medium and close.`);
-    if (spoken >= 3 && !shots.some(t => t.move))
+    if (spoken >= 3 && !shots.some(t => t.move || t.path))
       notes.push(`${where(x)}: the camera never moves. Add a push, track or orbit on the turn.`);
     for (const g of groups.values()) if (!of(g.id).length && g.count > 3)
       notes.push(`${where(x)}: the crowd "${g.id}" stands still. March it, scatter it, or make it react.`);

@@ -26,7 +26,7 @@ const STAGED = GENRES.filter((g) => PLAYS[g.id]);
 const PAIRS = Object.entries(SET_MOODS).flatMap(([set, moods]) => moods.map((mood) => ({ set, mood })));
 const SIZES = new Set(['small', 'medium', 'large']);
 const PITCH_ROLES = ['mechanical-precision', 'high-concept-cinema', 'wildcard'];
-const CINEMA_COMPOSITIONS = new Set(['noir-chiaroscuro', 'overhead-geometry', 'ots-duel', 'dolly-twist', 'heroic-crane', 'foreground-peep']);
+const CINEMA_COMPOSITIONS = new Set(['noir-chiaroscuro', 'overhead-geometry', 'ots-duel', 'dolly-twist', 'heroic-crane', 'foreground-peep', 'walk-and-talk', 'steadicam-oner', 'chase-follow']);
 const WILDCARD_CASTS = new Set(['non-human-critters', 'lead-vs-crowd', 'mechanical-crew', 'chorus-witnesses', 'empty-room', 'rival-crews']);
 
 if (has('list')) {

@@ -451,6 +451,9 @@ export const COMPOSITIONS = [
   { id: 'tracking-procession', label: 'Side-on tracking shot', brief: 'Track side-on (move: "track") past fixed landmarks so distance saved, skipped hops or queue length read with the sound off.' },
   { id: 'foreground-peep', label: 'Foreground-framed rack focus', brief: 'Place a telling prop on a foreground third (place: "right") and rack focus to the background cause on the key word.' },
   { id: 'heroic-crane', label: 'Low establish to crane-up', brief: 'Start tight and low on the bottleneck, then crane-up or rise on the resolution to reveal the whole cleared stage.' },
+  { id: 'walk-and-talk', label: 'Leading walk-and-talk', brief: 'Two actors walk the set while they talk; the camera leads them, backing away at eye level (move: "lead", lens 35-40, size: "medium"), then stops and lets them walk into a close on the key word.' },
+  { id: 'steadicam-oner', label: 'One-take camera path', brief: 'Shoot the middle of the reel as one unbroken take: a shot with a "path" of 3-5 camera points that glides through doorways and past props while the cast play on, with "move": ["track", "rise"] for the last beat.' },
+  { id: 'chase-follow', label: 'Steadicam follow', brief: 'Follow the lead from behind (move: "steadicam") into the problem, then cut round to a lead shot as they turn back with the answer.' },
   { id: 'dolly-twist', label: 'Calm medium to dolly-zoom', brief: 'Hold a steady medium shot, then trigger dolly-zoom or snap-zoom on the exact spoken word that names the edge case or limit.' },
 ];
 
@@ -481,23 +484,23 @@ export const STORYBOARDS = [
 export const EVENT_STAGING = {
   'exponential-pileup': { needs: 0, comps: ['heroic-crane', 'miniature-diorama', 'overhead-geometry', 'locked-tableau', 'handheld-doc'], boards: [6, 14] },
   'lights-reveal': { needs: 0, comps: ['locked-tableau', 'noir-chiaroscuro', 'foreground-peep', 'dolly-twist'], boards: [11, 9] },
-  'prop-switcheroo': { needs: 2, comps: ['tracking-procession', 'ots-duel', 'handheld-doc', 'overhead-geometry'], boards: [3, 12] },
-  'synchronised-regroup': { needs: 3, comps: ['locked-tableau', 'miniature-diorama', 'heroic-crane', 'overhead-geometry'], boards: [13, 1] },
+  'prop-switcheroo': { needs: 2, comps: ['tracking-procession', 'ots-duel', 'handheld-doc', 'overhead-geometry', 'walk-and-talk', 'steadicam-oner'], boards: [3, 12] },
+  'synchronised-regroup': { needs: 3, comps: ['locked-tableau', 'miniature-diorama', 'heroic-crane', 'overhead-geometry', 'steadicam-oner'], boards: [13, 1] },
   'foreground-wipe-reveal': { needs: 0, comps: ['foreground-peep', 'locked-tableau', 'noir-chiaroscuro', 'dolly-twist'], boards: [4, 2] },
-  'silent-mishap': { needs: 1, comps: ['locked-tableau', 'handheld-doc', 'dolly-twist', 'tracking-procession'], boards: [8, 1] },
-  'chain-reaction': { needs: 0, comps: ['tracking-procession', 'miniature-diorama', 'overhead-geometry', 'heroic-crane'], boards: [7, 12, 14] },
-  'deadpan-camera-glance': { needs: 2, comps: ['handheld-doc', 'ots-duel', 'locked-tableau'], boards: [10, 2] },
-  'doorway-ambush': { needs: 1, comps: ['noir-chiaroscuro', 'ots-duel', 'foreground-peep', 'tracking-procession', 'dolly-twist'], boards: [9, 8, 1] },
+  'silent-mishap': { needs: 1, comps: ['locked-tableau', 'handheld-doc', 'dolly-twist', 'tracking-procession', 'chase-follow'], boards: [8, 1] },
+  'chain-reaction': { needs: 0, comps: ['tracking-procession', 'miniature-diorama', 'overhead-geometry', 'heroic-crane', 'steadicam-oner'], boards: [7, 12, 14] },
+  'deadpan-camera-glance': { needs: 2, comps: ['handheld-doc', 'ots-duel', 'locked-tableau', 'walk-and-talk'], boards: [10, 2] },
+  'doorway-ambush': { needs: 1, comps: ['noir-chiaroscuro', 'ots-duel', 'foreground-peep', 'tracking-procession', 'dolly-twist', 'chase-follow', 'steadicam-oner'], boards: [9, 8, 1] },
   'overhead-reorg': { needs: 0, comps: ['overhead-geometry', 'miniature-diorama', 'heroic-crane'], boards: [0, 14] },
   'freeze-and-bypass': { needs: 2, comps: ['foreground-peep', 'locked-tableau', 'miniature-diorama', 'noir-chiaroscuro'], boards: [5, 7] },
-  'mass-stream': { needs: 1, comps: ['tracking-procession', 'heroic-crane', 'miniature-diorama', 'overhead-geometry'], boards: [16, 12] },
-  'stadium-verdict': { needs: 1, comps: ['heroic-crane', 'dolly-twist', 'locked-tableau', 'handheld-doc'], boards: [17, 2] },
+  'mass-stream': { needs: 1, comps: ['tracking-procession', 'heroic-crane', 'miniature-diorama', 'overhead-geometry', 'chase-follow'], boards: [16, 12] },
+  'stadium-verdict': { needs: 1, comps: ['heroic-crane', 'dolly-twist', 'locked-tableau', 'handheld-doc', 'chase-follow'], boards: [17, 2] },
   'countdown-cutoff': { needs: 0, comps: ['dolly-twist', 'locked-tableau', 'handheld-doc', 'tracking-procession', 'heroic-crane'], boards: [15, 9] },
 };
 // Compositions and looks that only work with some casts, moods or framings. `needs` is the fewest performers,
 // `moods` the moods it reads in, `comps` the compositions a look is drawn for. Anything not listed goes with everything.
 export const FRAMING_RULES = {
-  'ots-duel': { needs: 2 }, 'handheld-doc': { needs: 2 },
+  'ots-duel': { needs: 2 }, 'handheld-doc': { needs: 2 }, 'walk-and-talk': { needs: 2 }, 'chase-follow': { needs: 1 },
   'noir-chiaroscuro': { moods: ['noir', 'night', 'heist', 'torch', 'dusk', 'interior', 'space', 'storm'] },
 };
 export const LOOK_RULES = {
@@ -593,6 +596,7 @@ export const MUSIC_EMOTION_FOR_EVENT = {
 export const MUSIC_ARRANGEMENT_FOR = {
   'locked-tableau': 'refrain', 'overhead-geometry': 'build', 'handheld-doc': 'through', 'noir-chiaroscuro': 'breath',
   'ots-duel': 'refrain', 'miniature-diorama': 'through', 'tracking-procession': 'build', 'foreground-peep': 'breath',
+  'walk-and-talk': 'through', 'steadicam-oner': 'build', 'chase-follow': 'build',
   'heroic-crane': 'build', 'dolly-twist': 'breath',
 };
 export const MUSIC_ENDING_FOR = {

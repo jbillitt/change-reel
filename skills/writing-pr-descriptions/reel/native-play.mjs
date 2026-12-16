@@ -584,16 +584,25 @@ export function play(sc, clock) {
     }
     return { point: c, height, face, span, single: list.length === 1 ? list[0] : null };
   }
+  // Catmull-Rom through the points, by uniform segment.
+  const glide = (pts, u) => {
+    if (pts.length === 1) return pts[0].slice();
+    const n = pts.length - 1, f = clamp(u) * n, i = Math.min(n - 1, Math.floor(f)), v = f - i;
+    const p0 = pts[max(0, i - 1)], p1 = pts[i], p2 = pts[i + 1], p3 = pts[Math.min(n, i + 2)];
+    return p1.map((_, k) => .5 * (2 * p1[k] + (p2[k] - p0[k]) * v + (2 * p0[k] - 5 * p1[k] + 4 * p2[k] - p3[k]) * v * v + (3 * p1[k] - p0[k] - 3 * p2[k] + p3[k]) * v * v * v));
+  };
   function shotPose(s, t) {
     const u = clamp((t - s.t0) / max(1e-6, s.t1 - s.t0));
-    const live = ['track', 'pan', 'follow'].includes(s.move) || s.follow;
+    // A move may be a list ("move": ["track", "rise"]): each part applies.
+    const mv = new Set([].concat(s.move ?? []));
+    const live = s.live || ['track', 'pan', 'follow', 'lead', 'steadicam'].some(x => mv.has(x)) || s.follow || s.path;
     const at = live ? t : s.t0 + 1e-4;
     const subj = subject(s.on ?? [0, 1, 0], at), anchor = subject(s.on ?? [0, 1, 0], s.t0 + 1e-4);
     const [frac, aim, defLens] = SIZES[s.size || 'medium'] || SIZES.medium;
     let lens = s.lens ?? defLens;
     const ease = s.ease ? EASE[s.ease] || smooth : EASE.linear, m = ease(u), k = s.amount ?? 1;
-    if (s.move === 'snap-zoom') lens *= 1 + (s.zoom ?? 1.4) * EASE.snap((t - s.t0 - (s.zoomAt ?? .4) * (s.t1 - s.t0)) / .22);
-    if (s.move === 'zoom-in') lens *= 1 + .6 * k * m;
+    if (mv.has('snap-zoom')) lens *= 1 + (s.zoom ?? 1.4) * EASE.snap((t - s.t0 - (s.zoomAt ?? .4) * (s.t1 - s.t0)) / .22);
+    if (mv.has('zoom-in')) lens *= 1 + .6 * k * m;
     let fov = 2 * Math.atan(10.125 / lens);
     const duck = subj.single?.duck;
     const animal = (subj.single?.critter || duck) && !s.from && s.aimY == null;
@@ -605,7 +614,8 @@ export function play(sc, clock) {
     }
     let d = s.distance ?? shown / (2 * tan(fov / 2) * (1 - 2 * bars));
     const [pitch0, roll0] = ANGLES[s.angle || 'eye'] || ANGLES.eye;
-    let yaw = anchor.face + rad(s.side ?? 0), pitch = s.pitch != null ? rad(s.pitch) : pitch0, roll = rad(s.roll ?? 0) + roll0;
+    // Lead backs away in front of a walker (walk-and-talk); steadicam follows behind. Both turn with them.
+    let yaw = (mv.has('lead') ? subj.face : mv.has('steadicam') ? subj.face + PI : anchor.face) + rad(s.side ?? 0), pitch = s.pitch != null ? rad(s.pitch) : pitch0, roll = rad(s.roll ?? 0) + roll0;
     // Headroom: the top of the subject sits just under the top of frame, unless the shot is wide.
     const aimAt = s.aimY != null ? s.aimY * subj.height : animalHead ? subj.height * (duck ? .62 : .79) :
       animal && s.size === 'full' ? subj.height * .53 :
@@ -616,21 +626,23 @@ export function play(sc, clock) {
     if (subj.single?.build && s.aimY == null && ['close', 'extreme-close', 'medium-close'].includes(s.size)) {
       target[1] -= state(subj.single, at).crouch * (subj.single.spec.scale ?? 1);
     }
-    if (s.move === 'push') d *= 1 - .22 * k * m;
-    if (s.move === 'pull') d *= 1 + .45 * k * m;
-    if (s.move === 'orbit') yaw += .55 * k * m;
-    if (s.move === 'crane-up' || s.move === 'reveal') { pitch += .4 * k * m; target[1] += .25 * subj.height * m; }
-    if (s.move === 'reveal') d *= 1 + 1.1 * k * m;
-    if (s.move === 'crane-down') pitch += .4 * k * (1 - m);
-    if (s.move === 'tilt-up') target[1] += subj.height * (m - .5) * k;
-    if (s.move === 'dolly-zoom') { const d0 = d; d *= 1 + 1.3 * k * m; fov = 2 * Math.atan(tan(fov / 2) * d0 / d); }
+    if (mv.has('push')) d *= 1 - .22 * k * m;
+    if (mv.has('pull')) d *= 1 + .45 * k * m;
+    if (mv.has('orbit')) yaw += .55 * k * m;
+    if (mv.has('crane-up') || mv.has('reveal')) { pitch += .4 * k * m; target[1] += .25 * subj.height * m; }
+    if (mv.has('reveal')) d *= 1 + 1.1 * k * m;
+    if (mv.has('crane-down')) pitch += .4 * k * (1 - m);
+    if (mv.has('tilt-up')) target[1] += subj.height * (m - .5) * k;
+    if (mv.has('dolly-zoom')) { const d0 = d; d *= 1 + 1.3 * k * m; fov = 2 * Math.atan(tan(fov / 2) * d0 / d); }
     const back = [sin(yaw) * cos(pitch), sin(pitch), cos(yaw) * cos(pitch)];
     let eye = add(target, scale(back, d));
-    if (s.move === 'pan') {
+    if (mv.has('pan')) {
       const fixed = add(add(anchor.point, [0, aimAt, 0]), scale(back, d));
       eye = fixed;
     }
     if (s.from) eye = s.from.length === 2 ? [s.from[0], 1.6, s.from[1]] : s.from.slice();
+    // A camera path: the eye glides through the points over the shot (one take), aiming at the live subject.
+    if (s.path) eye = glide(s.path.map(p => p.length === 2 ? [p[0], 1.6, p[1]] : p), m);
     if (s.ots) {
       // Over the shoulder: behind the near actor's shoulder, looking at the subject.
       const near = entities.get(s.ots), np = state(near, at).pos;
@@ -644,8 +656,8 @@ export function play(sc, clock) {
       eye = add(sp.pos, [sin(sp.face) * .25, who.height * .9, cos(sp.face) * .25]);
       d = hypot(...sub(target, eye));
     }
-    if (s.move === 'drift' || s.move === 'truck') { const side = norm(cross([0, 1, 0], back)); const off = scale(side, (m - .5) * 1.2 * k * max(1, d * .15)); eye = add(eye, off); target = add(target, off); }
-    if (s.move === 'rise') { eye[1] += 1.6 * k * m; target[1] += .8 * k * m; }
+    if (mv.has('drift') || mv.has('truck')) { const side = norm(cross([0, 1, 0], back)); const off = scale(side, (m - .5) * 1.2 * k * max(1, d * .15)); eye = add(eye, off); target = add(target, off); }
+    if (mv.has('rise')) { eye[1] += 1.6 * k * m; target[1] += .8 * k * m; }
     // Composition: put the subject on a third.
     if (s.place === 'left' || s.place === 'right') {
       const side = norm(cross([0, 1, 0], norm(sub(eye, target))));
@@ -655,7 +667,7 @@ export function play(sc, clock) {
       if (!s.from && !s.ots && !s.pov) eye = add(eye, off);
     }
     // Operator's hand: slow unrelated sines, scaled by the shot's lens.
-    const hand = s.hand ?? P.hand ?? 0;
+    const hand = s.hand ?? (mv.has('steadicam') ? .2 : P.hand ?? 0);
     const shakeAt = s.shake === true ? s.t0 : s.shake != null ? cue(s.shake) : null;
     const shake = shakeAt != null && t >= shakeAt ? exp(-5 * (t - shakeAt)) : 0;
     const wob = (f, ph) => sin(t * f + ph + s.i * 1.7);
@@ -666,7 +678,7 @@ export function play(sc, clock) {
     const amt = jitter * d * .006 * (lens / 35) ** .3;
     target = add(target, add(scale(side, amt * (wob(1.1, 0) + .5 * wob(2.7, 2) + (shake ? 2 * wob(31, 1) : 0))), scale(upv, amt * (wob(1.6, 4) + .4 * wob(3.9, 1) + (shake ? 2 * wob(27, 5) : 0)))));
     roll += hand * .004 * wob(.9, 3);
-    if (s.move === 'whip') {
+    if (mv.has('whip')) {
       const w = EASE.in((t - (s.t1 - .3)) / .3);
       if (w > 0) { const side2 = norm(cross([0, 1, 0], norm(sub(eye, target)))); target = add(target, scale(side2, -w * d * 1.4)); }
     }
@@ -834,7 +846,7 @@ export function play(sc, clock) {
   for (const [index, s] of shots.entries()) {
     if (!cast.length) break;
     const previous = shots[index - 1];
-    if (lint && s.side == null && !s.from && !s.ots && !s.pov && !s.move && s.cut !== false) {
+    if (lint && s.side == null && !s.from && !s.path && !s.ots && !s.pov && !s.move && s.cut !== false) {
       let best = 0, cost = Infinity;
       // A pair can be shot from either side of the line between them: when the near side is blocked
       // (a back wall, a tower), the far side wins, at a small cost so the near side stays the default.
