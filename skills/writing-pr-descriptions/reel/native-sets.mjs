@@ -433,7 +433,7 @@ export const SETS = {
     place(b, 'counter', [-2, -3], { width: 6, till: false, colour: '#8a2a2a' });
     for (let i = 0; i < 5; i++) place(b, 'stool', [-4.4 + i * 1.2, -2], { colour: '#b82a2a' });
     place(b, 'cake', [-3.6, 1.05, -3], { icing: '#7a2a3a', colour: '#d8a060' }); place(b, 'mug', [-1, 1.05, -2.8]); place(b, 'mug', [.4, 1.05, -2.8]);
-    for (const z of [-1, 1.8]) { b.part(n, 'box', 'enamel', '#e8e0d0', [6.2, .75, z], [1.6, .05, .9]); for (const dz of [-.75, .75]) b.part(n, 'box', 'lacquer', '#b82a2a', [6.2, .5, z + dz], [1.8, 1, .35]); place(b, 'mug', [6, .78, z]); }
+    for (const z of [-1, 1.8]) { b.part(n, 'box', 'enamel', '#e8e0d0', [6.2, .75, z], [1.6, .05, .9]); for (const dz of [-.7, .7]) { b.part(n, 'box', 'lacquer', '#b82a2a', [6.2, .24, z + dz], [1.8, .48, .5]); b.part(n, 'box', 'lacquer', '#9a1e1e', [6.2, .75, z + dz * 1.35], [1.8, 1, .14]); } place(b, 'mug', [6, .78, z]); }
     for (let i = 0; i < 9; i++) b.part(n, 'box', 'paper', '#e8d8b0', [7.88, 1.2 + i * .14, 0], [.02, .05, 3.2], undefined, .9);
     b.part(n, 'box', 'lacquer', '#c8622a', [-7.4, .9, 1], [.7, 1.8, 1], undefined); b.part(n, 'cylinder', 'matte', '#ffd27a', [-7.05, 1.4, 1], [.3, .02, .3], [0, 0, PI / 2], t => 1.4 + .4 * sin(t * 3));
     for (let i = 0; i < 14; i++) b.part(n, 'box', 'cloth', i % 2 ? '#8a0a14' : '#a0141e', [1.4 + i * .45, 1.8, -5.75], [.45, 3.6, .14 + .08 * (i % 3)]);

@@ -4,6 +4,8 @@
 import { MOVES } from './native-play.mjs';
 
 // Gestures big enough to read in a wide shot; a nod or a talk is not a beat.
+// Doing the job counts as moving: a roofer laying tiles is not a talking head.
+const WORK = new Set(['hammer', 'saw', 'stir', 'sweep', 'dig', 'paint', 'scrub', 'knead', 'lay-tile', 'pour', 'manic', 'type', 'brush', 'pump']);
 const BIG = new Set(['topple', 'fall', 'jump', 'spin', 'drop', 'launch', 'run', 'panic', 'double-take', 'recoil', 'dance', 'cheer',
   'flatten', 'lunge', 'swing', 'kick', 'kneel', 'stagger', 'parry', 'grow', 'shrink', 'rise', 'sink', 'sit', 'stand', 'get-up', 'carry', 'pump', 'bow', 'stomp', 'tremble', 'slump', 'facepalm', 'open', 'vanish', 'pop']);
 const TURNS = new Set(['turn', 'look', 'glance', 'double-take']);
@@ -33,7 +35,7 @@ export function critique(spec, variant) {
     for (const id of talkers) {
       const mine = of(id);
       const travels = mine.some(a => a.do in MOVES);
-      if (travels || mine.some(a => BIG.has(a.do))) speakers.get(id).moved = true;
+      if (travels || mine.some(a => BIG.has(a.do) || WORK.has(a.do))) speakers.get(id).moved = true;
       const c = (p.cast || []).find(c => c.id === id);
       const face = ((((c?.face ?? 0) % 360) + 540) % 360) - 180;
       if (talkers.length > 1 && Math.abs(face) < LENS_CONE && !mine.some(a => TURNS.has(a.do) || a.do in MOVES))

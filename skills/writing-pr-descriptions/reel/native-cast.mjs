@@ -95,6 +95,14 @@ const BODY = h => [
   { shape: 'sphere', material: 'matte', colour: '#e0ac85', size: [.125, .145, .13].map(v => v * h / 1.7), at: [0, h * .865, .01], head: true },
   ...[-1, 1].map(x => ({ shape: 'cylinder', material: 'cloth', colour: null, size: [.042, .56, .042].map(v => v * h / 1.7), at: [x * .2 * h / 1.7, h * .58, .02], rot: [0, 0, x * .12] }))];
 const SWARM_KITS = {
+  // An angry mob: one hand raises a flaming torch, the other a pitchfork.
+  torch: [
+    { shape: 'cylinder', material: 'wood', colour: '#5a3a22', size: [.03, .7, .03], at: [.26, 1.55, .12] },
+    { shape: 'sphere', material: 'matte', colour: '#ffb347', size: [.08, .16, .08], at: [.26, 1.98, .12], glow: 3.2 },
+    { shape: 'cylinder', material: 'wood', colour: '#6a4a2a', size: [.018, 1.7, .018], at: [-.27, 1.2, .12] },
+    { shape: 'box', material: 'metal', colour: '#8a8e94', size: [.18, .02, .02], at: [-.27, 2.05, .12] },
+    { shape: 'cylinder', material: 'metal', colour: '#8a8e94', size: [.008, .2, .008], at: [-.35, 2.15, .12] },
+    { shape: 'cylinder', material: 'metal', colour: '#8a8e94', size: [.008, .2, .008], at: [-.19, 2.15, .12] }],
   spear: [
     { shape: 'sphere', material: 'metal', colour: '#9aa2ac', size: [.15, .115, .15], at: [0, 1.63, -.005] },
     { shape: 'cylinder', material: 'wood', colour: '#6a4a2a', size: [.28, .035, .28], at: [-.2, 1.0, .2], rot: [PI / 2, 0, 0], tint: '#8a2a22' },
@@ -925,7 +933,7 @@ Object.assign(PROPS, {
     if (kit && !SWARM_KITS[kit]) throw Error(`swarm.kit must be one of ${Object.keys(SWARM_KITS).join(', ')}`);
     const body = fig.head ? BODY(fig.size[1]) : [];
     for (const k of [...body, ...(kit ? SWARM_KITS[kit] : [])]) {
-      const q = b.part(n, k.shape, k.material, k.colour || o.colour || fig.colour, [0, 0, 0], [1, 1, 1], undefined, 0, k.profile);
+      const q = b.part(n, k.shape, k.material, k.colour || o.colour || fig.colour, [0, 0, 0], [1, 1, 1], undefined, k.glow || 0, k.profile);
       Object.assign(q, { segments: 10, size: k.size.map(v => v * s), local: { at: k.at.map(v => v * s), rot: k.rot }, figure: k.head ? 'head' : 'kit',
         crowd: part.crowd, shown: o.shown, bob: o.bobAt });
     }
