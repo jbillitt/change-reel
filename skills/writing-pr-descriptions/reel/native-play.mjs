@@ -308,10 +308,19 @@ export function play(sc, clock) {
         const length = hypot(travel, to[1] - pos[1]);
         const dur = a.until != null ? a.until - a.at : a.for ?? max(.35, length / (a.speed || MOVES[d]));
         if (dur < 0) throw Error(`play.action: ${e.id} ${d} ends before it starts`);
-        const heading = travel > .05 ? atan2(to[0] - pos[0], to[2] - pos[2]) : null;
-        e.segs.push({ t0: a.at, t1: a.at + dur, from: pos, to, travel, kind: d, backwards: a.backwards, strafe: a.strafe, ease: a.ease });
-        if (heading != null && !a.backwards && !a.strafe) e.turns.push({ at: a.at, dur: .3, face: heading });
-        if (a.face != null) e.turns.push({ at: a.at + dur, dur: .4, face: typeof a.face === 'number' ? rad(a.face) : a.face });
+        const path = e.isActor && !a.through && travel > .3 ? route(pos, to, .3 * (s.scale ?? 1)) : [to];
+        const legs = path.map((p, i) => [i ? path[i - 1] : pos, p]), total = legs.reduce((l, [p, q]) => l + hypot(q[0] - p[0], q[2] - p[2]), 0) || 1;
+        // A detour keeps the authored timing when there is one, and the gait's speed when there is not.
+        const span = path.length > 1 && a.until == null && a.for == null ? max(.35, total / (a.speed || MOVES[d])) : dur;
+        let at = a.at;
+        legs.forEach(([p, q], i) => {
+          const run = hypot(q[0] - p[0], q[2] - p[2]), t = span * run / total;
+          const heading = run > .05 ? atan2(q[0] - p[0], q[2] - p[2]) : null;
+          e.segs.push({ t0: at, t1: at + t, from: p, to: q, travel: run, kind: d, backwards: a.backwards, strafe: a.strafe, ease: path.length > 1 ? (i === 0 ? 'in' : i === legs.length - 1 ? 'out' : 'linear') : a.ease });
+          if (heading != null && !a.backwards && !a.strafe) e.turns.push({ at, dur: .3, face: heading });
+          at += t;
+        });
+        if (a.face != null) e.turns.push({ at: at, dur: .4, face: typeof a.face === 'number' ? rad(a.face) : a.face });
         pos = to;
       } else if (d === 'turn') e.turns.push({ at: a.at, dur: a.for ?? .45, face: typeof a.face === 'number' ? rad(a.face) : a.face ?? a.target });
       else if (d === 'look') e.looks.push({ at: a.at, target: a.target ?? a.to ?? 'camera', until: a.until });
@@ -523,6 +532,61 @@ export function play(sc, clock) {
     }
     memo.set(e.id, { t, s });
     return s;
+  }
+
+  // ---------- footprints ----------
+  // Static props a person could walk into, as [x, z, half width, half depth]: walks route round them.
+  const solids = [...obstacles];
+  for (const e of entities.values()) {
+    const k = e.spec.kind;
+    if (e.isActor || !PROPS[k] || k === 'swarm' || e.actions.length || e.spec.hidden || e.appearAt != null) continue;
+    const tb = builder(), at = e.spec.at || [0, 0], sc = e.spec.scale ?? 1;
+    try {
+      PROPS[k](tb, tb.node(null, M([at[0], at.length === 3 ? at[1] : 0, at.at(-1)], [0, rad(e.spec.face || 0), 0], [sc, sc, sc])),
+        { ...e.spec, id: e.id, hinge: () => 0, spin: () => 0, flame: () => 0, on: () => 1, time: t => t });
+    } catch { continue; }
+    let lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
+    for (const o of tb.objects) {
+      if (!o.fixed) continue;
+      const m = o.fixed, r = o.shape === 'box' ? .5 : 1;
+      for (const cx of [-r, r]) for (const cy of [o.shape === 'lathe' ? 0 : -r, r]) for (const cz of [-r, r]) for (let i = 0; i < 3; i++) {
+        const v = m[i] * cx + m[i + 4] * cy + m[i + 8] * cz + m[i + 12];
+        lo[i] = Math.min(lo[i], v); hi[i] = Math.max(hi[i], v);
+      }
+    }
+    const w = (hi[0] - lo[0]) / 2, d = (hi[2] - lo[2]) / 2;
+    // Something to bump into: knee to chest height, smaller than a room.
+    if (lo[1] < 1 && hi[1] > .3 && w > .05 && d > .05 && w * d < 10) solids.push([(lo[0] + hi[0]) / 2, (lo[2] + hi[2]) / 2, w, d]);
+  }
+  // A walk that would pass through a solid goes round it, by one corner or two.
+  function route(from, to, r) {
+    const pad = (o) => [o[0], o[1], o[2] + r, o[3] + r];
+    const inside = (p, o) => abs(p[0] - o[0]) < o[2] && abs(p[2] - o[1]) < o[3];
+    const cuts = (a, b, o) => {
+      let t0 = 0, t1 = 1;
+      const dx = b[0] - a[0], dz = b[2] - a[2];
+      for (const [p, q] of [[-dx, a[0] - (o[0] - o[2])], [dx, o[0] + o[2] - a[0]], [-dz, a[2] - (o[1] - o[3])], [dz, o[1] + o[3] - a[2]]]) {
+        if (p === 0) { if (q < 0) return false; continue; }
+        const t = q / p;
+        if (p < 0) t0 = max(t0, t); else t1 = Math.min(t1, t);
+        if (t0 > t1) return false;
+      }
+      return t1 - t0 > 1e-3;
+    };
+    const live = solids.map(pad).filter(o => !inside(from, o) && !inside(to, o));
+    const hit = (a, b) => live.find(o => cuts(a, b, o));
+    const o = hit(from, to);
+    if (!o) return [to];
+    const W = o[2] + .08, D = o[3] + .08, y = from[1];
+    const c = [[o[0] - W, y, o[1] - D], [o[0] + W, y, o[1] - D], [o[0] + W, y, o[1] + D], [o[0] - W, y, o[1] + D]];
+    const len = ps => ps.reduce((l, p, i) => l + hypot(p[0] - (i ? ps[i - 1] : from)[0], p[2] - (i ? ps[i - 1] : from)[2]), 0);
+    let best = null;
+    for (const p of c) if (!hit(from, p) && !hit(p, to) && (!best || len([p, to]) < len(best))) best = [p, to];
+    for (let i = 0; i < 4 && !best; i++) for (const j of [(i + 1) % 4, (i + 3) % 4]) {
+      const path = [c[i], c[j], to];
+      if (!hit(from, c[i]) && !hit(c[j], to) && (!best || len(path) < len(best))) best = path;
+    }
+    return best || [to];
   }
 
   // ---------- build ----------
