@@ -69,14 +69,15 @@ export function critique(spec, variant) {
   for (const s of spec.scenes) for (const l of s.lines || []) for (const sentence of (l.say || l.text || '').split(/(?<=[.!?])\s+/))
     if (words(sentence) > 22) notes.push(`Line "${sentence.slice(0, 50)}…" has ${words(sentence)} words. Keep a sentence to 20 words or fewer (ASD-STE100).`);
 
-  // A dealt scene variant can name what its staging needs, so a sportscast is not two people at a desk.
+  // A dealt scene variant can name what its staging needs (a kind, a held prop, an action, a set), so a sportscast is not two people at a desk.
   for (const need of variant?.needs || []) {
     const all = plays.flatMap(x => x.p.action || []);
     const things = plays.flatMap(x => [...(x.p.cast || []), ...(x.p.props || [])]);
     const ok = need === 'swarm' ? things.some(t => t.kind === 'swarm')
       : need === 'crowd' ? things.some(t => t.kind === 'swarm' || t.count > 3)
       : need in MOVES ? all.some(a => a.do === need)
-      : all.some(a => a.do === need) || things.some(t => t.kind === need);
+      : all.some(a => a.do === need) || things.some(t => t.kind === need || t.hold === need)
+        || plays.some(x => (x.p.set?.kind ?? x.p.set) === need);
     if (!ok) notes.push(`The scene "${variant.id}" needs "${need}" and the reel has none.`);
   }
   return notes;

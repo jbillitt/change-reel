@@ -322,7 +322,11 @@ export function play(sc, clock) {
       }
       else if (d === 'open') key('hinge', a.at, a.to ?? 1, a.for ?? .9);
       else if (d === 'close') key('hinge', a.at, 0, a.for ?? .5);
-      else if (e.spec.kind === 'swarm' && (d === 'cheer' || d === 'hush')) key('bob', a.at, d === 'cheer' ? a.to ?? .35 : 0, a.for ?? (d === 'cheer' ? .4 : .8));
+      else if (e.spec.kind === 'swarm' && (d === 'cheer' || d === 'hush')) {
+        key('bob', a.at, d === 'cheer' ? a.to ?? .35 : 0, a.for ?? (d === 'cheer' ? .4 : .8));
+        // Animals and things startle once and settle; only people keep cheering.
+        if (d === 'cheer' && !['person', 'soldier', undefined].includes(e.spec.figure)) key('bob', a.at + (a.for ?? .4) + .8, 0, .6);
+      }
       else if (d === 'pop' || d === 'show') key('scale', a.at, a.to ?? 1, d === 'pop' ? a.for ?? .35 : 0, d === 'pop' ? 'back' : 'linear');
       else if (d === 'vanish' || d === 'hide') key('scale', a.at, 0, d === 'vanish' ? a.for ?? .3 : 0, 'snap');
       else if (d === 'grow' || d === 'shrink') key('scale', a.at, a.to ?? (d === 'grow' ? 2 : .5), a.for ?? .8, a.ease || 'back');

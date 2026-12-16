@@ -18,7 +18,7 @@ export const VARIANTS = {
     { id: 'getaway', scene: 'The getaway, where the route changes mid-chase.', blocking: 'The crew run out with the bag, the driver swerves to the new road, and the pursuers carry on down the old one.', needs: ['run'] },
   ],
   auction: [
-    { id: 'bidding-war', scene: 'Two bidders fight over a lot; the auctioneer escalates.', blocking: 'Bidders shoot up from their seats in turn; the gavel comes down on a surprise bidder at the back who walks up to claim the lot.', needs: ['stand'] },
+    { id: 'bidding-war', scene: 'A live auction: the auctioneer at the rostrum takes bids on one lot from a seated room.', blocking: 'Bidders shoot up from their seats in turn; the new part outbids the room, the gavel comes down, and it walks up to claim the lot. With the flag off, the old part, another bidder in the room, wins it instead. No crowns or costumes that are not at an auction.', needs: ['stand', 'carry'] },
     { id: 'lot-reveal', scene: 'A shabby lot is revealed as the prize.', blocking: 'Porters carry the lot to the stand, whip off the cover, and the room gasps and stands. A sceptic slumps in their chair.', needs: ['carry'] },
   ],
   wrestling: [
@@ -30,7 +30,7 @@ export const VARIANTS = {
     { id: 'technical', scene: 'The technical: everyone gets the same bare recipe.', blocking: 'Bakers peek at each other\'s benches; one copies, one panics. Judging is blind, so the plain bake wins and its baker does a double-take.', needs: ['double-take'] },
   ],
   awards: [
-    { id: 'acceptance', scene: 'An acceptance speech that thanks everyone except the part that did the work.', blocking: 'The winner climbs the steps and grips the trophy; the real hero waves from the back and is ignored until the presenter walks the trophy over.', needs: ['carry'] },
+    { id: 'acceptance', scene: 'An acceptance speech that thanks everyone except the part that did the work.', blocking: 'An awards stage with a podium and a seated audience in rows below it (a field, not stadium stands). The winner climbs the steps and grips the trophy; the real hero waves from the back and is ignored until the presenter walks the trophy over.', needs: ['carry', 'podium', 'trophy'] },
     { id: 'wrong-envelope', scene: 'The wrong winner is read out.', blocking: 'The wrong winner is halfway through the speech when a stagehand runs on with the right card. A slow, awkward swap of places.', needs: ['run'] },
   ],
   mecha: [
@@ -101,16 +101,13 @@ export const VARIANTS = {
     { id: 'town-crier', scene: 'A town crier announces the change in the square.', blocking: 'The crier rings a bell on the steps; the townsfolk crowd in; one heckler argues and gets carried away by the crowd.', needs: ['crowd'] },
   ],
   bard: [
-    { id: 'tavern-song', scene: 'A bard sings the change in a tavern.', blocking: 'The bard walks table to table; drinkers join in on the chorus; one drinker falls asleep and topples off the bench on the last line.', needs: ['walk', 'topple'] },
+    { id: 'tavern-poem', scene: 'A bard recites the change as a rhymed poem in a tavern (spoken verse, no singing; call it a poem).', blocking: 'The bard walks table to table declaiming couplets; drinkers chant the refrain line back; one drinker falls asleep and topples off the bench on the last line.', needs: ['walk', 'topple'] },
   ],
   'origin-story': [
     { id: 'first-flight', scene: 'The hero discovers the new power.', blocking: 'A nobody trips, discovers they can fly (rise), wobbles into the air, crashes once, then flies.', needs: ['rise', 'fall'] },
   ],
   'spy-brief': [
     { id: 'gadget-lab', scene: 'The quartermaster demonstrates the gadget.', blocking: 'Q walks the agent past test benches; one gadget explodes behind them; the agent pockets the plain one.', needs: ['walk'] },
-  ],
-  'chess-commentary': [
-    { id: 'blunder', scene: 'Two commentators over a grandmaster match.', blocking: 'Players lean over the board; pieces slide; one player stands up in disbelief; the commentators argue about the move.', needs: ['stand'] },
   ],
   snooker: [
     { id: 'long-pot', scene: 'A long pot, called in whispers.', blocking: 'The player walks round the table, lines up, and the ball rolls the length of the table; the crowd holds, then claps.', needs: ['walk', 'roll'] },
@@ -146,7 +143,7 @@ export const VARIANTS = {
     { id: 'reveal', scene: 'A home makeover reveal.', blocking: 'The family walks in with hands over eyes; the host pulls the cover; they gasp, run in and touch everything.', needs: ['run'] },
   ],
   'breaking-news': [
-    { id: 'live-cross', scene: 'An anchor crosses live to a reporter at the scene.', blocking: 'The reporter walks and talks past the scene; things go wrong behind them; the anchor keeps a straight face.', needs: ['walk'] },
+    { id: 'live-cross', scene: 'A news anchor at a studio desk crosses live to a reporter at the scene.', blocking: 'Open on the anchor behind the desk, framed like a broadcast; cut to the reporter, who walks and talks past the scene; things go wrong behind them; the anchor keeps a straight face.', needs: ['walk'] },
   ],
   'red-string': [
     { id: 'conspiracy', scene: 'A conspiracy wall that is, in fact, correct.', blocking: 'The theorist runs from pin to pin with string; a sceptic walks in; the last pin connects and the sceptic sits down slowly.', needs: ['run', 'sit'] },
@@ -173,13 +170,13 @@ export const VARIANTS = {
     { id: 'stage-cam', scene: 'A fan camera on one performer.', blocking: 'A band performs; the camera stays on the one in the back doing the real work; the fans swarm cheers when they step forward.', needs: ['swarm'] },
   ],
   catwalk: [
-    { id: 'season-show', scene: 'A fashion show where the plain outfit steals it.', blocking: 'Models stride out in sequence; the last one is plain and gets the applause.', needs: ['stride'] },
+    { id: 'season-show', scene: 'A fashion show where the plain outfit steals it.', blocking: 'Each model strides the full length of the runway, poses at the end and turns back, while the audience sit along both sides; the last one is plain and gets the applause.', needs: ['stride', 'swarm'] },
   ],
   'finger-guns': [
     { id: 'sales-floor', scene: 'An overconfident salesperson on the floor.', blocking: 'They slide between desks with finger guns; trip on a cable; get up and do it again.', needs: ['fall'] },
   ],
   circus: [
-    { id: 'high-wire', scene: 'A high-wire act with a new safety net.', blocking: 'The ringmaster announces; the walker steps out, wobbles, falls into the net and bounces; the crowd swarm cheers.', needs: ['fall', 'swarm'] },
+    { id: 'high-wire', scene: 'A high-wire act with a new safety net.', blocking: 'Inside the big top: the ringmaster announces; a clown in face paint juggles in the ring below; the walker steps out on the high wire, wobbles, falls into the net and bounces; the crowd swarm cheers.', needs: ['fall', 'swarm'] },
   ],
   'theme-park': [
     { id: 'queue', scene: 'The queue for a ride that has a new fast lane.', blocking: 'A crowd snakes in a queue; one family walks through the new lane; the queue turns as one to watch.', needs: ['crowd', 'walk'] },
@@ -200,7 +197,7 @@ export const VARIANTS = {
     { id: 'pump-mixup', scene: 'The wrong fuel, nearly.', blocking: 'A driver grabs a nozzle; the attendant runs out waving; they swap pumps.', needs: ['run'] },
   ],
   'brushing-teeth': [
-    { id: 'routine', scene: 'A morning routine with the new step.', blocking: 'Two flatmates jostle at the sink; one walks out and comes back with the missing thing.', needs: ['walk'] },
+    { id: 'routine', scene: 'One flatmate brushes their teeth at the mirror while the other leans in the doorway and explains the change.', blocking: 'The brusher keeps brushing with a real toothbrush, nodding, spitting and pointing with it; the talker paces the doorway. The brusher answers only with foam and gestures until the last line.', needs: ['toothbrush', 'mirror', 'walk'] },
   ],
   'wes-symmetry': [
     { id: 'tableau', scene: 'A symmetrical tableau.', blocking: 'Characters walk in from both sides to marks, turn 90 degrees at once, and deliver flat facts.', needs: ['walk'] },
