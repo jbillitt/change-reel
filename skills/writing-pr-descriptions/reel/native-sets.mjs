@@ -398,6 +398,55 @@ export const SETS = {
     place(b, 'door', [-7.85, 3], { face: 90 }); place(b, 'poster', [-7.9, 2, 0], { face: 90, colour: '#c8822a' });
     return { mood: 'neon', extent: 8, marks: { bar: [0, -1.4], left: [-1.2, -1.2], right: [1.2, -1.2], pool: [5, 3.8] }, obstacles: [[0, -2.6, 3.6, .45], [5, 2, .8, 1.4]] };
   },
+  // A broadcast news studio: the anchor desk, a wall of screens behind it, lights and studio cameras.
+  newsroom(b, o) {
+    const n = b.node(null, M());
+    room(b, n, { floor: '#14161c', wall: '#1c2230', width: 16, depth: 12, material: 'lacquer' });
+    place(b, 'screenwall', [0, 0, -5.7], { cols: 5, rows: 2, screens: o.screens || ['#2a6ad8', '#d83a3a', '#2a6ad8', '#e8a02a', '#2a6ad8'] });
+    b.part(n, 'box', 'lacquer', '#1a3a7a', [0, .5, -1.6], [4.2, 1, .9]); b.part(n, 'box', 'enamel', '#e8eef8', [0, 1.02, -1.6], [4.4, .05, 1.05]);
+    b.part(n, 'box', 'matte', '#3a8aff', [0, .55, -1.14], [4.2, .08, .01], undefined, 2);
+    for (const x of [-1, 1]) place(b, 'chair', [x, -2.3], { colour: '#1a1a22' });
+    for (const x of [-3.5, 0, 3.5]) place(b, 'spotlight', [x, 3.4, 1], { power: 36, tilt: .7 });
+    place(b, 'camera', [-3, 4.5], { face: 160 }); place(b, 'camera', [3, 4.5], { face: -160 });
+    return { mood: 'studio', extent: 7, marks: { anchor: [0, -2.3], left: [-1, -2.3], right: [1, -2.3], floor: [3.5, 0] }, obstacles: [[0, -1.6, 2.2, .5]] };
+  },
+  // A Cold War bunker: bare concrete, a big wall map with plotted tracks, consoles, a red phone and one hanging lamp.
+  bunker(b, o) {
+    const n = b.node(null, M());
+    room(b, n, { floor: '#4a4a46', wall: '#6a6a64', width: 14, depth: 10, material: 'stone', height: 3.2 });
+    b.part(n, 'box', 'matte', '#1e3a2a', [0, 2, -4.88], [6, 2.4, .04], undefined, .3);
+    for (let i = 0; i < 6; i++) b.part(n, 'box', 'matte', '#ffcf3a', [-2.4 + i * .95, 1.4 + (i % 3) * .5, -4.85], [.08, .08, .02], undefined, 3);
+    for (const x of [-4.5, -2.6, 2.6, 4.5]) place(b, 'desk', [x, -3.6], { colour: '#5a5e58' });
+    for (const x of [-4.5, -2.6, 2.6, 4.5]) place(b, 'monitor', [x, .76, -3.7], { screen: '#3aff7a', glow: 1.6 });
+    place(b, 'table', [0, .2], { colour: '#5a5e58' }); b.part(n, 'box', 'enamel', '#c8282a', [.3, .82, .2], [.22, .09, .16]); b.part(n, 'cylinder', 'enamel', '#c8282a', [.3, .9, .2], [.03, .22, .03], [0, 0, PI / 2]);
+    place(b, 'hanging-lamp', [0, .2], { height: 2.4, power: 10 });
+    for (const x of [-6.8, 6.8]) b.part(n, 'cylinder', 'metal', '#5a5e58', [x, 2.9, 0], [.12, 10, .12], [PI / 2, 0, 0]);
+    return { mood: 'interior', extent: 7, marks: { table: [0, 1.2], left: [-1.4, .8], right: [1.4, .8], map: [0, -3.2] }, obstacles: [[0, .2, .8, .5]] };
+  },
+  // An amusement arcade: two rows of glowing cabinets down a dark carpeted hall.
+  arcade(b, o) {
+    const n = b.node(null, M());
+    room(b, n, { floor: '#1a1030', wall: '#120c22', width: 14, depth: 12, material: 'cloth' });
+    const cols = ['#2a2a6a', '#6a1a3a', '#1a4a3a', '#4a2a6a'], scr = ['#3affd8', '#ff3aa8', '#ffcf3a', '#7aff3a'];
+    for (let i = 0; i < 6; i++) for (const s of [-1, 1]) place(b, 'cabinet', [s * 3.2, -4.5 + i * 1.6], { face: s * -90, colour: cols[(i + (s > 0)) % 4], screen: scr[(i * 3 + (s > 0)) % 4] });
+    for (let i = 0; i < 4; i++) place(b, 'cabinet', [-2.4 + i * 1.6, -5.4], { colour: cols[i], screen: scr[(i + 2) % 4] });
+    place(b, 'neon', [0, 3, -5.9], { colour: '#ff3aa8', width: 3 });
+    for (const z of [-3, 1]) place(b, 'hanging-lamp', [0, z], { height: 2.8, power: 5, colour: '#3a2a6a' });
+    return { mood: 'neon', extent: 7, marks: { aisle: [0, 0], left: [-1, 0], right: [1, 0], back: [0, -3.8] }, obstacles: [[-3.2, -.5, .4, 4.8], [3.2, -.5, .4, 4.8], [0, -5.4, 3, .4]] };
+  },
+  // A game-show studio: lit contestant podiums on one side, a privacy screen, the chooser's stool on the other.
+  gameshow(b, o) {
+    const n = b.node(null, M());
+    room(b, n, { floor: '#2a1440', wall: '#1a0c2a', width: 18, depth: 12, material: 'lacquer' });
+    b.part(n, 'cylinder', 'lacquer', '#3a1a5a', [0, .1, -1], [6, .2, 3.5]);
+    for (const x of [-4.2, -3, -1.8]) { place(b, 'podium', [x, -1.2], { colour: '#e8a02a' }); b.part(n, 'box', 'matte', '#ff3aa8', [x, .8, -.92], [.7, .08, .02], undefined, 2.5); }
+    b.part(n, 'box', 'cloth', '#d8c8f0', [0, 1.2, -1.2], [.15, 2.4, 2.6], undefined, .4);
+    for (let i = 0; i < 12; i++) b.part(n, 'sphere', 'matte', '#fff2c8', [0, .2 + i * .19, -.1], [.035, .035, .035], undefined, 1.4);
+    place(b, 'stool', [2.6, -1.2], { colour: '#e8a02a' });
+    b.part(n, 'box', 'matte', '#ff3aa8', [0, 2.8, -5.85], [8, 1.2, .04], undefined, 1.5);
+    for (const x of [-4, 0, 4]) place(b, 'spotlight', [x, 3.6, 1.5], { power: 34, tilt: .75 });
+    return { mood: 'studio', extent: 8, marks: { left: [-3, -.4], right: [2.6, -.4], centre: [0, 1.4], host: [0, 2] }, obstacles: [[0, -1.2, .12, 1.3], [-3, -1.2, 1.6, .35]] };
+  },
   // A fairway to a green: bunkers, a flag, trees down both sides and a cart path.
   golf(b, o) {
     const n = b.node(null, M());

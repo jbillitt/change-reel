@@ -613,6 +613,21 @@ export const PROPS = {
   door(b, n, o) { const h = o.height || 2.2, w = o.width || 1; b.part(n, 'box', 'wood', '#3a2a1e', [0, h / 2, 0], [w + .2, h + .1, .12]); const hinge = b.node(n, t => M([-w / 2, 0, .07], [0, -o.hinge(t) * 1.6, 0])); b.part(hinge, 'box', 'wood', o.colour || '#7a4a2a', [w / 2, h / 2, 0], [w, h, .06]); b.part(hinge, 'sphere', 'metal', '#c9a24a', [w * .85, h * .48, .05], [.04, .04, .04]); return h; },
   vault(b, n, o) { b.part(n, 'box', 'metal', '#5a5e66', [0, 1.6, -.3], [4, 3.6, .4]); const hinge = b.node(n, t => M([-1.45, 1.6, 0], [0, -o.hinge(t) * 1.7, 0])); const door = b.node(hinge, M([1.45, 0, 0])); b.part(door, 'cylinder', 'metal', o.colour || '#9aa1ab', [0, 0, 0], [1.4, .35, 1.4], [PI / 2, 0, 0]); b.part(door, 'torus', 'metal', '#c9ced6', [0, 0, .2], [1.2, 1.2, .6], [PI / 2, 0, 0]); const wheel = b.node(door, t => M([0, 0, .3], [0, 0, o.spin(t) * 6])); for (let i = 0; i < 3; i++) b.part(wheel, 'box', 'metal', '#dfe4ea', [0, 0, 0], [1.2, .07, .07], [0, 0, i * PI / 3]); b.part(wheel, 'cylinder', 'metal', '#dfe4ea', [0, 0, 0], [.18, .1, .18], [PI / 2, 0, 0]); for (let i = 0; i < 8; i++) b.part(door, 'sphere', 'metal', '#c9ced6', [1.1 * cos(i * PI / 4), 1.1 * sin(i * PI / 4), .2], [.07, .07, .07]); return 3.4; },
   rack(b, n, o) { b.part(n, 'box', 'lacquer', '#15171b', [0, 1, 0], [.7, 2, .8]); for (let i = 0; i < 9; i++) { b.part(n, 'box', 'metal', '#3a3e46', [0, .25 + i * .19, .405], [.62, .14, .01]); for (let j = 0; j < 4; j++) b.part(n, 'sphere', 'matte', j % 2 ? '#5ae08a' : '#6ff2ff', [-.25 + j * .05, .25 + i * .19, .412], [.012, .012, .005], undefined, t => hash(o.id, i * 9 + j + Math.floor(t * (2 + j))) > .4 ? 4 : .2); } return 2; },
+  // A dartboard on a backboard, hung at the regulation 1.73 m to the bull; three darts in it.
+  dartboard(b, n, o) { const y = 1.73;
+    b.part(n, 'box', 'wood', '#2a1a12', [0, y, -.04], [.75, .75, .04]);
+    for (const [r, c] of [[.23, '#141414'], [.17, '#d8c8a0'], [.16, '#b8282a'], [.1, '#141414'], [.094, '#2a8a4a'], [.032, '#2a8a4a'], [.014, '#b8282a']]) b.part(n, 'cylinder', 'cloth', c, [0, y, 0], [r, .02 + (.23 - r) * .05, r], [PI / 2, 0, 0]);
+    for (let i = 0; i < 20; i += 2) b.part(n, 'box', 'cloth', '#d8c8a0', [0, y, .012], [.006, .46, .004], [0, 0, i * PI / 10]);
+    for (const [x, z] of [[.03, .05], [-.06, .1], [.02, -.08]]) { b.part(n, 'cylinder', 'metal', '#c8ccd2', [x, y + z, .06], [.006, .12, .006], [PI / 2, 0, 0]); b.part(n, 'box', 'cloth', o.flight || '#3a7ae8', [x, y + z, .13], [.03, .03, .004]); }
+    return y + .38; },
+  // An arcade cabinet: a glowing screen, a lit marquee and a control deck.
+  cabinet(b, n, o) { const c = o.colour || '#2a2a6a';
+    b.part(n, 'box', 'lacquer', c, [0, .9, 0], [.66, 1.8, .7]);
+    b.part(n, 'box', 'matte', o.screen || '#3affd8', [0, 1.32, .33], [.5, .4, .01], [-.2, 0, 0], t => 1.4 + .4 * sin(t * 6 + (o.at?.[0] ?? 0)));
+    b.part(n, 'box', 'matte', o.marquee || '#ffcf3a', [0, 1.72, .34], [.6, .14, .02], undefined, 1.6);
+    b.part(n, 'box', 'lacquer', '#141414', [0, 1.0, .42], [.62, .08, .26], [.3, 0, 0]);
+    for (const x of [-.15, .05, .15]) b.part(n, 'sphere', 'enamel', x < 0 ? '#e83a3a' : '#3a8ae8', [x, 1.06, .46], [.03, .02, .03]);
+    return 1.8; },
   podium(b, n, o) { b.part(n, 'box', 'wood', o.colour || '#6a4a32', [0, .55, 0], [.8, 1.1, .55]); b.part(n, 'box', 'wood', o.colour || '#6a4a32', [0, 1.13, .05], [.9, .06, .6], [.25, 0, 0]); b.part(n, 'cylinder', 'lacquer', '#222222', [0, 1.3, .2], [.012, .3, .012], [.5, 0, 0]); return 1.2; },
   bench(b, n, o) { const w = o.width || 3; b.part(n, 'box', 'wood', o.colour || '#6a4a32', [0, .45, 0], [w, .08, .5]); b.part(n, 'box', 'wood', o.colour || '#6a4a32', [0, .85, -.22], [w, .6, .06]); for (const x of [-w / 2 + .1, w / 2 - .1]) b.part(n, 'box', 'wood', '#4a3222', [x, .22, 0], [.08, .44, .44]); return 1.15; },
   'judge-bench'(b, n, o) { b.part(n, 'box', 'wood', o.colour || '#5a3a24', [0, .8, 0], [4, 1.6, 1]); b.part(n, 'box', 'wood', '#6e4a2e', [0, 1.62, .05], [4.2, .08, 1.1]); for (let i = -3; i <= 3; i++) b.part(n, 'box', 'wood', '#4a2e1c', [i * .55, .8, .51], [.06, 1.3, .02]); b.part(n, 'cylinder', 'wood', '#3a2418', [.8, 1.7, .2], [.15, .06, .15]); return 1.7; },

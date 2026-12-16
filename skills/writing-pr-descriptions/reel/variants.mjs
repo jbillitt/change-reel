@@ -80,7 +80,7 @@ export const VARIANTS = {
     { id: 'reveal', scene: 'A family dinner where a secret comes out.', blocking: 'Someone stands, the table turns, a glass topples, a door slams on the way out, and the camera pushes in on one face.', needs: ['walk', 'double-take'] },
   ],
   'dating-show': [
-    { id: 'choice', scene: 'Three suitors, one choice.', blocking: 'Suitors step forward in turn with a pitch; the chooser walks past the flashy ones to the plain one; the losers sulk off.', needs: ['walk'] },
+    { id: 'choice', scene: 'A game-show date: three suitors at podiums, the chooser on the far side of a privacy screen.', blocking: 'Each suitor answers the chooser\'s question from their podium; the chooser listens behind the screen; the host walks round the screen for the reveal and the plain suitor steps out.', needs: ['walk', 'gameshow'] },
   ],
   'audio-guide': [
     { id: 'gallery', scene: 'A museum audio guide that talks over the visitors.', blocking: 'Visitors shuffle from exhibit to exhibit as the guide drones; one wanders off to the new wing and finds the real thing.', needs: ['walk'] },
@@ -113,7 +113,7 @@ export const VARIANTS = {
     { id: 'long-pot', scene: 'A long pot, called in whispers.', blocking: 'The player walks round the table, lines up, and the ball rolls the length of the table; the crowd holds, then claps.', needs: ['walk', 'roll'] },
   ],
   darts: [
-    { id: 'nine-darter', scene: 'A nine-dart finish on the last dart.', blocking: 'The thrower steps to the oche, throws, and turns away before it lands; the crowd swarm erupts.', needs: ['swarm'] },
+    { id: 'nine-darter', scene: 'A nine-dart finish on the last dart.', blocking: 'A pub darts match: the board on the wall, the thrower steps to the oche, throws, and turns away before it lands; the caller shouts the score; the crowd swarm erupts.', needs: ['swarm', 'dartboard'] },
   ],
   judges: [
     { id: 'panel', scene: 'A talent-show panel judges an act.', blocking: 'The act performs an over-the-top routine (dance, spin); the judges confer; one judge slams the button and stands.', needs: ['dance'] },
