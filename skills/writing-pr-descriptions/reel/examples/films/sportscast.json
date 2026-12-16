@@ -159,8 +159,9 @@
                 37
               ],
               "face": 180,
-              "variation": 0.8,
-              "bob": 0.04
+              "variation": 0.3,
+              "bob": 0.04,
+              "colour": "#c8282a"
             },
             {
               "id": "away",
@@ -175,8 +176,35 @@
                 0
               ],
               "face": -90,
-              "variation": 0.8,
-              "bob": 0.04
+              "variation": 0.3,
+              "bob": 0.04,
+              "colour": "#2a5ad8"
+            },
+            {
+              "id": "home-terrace",
+              "kind": "terrace",
+              "at": [
+                0,
+                37
+              ],
+              "face": 180,
+              "members": 9000,
+              "cols": 300,
+              "spacing": 0.62,
+              "colour": "#c8282a"
+            },
+            {
+              "id": "away-terrace",
+              "kind": "terrace",
+              "at": [
+                44,
+                0
+              ],
+              "face": -90,
+              "members": 6000,
+              "cols": 200,
+              "spacing": 0.62,
+              "colour": "#2a5ad8"
             }
           ],
           "action": [

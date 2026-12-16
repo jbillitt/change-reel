@@ -60,7 +60,9 @@ For native-only work run `cargo build --release --locked --bin film` and `cargo 
 
 Feedback lives in two artefacts' `feedback` collections: the first review (slug f7b7a864-e506-4c0b-86c1-d9cf66b4bc30, 79 notes) and "Change Reel 3.1" (slug 702f709e-0c5a-443b-9073-57226da5d489). Render with `REEL_NO_HISTORY=1 node build-reel.mjs <spec> <out>.mp4`, check a contact sheet of frames across the film (not three stills), then publish to the 3.1 artefact's `v2/` and its `/*REMADE*/` rows.
 
-Done this round: golf swing and hole in one, dribble, round football, two typists at one keyboard, upright draining pints and sips, a bubbling beaker in Eureka, medieval music, the promised-action critic rule, dealt openings and the samey-opening critic rule. Eureka is re-rendered but not yet published to the artefact.
+Done this round: golf swing and hole in one, dribble, round football, two typists at one keyboard, upright draining pints and sips, a bubbling beaker in Eureka, medieval music, the promised-action critic rule, dealt openings and the samey-opening critic rule. Eureka is published.
+
+Round 3 (also done, re-rendered and published): sportscast stadium (`terrace` prop under each `stands` swarm) and fans in team shirts; typing hands reach the keys; pints go to the lips when sipping.
 
 Still to do (newest notes first):
 - Shakespeare: medieval music (set `music.style: 'medieval'` in the film), the parcel zooms for no reason (a pop/scale key on the prop), the fight teleports (combat closes to 1.2 m in one jump; ease it as a step-in), and more celebration gestures.

@@ -674,7 +674,7 @@ function held(b, hand, what, k, pose, right) {
       // The beer inside drops with each sip (pose.drunk) and the head sits on top of it.
       const side = right ? -1 : 1, arm = p => (right ? p.armR : p.armL) || [0, 0, 0];
       const level = pose ? node(node(node(hand, t => M([0, -.05, .02], [arm(pose(t))[0], 0, 0])), t => M([0, 0, 0], [0, 0, -side * arm(pose(t))[1]])),
-        t => M([0, 0, .05], [-(pose(t).lean || 0) - 1.15 * (pose(t).sip || 0), 0, 0])) : h;
+        t => { const q = pose(t).sip || 0; return M([side * .05 * q, .2 * q, .05 - .18 * q], [-(pose(t).lean || 0) - .9 * q, 0, 0]); }) : h;
       part(level, 'lathe', 'glass', '#eef6f4', [0, 0, 0], [.048, .17, .048], undefined, 0, [[0, 0], [.85, 0], [1, 1], [0, 1]]);
       const fill = t => Math.max(.08, 1 - (pose ? pose(t).drunk || 0 : 0));
       const beer = node(level, t => M([0, -.075, 0], [0, 0, 0], [1, fill(t), 1]));
@@ -922,6 +922,13 @@ Object.assign(PROPS, {
   beaker(b, n, o) { b.part(n, 'lathe', 'glass', '#cfe8ff', [0, 0, 0], [.08, .22, .08], undefined, 0, [[0, 0], [1, 0], [1, 1], [.9, 1], [.9, .05], [0, .05]]); b.part(n, 'cylinder', 'matte', o.colour || '#5affb4', [0, .07, 0], [.07, .12, .07], undefined, t => (o.glow ?? 1.6) * (1 + .3 * sin(t * 4 + (o.phase || 0)))); return .22; },
   collider(b, n, o) { const r = o.radius || 2.4; b.part(n, 'torus', 'metal', '#9aa4b0', [0, r + .4, 0], [r, r, r]); const ring = b.node(n, t => M([0, r + .4, 0], [0, 0, t * 2 * (o.speed ?? 1)])); for (let i = 0; i < 8; i++) b.part(ring, 'sphere', 'matte', o.colour || '#5ad8ff', [r * cos(i * PI / 4), r * sin(i * PI / 4), .1], [.12, .12, .12], undefined, t => 3 + 4 * o.on(t)); b.part(n, 'box', 'metal', '#5a6068', [0, .2, 0], [r * 1.4, .4, 1]); b.lamp(n, [0, r + .4, 1], [1.2, 2.2, 3], o.power ?? 10, 7, o.on); return 2 * r + .4; },
   'golf-flag'(b, n, o) { b.part(n, 'cylinder', 'enamel', '#f4f0e8', [0, 1.1, 0], [.015, 2.2, .015]); const c = b.node(n, t => M([0, 2, 0], [0, .2 * sin(t * 2.2), 0])); b.part(c, 'box', 'cloth', o.colour || '#e83a2a', [.25, -.12, 0], [.5, .32, .01]); b.part(n, 'cylinder', 'matte', '#0a0a0a', [0, .002, 0], [.07, .004, .07]); return 2.2; },
+  // Stadium terracing under a `stands` swarm: give it the swarm's at, face, members, cols and spacing and every row has a step to stand on
+  // (the renderer lifts row r by .55 spacings and sets it back 1.1). Seats in the club colour, a roof and a back wall.
+  terrace(b, n, o) { const sp = o.spacing ?? .62, rows = Math.ceil((o.members ?? 3000) / (o.cols ?? 100)), w = (o.cols ?? 100) * sp + 2, h = .55 * sp, d = 1.1 * sp;
+    for (let r = 1; r <= rows; r++) { b.part(n, 'box', 'matte', '#8a8c90', [0, r * h / 2, -r * d], [w, r * h, d]); b.part(n, 'box', 'enamel', o.colour || '#c8282a', [0, r * h + .12, -r * d - d * .3], [w, .24, .08]); }
+    b.part(n, 'box', 'matte', '#5a5c62', [0, (rows * h + 5) / 2, -rows * d - d], [w, rows * h + 5, .4]);
+    b.part(n, 'box', 'metal', '#c8ccd2', [0, rows * h + 4.6, -rows * d / 2 - d], [w, .25, rows * d + 3], [-.08, 0, 0]);
+    b.part(n, 'box', 'enamel', '#f4f4ee', [0, .55, 1.2], [w, 1.1, .12]); return rows * h + 5; },
   tee(b, n, o) { b.part(n, 'cylinder', 'wood', o.colour || '#f4f0e8', [0, .025, 0], [.008, .05, .008]); b.part(n, 'cylinder', 'wood', o.colour || '#f4f0e8', [0, .052, 0], [.02, .008, .02]); return .06; },
   'golf-ball'(b, n, o) { b.part(n, 'sphere', 'enamel', o.colour || '#f8f8f4', [0, .021, 0], [.021, .021, .021]); return .045; },
   bunker(b, n, o) { b.part(n, 'cylinder', 'stone', '#e8d8a8', [0, .002, 0], [o.radius || 3, .01, (o.radius || 3) * .6]); return .02; },

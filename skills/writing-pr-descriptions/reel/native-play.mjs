@@ -1167,10 +1167,10 @@ export const GESTURES = {
     s.armR = mixv(s.armR, [.32 + .22 * k, -.4, 0], e); s.armL = mixv(s.armL, [.32 + .22 * k, -.4, 0], e);
     s.lean += .45 * e; s.crouch += .1 * e; s.head[1] += .35 * e; } },
   // A sip: the glass comes up to the mouth, tips, the head goes back, and it comes down again a little emptier.
-  drink: { dur: 2.2, attack: .35, bend: [.3, 2.15], pose: (s, u, e, g, actor) => {
+  drink: { dur: 2.2, attack: .35, bend: [.3, 2.3], pose: (s, u, e, g, actor) => {
     if (actor?.critter) { s.lean += .5 * e; s.head[1] += .5 * e; return; }
     const k = smooth(clamp((u - .35) / .35)) * (1 - smooth(clamp((u - 1.45) / .4)));
-    s.armR = mixv(s.armR, [.95, -.3, 0], e); s.sip = (s.sip || 0) + k * e; s.head[1] -= .22 * k * e; } },
+    s.armR = mixv(s.armR, [1.45, -.3, 0], e); s.sip = (s.sip || 0) + k * e; s.head[1] -= .22 * k * e; } },
   kick: { dur: .7, attack: .05, pose: (s, u, e) => { const k = sin(clamp(u / .6) * PI) * e; s.legR -= 1.3 * k; s.lean -= .22 * k; s.armL = mixv(s.armL, [.4, .9, 0], k); s.armR = mixv(s.armR, [.4, .9, 0], k); } },
   kneel: { dur: 2.4, attack: .35, pose: (s, u, e) => { s.crouch += .38 * e; s.legL += 1.5 * e; s.kneeL += 1.6 * e; s.legR -= .1 * e; s.kneeR += 1.5 * e; s.head[1] -= .1 * e; } },
   stagger: { dur: 1.2, attack: .05, pose: (s, u, e) => { s.lean -= (.25 + .12 * osc(u, 2.2)) * e; s.sway += .2 * e * osc(u, 1.6); s.armL = mixv(s.armL, [.6, .6, 0], e); s.armR = mixv(s.armR, [.6, .6, 0], e); s.head[1] -= .15 * e; } },
@@ -1184,7 +1184,8 @@ export const GESTURES = {
   slump: { dur: 2, pose: (s, u, e) => { s.lean += .32 * e; s.head[1] += .45 * e; s.armL = mixv(s.armL, [-.05, .02, 0], e); s.armR = mixv(s.armR, [-.05, .02, 0], e); s.crouch += .04 * e; } },
   cheer: { dur: 1.6, pose: (s, u, e) => { s.armL = mixv(s.armL, [.25, 2.6, 0], e); s.armR = mixv(s.armR, [.25, 2.6, 0], e); s.bob += .18 * e * abs(osc(u, 1.4)); s.head[1] -= .2 * e; } },
   facepalm: { dur: 1.8, bend: [.14, 1.12], pose: (s, u, e) => { s.armR = mixv(s.armR, [2.48, 0, .8], e); s.head[1] += .35 * e; s.lean += .08 * e; } },
-  type: { dur: 2, bend: [1.24, 1.24], pose: (s, u, e) => { s.armL = mixv(s.armL, [1.15 + .08 * osc(u, 5), -.2, 0], e); s.armR = mixv(s.armR, [1.15 + .08 * osc(u + .1, 5.3), -.2, 0], e); s.head[1] += .28 * e; } },
+  // Typing at desk height: fingers on the keys (about .8 m), not hovering. Standing typists lean over the desk to reach it.
+  type: { dur: 2, bend: [.55, .55], pose: (s, u, e) => { s.armL = mixv(s.armL, [.62 + .05 * osc(u, 5), -.24, 0], e); s.armR = mixv(s.armR, [.62 + .05 * osc(u + .1, 5.3), -.24, 0], e); s.lean += .32 * e; s.head[1] += .22 * e; } },
   carry: { dur: 2, bend: [1, 1], pose: (s, u, e) => { s.armL = mixv(s.armL, [1.25, -.22, 0], e); s.armR = mixv(s.armR, [1.25, -.22, 0], e); } },
   think: { dur: 2, bend: [1.3, 1.95], pose: (s, u, e) => { s.armR = mixv(s.armR, [1.94, 0, .68], e); s.armL = mixv(s.armL, [.9, -.6, 0], e); s.head[2] += .12 * e; s.head[1] -= .12 * e; } },
   clap: { dur: 1.5, pose: (s, u, e) => { const c = -.25 + .22 * abs(osc(u, 2.6)); s.armL = mixv(s.armL, [1.25, c, 0], e); s.armR = mixv(s.armR, [1.25, c, 0], e); } },
