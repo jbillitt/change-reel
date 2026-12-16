@@ -572,6 +572,16 @@ function upright(b, hand) {
     return [c[0][0], c[1][0], c[2][0], 0, c[0][1], c[1][1], c[2][1], 0, c[0][2], c[1][2], c[2][2], 0, 0, 0, .04, 1];
   });
 }
+// A blocky low-resolution photo on a screen (a street at dusk, a face): the joke of every enhance scene.
+const PICTURES = {
+  street: ['SSSSSSSSSSSS', 'SSBBSSSBBBSS', 'SBBBBSBBBBBS', 'BBWBBBBBWBBB', 'BBBBBBBBBBBB', 'RRRRCCCRRRRR', 'RRRRCCCRRRRR'],
+  face: ['SSSSHHHHSSSS', 'SSSHHHHHHSSS', 'SSSFFFFFFSSS', 'SSSFEFFEFSSS', 'SSSFFFFFFSSS', 'SSSSFMMFSSSS', 'SSSSSFFSSSSS'],
+};
+const PICTURE_COLOURS = { S: '#5a6a8a', B: '#3a3a4a', W: '#ffd27a', R: '#2a2a30', C: '#c8282a', H: '#3a2a1e', F: '#d8a080', E: '#1a1a1a', M: '#9a4a4a' };
+function pixelPicture(b, n, [x, y, z], w, h, name) {
+  const rows = PICTURES[name] || PICTURES.street, dx = w / rows[0].length, dy = h / rows.length;
+  rows.forEach((row, r) => [...row].forEach((ch, c) => b.part(n, 'box', 'matte', PICTURE_COLOURS[ch], [x - w / 2 + dx * (c + .5), y + h / 2 - dy * (r + .5), z], [dx, dy, .004], undefined, 1.1)));
+}
 // A held object hangs from the hand node, pointing forward.
 function held(b, hand, what, k) {
   const { part, node, lamp } = b;
@@ -650,6 +660,9 @@ export const PROPS = {
     for (const [x, z] of [[.03, .05], [-.06, .1], [.02, -.08]]) { b.part(n, 'cylinder', 'metal', '#c8ccd2', [x, y + z, .06], [.006, .12, .006], [PI / 2, 0, 0]); b.part(n, 'box', 'cloth', o.flight || '#3a7ae8', [x, y + z, .13], [.03, .03, .004]); }
     return y + .38; },
   // An arcade cabinet: a glowing screen, a lit marquee and a control deck.
+  keyboard(b, n, o) { b.part(n, 'box', 'lacquer', o.colour || '#1e2026', [0, .015, 0], [.44, .03, .15], [.08, 0, 0]);
+    for (let r = 0; r < 4; r++) for (let c = 0; c < 12; c++) b.part(n, 'box', 'enamel', '#3a3e48', [-.195 + c * .0355, .034 + r * .003, -.05 + r * .033], [.03, .012, .028]);
+    b.part(n, 'box', 'enamel', '#3a3e48', [0, .036, .085], [.2, .012, .028]); return .05; },
   microscope(b, n, o) { b.part(n, 'box', 'enamel', '#f4f4f0', [0, .03, 0], [.18, .06, .22]); b.part(n, 'box', 'enamel', '#f4f4f0', [0, .2, -.07], [.06, .34, .06], [.2, 0, 0]);
     b.part(n, 'cylinder', 'lacquer', '#1a1a1e', [0, .32, .02], [.035, .22, .035], [-.5, 0, 0]); b.part(n, 'box', 'enamel', '#d8d8d4', [0, .14, .03], [.14, .015, .12]);
     b.part(n, 'cylinder', 'metal', '#c8ccd2', [0, .42, -.03], [.02, .08, .02], [-.5, 0, 0]); b.part(n, 'sphere', 'matte', '#fff2c8', [0, .08, .03], [.02, .01, .02], undefined, 3); return .46; },
@@ -769,7 +782,7 @@ Object.assign(PROPS, {
   banner(b, n, o) { b.part(n, 'cylinder', 'wood', '#4a3424', [0, 2, 0], [.04, 4, .04]); const c = b.node(n, t => M([0, 3.1, 0], [0, .12 * sin(t * 2.4 + (o.phase || 0)), 0])); b.part(c, 'box', 'cloth', o.colour || '#2a4ab8', [.45, -.4, 0], [.9, 1.6, .02]); b.part(c, 'box', 'cloth', o.trim || '#e8c23a', [.45, -.4, .015], [.3, .3, .02], [0, 0, PI / 4]); return 4; },
   sofa(b, n, o) { const w = o.width || 2.2, c = o.colour || '#5a6a8a'; b.part(n, 'box', 'cloth', c, [0, .3, 0], [w, .4, .9]); b.part(n, 'box', 'cloth', shade(c, .9), [0, .75, -.35], [w, .7, .22]); for (const s of [-1, 1]) b.part(n, 'box', 'cloth', shade(c, .9), [s * (w / 2 - .1), .5, 0], [.2, .6, .9]); for (const s of [-1, 1]) b.part(n, 'box', 'cloth', shade(c, 1.08), [s * w / 4.4, .55, .05], [w / 2.3, .12, .72]); return 1.1; },
   rug(b, n, o) { b.part(n, 'box', 'cloth', o.colour || '#8a3a2a', [0, .005, 0], [o.width || 3, .01, o.depth || 2]); b.part(n, 'box', 'cloth', o.trim || '#d8b47a', [0, .007, 0], [(o.width || 3) - .3, .01, (o.depth || 2) - .3]); b.part(n, 'box', 'cloth', o.colour || '#8a3a2a', [0, .009, 0], [(o.width || 3) - .5, .01, (o.depth || 2) - .5]); return .02; },
-  tv(b, n, o) { b.part(n, 'box', 'wood', '#3a2a20', [0, .25, 0], [1.6, .5, .45]); b.part(n, 'box', 'lacquer', '#111214', [0, 1.05, 0], [1.4, .82, .06]); b.part(n, 'box', 'matte', o.screen || '#6ab0ff', [0, 1.05, .035], [1.3, .72, .01], undefined, t => 1.2 + .3 * sin(t * 7) * sin(t * 2.3)); return 1.5; },
+  tv(b, n, o) { b.part(n, 'box', 'wood', '#3a2a20', [0, .25, 0], [1.6, .5, .45]); b.part(n, 'box', 'lacquer', '#111214', [0, 1.05, 0], [1.4, .82, .06]); b.part(n, 'box', 'matte', o.screen || '#6ab0ff', [0, 1.05, .035], [1.3, .72, .01], undefined, t => 1.2 + .3 * sin(t * 7) * sin(t * 2.3)); if (o.picture) pixelPicture(b, n, [0, 1.05, .042], 1.3, .72, o.picture); return 1.5; },
   kettle(b, n, o) { b.part(n, 'lathe', 'metal', o.colour || '#d8dce2', [0, 0, 0], [.11, .2, .11], undefined, 0, [[0, 0], [1, 0], [1, .7], [.6, 1], [0, 1]]); b.part(n, 'torus', 'lacquer', '#2a2a2e', [0, .22, 0], [.08, .08, .08], [0, 0, PI / 2]); b.part(n, 'cylinder', 'metal', o.colour || '#d8dce2', [.12, .1, 0], [.02, .14, .02], [0, 0, -.8]); return .3; },
   teacup(b, n, o) { b.part(n, 'cylinder', 'enamel', '#f4f0e8', [0, .005, 0], [.09, .01, .09]); b.part(n, 'lathe', 'enamel', o.colour || '#f4f0e8', [0, .01, 0], [.05, .06, .05], undefined, 0, [[0, 0], [.7, 0], [1, 1], [0, 1]]); b.part(n, 'cylinder', 'matte', '#7a4a2a', [0, .06, 0], [.045, .002, .045]); return .07; },
   present(b, n, o) { const s = o.size || .5, c = o.colour || '#c83a5a', r = o.ribbon || '#f2c23a'; b.part(n, 'box', 'paper', c, [0, s * .45, 0], [s, s * .9, s]); for (const k of [0, 1]) b.part(n, 'box', 'cloth', r, [0, s * .45, 0], k ? [s * 1.01, s * .91, s * .12] : [s * .12, s * .91, s * 1.01]); const lid = b.node(n, t => M([0, s * .9, -s / 2], [-o.hinge(t) * 1.9, 0, 0])); b.part(lid, 'box', 'paper', c, [0, s * .07, s / 2], [s * 1.06, s * .14, s * 1.06]); b.part(lid, 'torus', 'cloth', r, [0, s * .2, s / 2], [s * .2, s * .2, s * .2], [0, 0, PI / 2]); b.part(n, 'sphere', 'matte', o.glow || '#fff2c8', [0, s * .8, 0], [s * .3, s * .1, s * .3], undefined, t => 5 * o.hinge(t)); return s; },
