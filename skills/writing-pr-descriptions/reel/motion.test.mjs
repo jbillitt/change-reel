@@ -82,20 +82,15 @@ test('a gesture cue prefers the exact word but still accepts a stem', () => {
   assert.equal(cueTime(sc, { line: 0, word: 'fou' }), 1);
 });
 
-test('native plan combines animated solids, projected camera samples and timed type across a transition', () => {
-  const sc = { type: 'frame', start: 1, end: 4, vstart: .7, vend: 4, tin: .6, transition: 'wipe',
+test('a play cuts in across a transition and seeks back to the same frame', () => {
+  const sc = { type: 'frame', id: 'p', start: 1, end: 4, vstart: .7, vend: 4, tin: .6, transition: 'wipe',
     lines: [{ start: 1.5, len: 1, words: [{ w: 'Bell', start: 1.7, end: 2 }] }],
-    layers: [{ type: 'text', args: ['Revealed', 10, 20, 30, '#ffffff'], start: { line: 0, word: 'bell' } }],
-    world: { camera: [{ at: 0, target: [0, 0, 0], distance: 8 }], samples: 2,
-      objects: [{ shape: 'box', color: '#ffaa33', keys: [{ at: { line: 0, word: 0 }, position: [2, 0, 0] }] }] } };
-  const film = compose({ title: 'Intro', scenes: [sc] }, null, 30, 'paper', []);
+    world: { play: { set: 'stage', props: [{ id: 'bell', kind: 'bell', at: [0, 0] }], shots: [{ at: 0, on: 'bell', size: 'medium' }] } } };
+  const film = compose({ title: 'Intro', scenes: [sc] }, null, 30, 'paper');
   const cut = film.at(1);
   assert.equal(cut.layers.length, 2);
   assert.equal(cut.transition, 'wipe');
   assert.ok(Math.abs(cut.progress - .5) < 1e-8);
-  assert.ok(!cut.layers[1].ops.some(op => op.text?.[0] === 'Revealed'));
-  const detail = film.at(1.9);
-  assert.ok(detail.layers[0].ops.some(op => op.text?.[0] === 'Revealed'));
-  assert.equal(detail.layers[0].samples[1].models[0][12], 2);
+  assert.equal(cut.layers[1].world, 0);
   assert.deepEqual(film.at(1), cut);
 });

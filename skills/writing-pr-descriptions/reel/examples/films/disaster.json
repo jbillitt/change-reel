@@ -1,77 +1,413 @@
 {
-  "title": "The retry storm",
-  "pr": "client: retry with exponential backoff and jitter",
-  "hook": "Retries buried the city.",
-  "coldOpen": false,
-  "chapters": false,
-  "look": "studio",
-  "scenario": { "world": "disaster", "telling": "absurd escalation", "design": "play" },
-  "music": { "style": "arcade" },
-  "scenes": [
-    {
-      "type": "frame",
-      "id": "storm",
-      "voice": "bm_george",
-      "hold": 1.2,
-      "world": {
-        "play": {
-          "set": "city",
-          "mood": "dusk",
-          "cast": [
-            { "id": "pat", "kind": "worker", "at": [0.6, -0.6], "face": 10, "voice": "af_heart", "hold": "clipboard", "skin": "#e0b090" }
-          ],
-          "props": [
-            { "id": "service", "kind": "building", "at": [0, -9], "width": 5, "height": 8, "depth": 4, "colour": "#3a5a7a" },
-            { "id": "requests", "kind": "parcel", "count": 420, "layout": "pile", "at": [0, -2], "base": 11, "item": 0.7,
-              "appear": { "at": { "line": 1, "word": "retried" }, "until": { "line": 3, "end": true }, "curve": "exponential" } },
-            { "id": "trickle", "kind": "parcel", "count": 4, "layout": "line", "at": [0, -3.5], "spread": 2,
-              "appear": { "at": { "line": 5, "word": "stop" }, "until": { "line": 5, "end": true }, "curve": "linear" } }
-          ],
-          "action": [
-            { "at": { "line": 0, "word": "paused" }, "who": "service", "do": "flatten", "to": 0.92, "for": 0.2 },
-            { "at": { "line": 0, "word": "seconds" }, "who": "service", "do": "restore" },
-            { "at": { "line": 1, "word": "retried" }, "who": "pat", "do": "look", "target": "service" },
-            { "at": { "line": 2 }, "who": "pat", "do": "look", "target": "camera" },
-            { "at": { "line": 2, "word": "just" }, "who": "pat", "do": "shrug" },
-            { "at": { "line": 3, "word": "outnumbered" }, "who": "pat", "do": "panic", "for": 1.5 },
-            { "at": { "line": 4, "word": "waits" }, "who": "requests", "do": "vanish", "stagger": 0.008, "order": "random" },
-            { "at": { "line": 6 }, "who": "pat", "do": "look", "target": "camera" },
-            { "at": { "line": 6, "word": "calmer" }, "who": "pat", "do": "sigh" }
-          ],
-          "shots": [
-            { "at": 0, "on": "service", "size": "wide", "lens": 24, "angle": "high", "side": 0, "move": "drift", "frame": 22 },
-            { "at": { "line": 1 }, "on": "pat", "size": "full", "lens": 35, "side": 25, "move": "push" },
-            { "at": { "line": 2 }, "on": "pat", "size": "medium-close", "lens": 60, "side": -10 },
-            { "at": { "line": 3 }, "on": "pat", "size": "full", "lens": 24, "angle": "worm", "side": 0, "move": "rise" }, { "at": { "line": 3, "word": "city" }, "on": "requests", "lens": 32, "from": [5, 11, 26], "move": "drift" },
-            { "at": { "line": 4 }, "on": "requests", "lens": 35, "from": [-3, 2.5, 13], "move": "drift" },
-            { "at": { "line": 5 }, "on": "trickle", "size": "wide", "lens": 40, "side": 0, "move": "push" },
-            { "at": { "line": 6 }, "on": "pat", "size": "medium-close", "lens": 60, "side": 5, "move": "push" }
-          ],
-          "titles": [
-            { "kind": "location", "at": 0.3, "until": { "line": 0, "end": true }, "text": "18:15. THE PAYMENTS DISTRICT.", "sub": "a two-second pause" },
-            { "kind": "count", "at": { "line": 1, "word": "retried" }, "until": { "line": 3, "end": true }, "from": 1, "to": 1048576, "for": 4.5, "ease": "in", "sub": "retries in flight", "colour": "#ff8a5a", "x": 1830, "y": 150 },
-            { "kind": "statement", "at": { "line": 4, "word": "twice" }, "until": { "line": 4, "end": true, "offset": 0.6 }, "text": ["Wait 1s, 2s, 4s, 8s", "+ a random spread"], "accent": ["spread"], "size": 72 },
-            { "kind": "tag", "at": { "line": 5, "word": "stop" }, "until": { "line": 5, "end": true, "offset": 0.4 }, "on": "trickle-3", "text": "delay = base * 2^n * random()", "lift": 0.3, "dx": -400 }
-          ],
-          "samples": 8
-        }
+ "title": "The retry storm",
+ "pr": "client: retry with exponential backoff and jitter",
+ "hook": "Retries buried the city.",
+ "coldOpen": false,
+ "chapters": false,
+ "look": "studio",
+ "scenario": {
+  "world": "disaster",
+  "telling": "absurd escalation",
+  "design": "play"
+ },
+ "music": {
+  "style": "arcade",
+  "emotion": [
+   "playful",
+   "tense",
+   "triumphant"
+  ],
+  "arrangement": "build",
+  "colour": "glock",
+  "ending": "button",
+  "lift": true
+ },
+ "scenes": [
+  {
+   "type": "frame",
+   "id": "storm",
+   "voice": "bm_george",
+   "hold": 1.2,
+   "world": {
+    "play": {
+     "set": "city",
+     "mood": "dusk",
+     "cast": [
+      {
+       "id": "pat",
+       "kind": "worker",
+       "at": [
+        0.6,
+        -0.6
+       ],
+       "face": 10,
+       "voice": "af_heart",
+       "hold": "clipboard",
+       "skin": "#e0b090"
+      }
+     ],
+     "props": [
+      {
+       "id": "service",
+       "kind": "building",
+       "at": [
+        0,
+        -9
+       ],
+       "width": 5,
+       "height": 8,
+       "depth": 4,
+       "colour": "#3a5a7a"
       },
-      "lines": [
-        { "say": "At quarter past six, the payments service paused for two seconds." },
-        { "say": "Every client retried at once. Then their retries retried.", "pause": 0.3 },
-        { "who": "pat", "say": "It's fine. It's just retries.", "pause": 0.4 },
-        { "say": "By half past, the requests outnumbered the city.", "pause": 0.5 },
-        { "say": "The fix is backoff with jitter. Each retry waits twice as long as the last, plus a random spread.", "pause": 0.3 },
-        { "say": "So they stop arriving together, and the service gets room to recover.", "pause": 0.2 },
-        { "who": "pat", "say": "Much calmer.", "pause": 0.5 }
-      ]
+      {
+       "id": "requests",
+       "kind": "parcel",
+       "count": 420,
+       "layout": "pile",
+       "at": [
+        0,
+        -2
+       ],
+       "base": 11,
+       "item": 0.7,
+       "appear": {
+        "at": {
+         "line": 1,
+         "word": "retried"
+        },
+        "until": {
+         "line": 3,
+         "end": true
+        },
+        "curve": "exponential"
+       }
+      },
+      {
+       "id": "trickle",
+       "kind": "parcel",
+       "count": 4,
+       "layout": "line",
+       "at": [
+        0,
+        -3.5
+       ],
+       "spread": 2,
+       "appear": {
+        "at": {
+         "line": 5,
+         "word": "stop"
+        },
+        "until": {
+         "line": 5,
+         "end": true
+        },
+        "curve": "linear"
+       }
+      }
+     ],
+     "action": [
+      {
+       "at": {
+        "line": 0,
+        "word": "paused"
+       },
+       "who": "service",
+       "do": "flatten",
+       "to": 0.92,
+       "for": 0.2
+      },
+      {
+       "at": {
+        "line": 0,
+        "word": "seconds"
+       },
+       "who": "service",
+       "do": "restore"
+      },
+      {
+       "at": {
+        "line": 1,
+        "word": "retried"
+       },
+       "who": "pat",
+       "do": "look",
+       "target": "service"
+      },
+      {
+       "at": {
+        "line": 2
+       },
+       "who": "pat",
+       "do": "look",
+       "target": "camera"
+      },
+      {
+       "at": {
+        "line": 2,
+        "word": "just"
+       },
+       "who": "pat",
+       "do": "shrug"
+      },
+      {
+       "at": {
+        "line": 3,
+        "word": "outnumbered"
+       },
+       "who": "pat",
+       "do": "panic",
+       "for": 1.5
+      },
+      {
+       "at": {
+        "line": 4,
+        "word": "waits"
+       },
+       "who": "requests",
+       "do": "vanish",
+       "stagger": 0.008,
+       "order": "random"
+      },
+      {
+       "at": {
+        "line": 6
+       },
+       "who": "pat",
+       "do": "look",
+       "target": "camera"
+      },
+      {
+       "at": {
+        "line": 6,
+        "word": "calmer"
+       },
+       "who": "pat",
+       "do": "sigh"
+      },
+      {
+       "at": {
+        "line": 0
+       },
+       "who": "pat",
+       "do": "walk",
+       "to": [
+        -0.8,
+        0.4
+       ],
+       "face": 20
+      },
+      {
+       "at": {
+        "line": 2
+       },
+       "who": "pat",
+       "do": "shrug"
+      },
+      {
+       "at": {
+        "line": 6
+       },
+       "who": "pat",
+       "do": "sit"
+      }
+     ],
+     "shots": [
+      {
+       "at": 0,
+       "on": "service",
+       "size": "wide",
+       "lens": 24,
+       "angle": "high",
+       "side": 0,
+       "move": "drift",
+       "frame": 22
+      },
+      {
+       "at": {
+        "line": 1
+       },
+       "on": "pat",
+       "size": "full",
+       "lens": 35,
+       "side": 25,
+       "move": "push"
+      },
+      {
+       "at": {
+        "line": 2
+       },
+       "on": "pat",
+       "size": "medium-close",
+       "lens": 60,
+       "side": -10
+      },
+      {
+       "at": {
+        "line": 3
+       },
+       "on": "pat",
+       "size": "full",
+       "lens": 24,
+       "angle": "worm",
+       "side": 0,
+       "move": "rise"
+      },
+      {
+       "at": {
+        "line": 3,
+        "word": "city"
+       },
+       "on": "requests",
+       "lens": 32,
+       "from": [
+        5,
+        11,
+        26
+       ],
+       "move": "drift"
+      },
+      {
+       "at": {
+        "line": 4
+       },
+       "on": "requests",
+       "lens": 35,
+       "from": [
+        -3,
+        2.5,
+        13
+       ],
+       "move": "drift"
+      },
+      {
+       "at": {
+        "line": 5
+       },
+       "on": "trickle",
+       "size": "wide",
+       "lens": 40,
+       "side": 0,
+       "move": "push"
+      },
+      {
+       "at": {
+        "line": 6
+       },
+       "on": "pat",
+       "size": "medium-close",
+       "lens": 60,
+       "side": 5,
+       "move": "push"
+      }
+     ],
+     "titles": [
+      {
+       "kind": "location",
+       "at": 0.3,
+       "until": {
+        "line": 0,
+        "end": true
+       },
+       "text": "18:15. THE PAYMENTS DISTRICT.",
+       "sub": "a two-second pause"
+      },
+      {
+       "kind": "count",
+       "at": {
+        "line": 1,
+        "word": "retried"
+       },
+       "until": {
+        "line": 3,
+        "end": true
+       },
+       "from": 1,
+       "to": 1048576,
+       "for": 4.5,
+       "ease": "in",
+       "sub": "retries in flight",
+       "colour": "#ff8a5a",
+       "x": 1830,
+       "y": 150
+      },
+      {
+       "kind": "statement",
+       "at": {
+        "line": 4,
+        "word": "twice"
+       },
+       "until": {
+        "line": 4,
+        "end": true,
+        "offset": 0.6
+       },
+       "text": [
+        "Wait 1s, 2s, 4s, 8s",
+        "+ a random spread"
+       ],
+       "accent": [
+        "spread"
+       ],
+       "size": 72
+      },
+      {
+       "kind": "tag",
+       "at": {
+        "line": 5,
+        "word": "stop"
+       },
+       "until": {
+        "line": 5,
+        "end": true,
+        "offset": 0.4
+       },
+       "on": "trickle-3",
+       "text": "delay = base * 2^n * random()",
+       "lift": 0.3,
+       "dx": -400
+      }
+     ],
+     "samples": 8
+    }
+   },
+   "lines": [
+    {
+     "say": "At quarter past six, the payments service paused for two seconds."
     },
     {
-      "type": "card",
-      "transition": "dip",
-      "text": "Wait longer. Spread out.",
-      "sub": "Exponential backoff with jitter.",
-      "start_here": "client/retry.ts"
+     "say": "Every client retried at once. Then their retries retried.",
+     "pause": 0.3
+    },
+    {
+     "who": "pat",
+     "say": "It's fine. It's just retries.",
+     "pause": 0.4
+    },
+    {
+     "say": "By half past, the requests outnumbered the city.",
+     "pause": 0.5
+    },
+    {
+     "say": "The fix is backoff with jitter. Each retry waits twice as long as the last, plus a random spread.",
+     "pause": 0.3
+    },
+    {
+     "say": "So they stop arriving together, and the service gets room to recover.",
+     "pause": 0.2
+    },
+    {
+     "who": "pat",
+     "say": "Much calmer.",
+     "pause": 0.5
     }
-  ]
+   ]
+  },
+  {
+   "type": "card",
+   "transition": "dip",
+   "text": "Wait longer. Spread out.",
+   "sub": "Exponential backoff with jitter.",
+   "start_here": "client/retry.ts"
+  }
+ ]
 }

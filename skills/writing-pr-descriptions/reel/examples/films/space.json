@@ -1,85 +1,475 @@
 {
-  "title": "Abort",
-  "pr": "deploy: one-step rollback to the last good release",
-  "hook": "Liftoff, then the other way.",
-  "coldOpen": false,
-  "chapters": false,
-  "look": "studio",
-  "scenario": { "world": "space", "telling": "mission control", "design": "play" },
-  "music": { "style": "techno" },
-  "scenes": [
-    {
-      "type": "frame",
-      "id": "abort",
-      "voice": "bm_george",
-      "hold": 1.2,
-      "world": {
-        "play": {
-          "set": "space",
-          "cast": [
-            { "id": "ada", "kind": "astronaut", "at": [-3.2, 1.2], "face": 25, "voice": "bf_emma" },
-            { "id": "control", "kind": "person", "at": [4.2, 0.6], "face": -15, "hat": "headset", "outfit": "#e8e4da", "hair": "#2a2420", "hairStyle": "bun", "skin": "#c68a5e", "voice": "af_nova" }
-          ],
-          "props": [
-            { "id": "ground", "kind": "moon", "at": [0, -40, -4], "radius": 40, "colour": "#b8b4ac" },
-            { "id": "rocket", "kind": "rocket", "at": [0, -3] },
-            { "id": "desk", "kind": "desk", "at": [4.2, 1.5] },
-            { "id": "screen", "kind": "monitor", "at": [4.1, 0.77, 1.4], "face": 180 },
-            { "id": "db", "kind": "rack", "at": [7.5, -3.5], "face": -30 }
-          ],
-          "action": [
-            { "at": { "line": 0, "word": "launching" }, "who": "rocket", "do": "launch", "to": 45, "for": 4 },
-            { "at": { "line": 0, "word": "launching" }, "who": "ada", "do": "look", "target": "rocket" },
-            { "at": { "line": 2 }, "who": "ada", "do": "look", "target": "control" },
-            { "at": { "line": 2, "word": "checkout" }, "who": "ada", "do": "point", "target": "rocket" },
-            { "at": { "line": 3 }, "who": "control", "do": "type", "for": 1.4 },
-            { "at": { "line": 4, "word": "redeploys" }, "who": "rocket", "do": "sink", "to": 0, "for": 3.6, "ease": "smooth" },
-            { "at": { "line": 4, "word": "reverse" }, "who": "ada", "do": "walk", "by": [-1.6, 0.8], "backwards": true },
-            { "at": { "line": 4, "word": "reverse" }, "who": "control", "do": "glance", "target": "rocket", "for": 1.5 },
-            { "at": { "line": 5 }, "who": "rocket", "do": "off" },
-            { "at": { "line": 5, "word": "database" }, "who": "db", "do": "glow", "to": 1.5 },
-            { "at": { "line": 6, "word": "fine" }, "who": "ada", "do": "salute" },
-            { "at": { "line": 6 }, "who": "control", "do": "turn", "face": 0 }, { "at": { "line": 7 }, "who": "control", "do": "look", "target": "camera" }
-          ],
-          "shots": [
-            { "at": 0, "on": "rocket", "size": "wide", "lens": 24, "angle": "low", "side": 15, "move": "push" },
-            { "at": { "line": 0, "word": "launching" }, "on": "rocket", "size": "wide", "lens": 32, "angle": "worm", "side": -10, "move": "track" },
-            { "at": { "line": 1 }, "on": "rocket", "size": "wide", "lens": 85, "side": 30, "move": "track" },
-            { "at": { "line": 2 }, "on": "ada", "size": "medium-close", "lens": 60, "side": 15 },
-            { "at": { "line": 3 }, "on": "control", "size": "medium", "lens": 50, "side": -15, "hand": 0.3 },
-            { "at": { "line": 4, "word": "redeploys" }, "on": "rocket", "size": "wide", "lens": 40, "angle": "low", "side": 20, "move": "track" },
-            { "at": { "line": 5 }, "on": "db", "size": "full", "lens": 50, "side": 15, "move": "push" },
-            { "at": { "line": 6 }, "on": ["ada", "rocket"], "size": "wide", "lens": 35, "move": "drift" },
-            { "at": { "line": 7 }, "on": "control", "size": "medium-close", "lens": 70, "side": -10, "move": "snap-zoom", "zoomAt": 0.45, "zoom": 0.5 }
-          ],
-          "titles": [
-            { "kind": "location", "at": 0.3, "until": { "line": 0, "end": true }, "text": "MARE DEPLOYUM. T-0.", "sub": "release day" },
-            { "kind": "tag", "at": { "line": 0, "word": "launching" }, "until": { "line": 1, "end": true }, "on": "rocket", "text": "v2.8.0", "lift": 0.3 },
-            { "kind": "count", "at": { "line": 1, "word": "climb" }, "until": { "line": 3, "end": true }, "from": 3, "to": 4800, "for": 2.2, "sub": "errors per minute", "colour": "#ff6a4a", "x": 1830, "y": 150 },
-            { "kind": "tag", "at": { "line": 4, "word": "worked" }, "until": { "line": 4, "end": true, "offset": 0.4 }, "on": "rocket", "text": "v2.7.3", "lift": 0.3 },
-            { "kind": "tag", "at": { "line": 5, "word": "columns" }, "until": { "line": 5, "end": true, "offset": 0.5 }, "on": "db", "text": "orders.currency stays", "lift": 0.2 },
-            { "kind": "count", "at": { "line": 6, "word": "fine" }, "until": { "line": 7, "end": true }, "from": 4800, "to": 2, "for": 1.2, "ease": "snap", "sub": "errors per minute", "x": 1830, "y": 150 }
-          ],
-          "samples": 8
-        }
+ "title": "Abort",
+ "pr": "deploy: one-step rollback to the last good release",
+ "hook": "Liftoff, then the other way.",
+ "coldOpen": false,
+ "chapters": false,
+ "look": "studio",
+ "scenario": {
+  "world": "space",
+  "telling": "mission control",
+  "design": "play"
+ },
+ "music": {
+  "style": "techno"
+ },
+ "scenes": [
+  {
+   "type": "frame",
+   "id": "abort",
+   "voice": "bm_george",
+   "hold": 1.2,
+   "world": {
+    "play": {
+     "set": "space",
+     "cast": [
+      {
+       "id": "ada",
+       "kind": "astronaut",
+       "at": [
+        -3.2,
+        1.2
+       ],
+       "face": 25,
+       "voice": "bf_emma"
       },
-      "lines": [
-        { "who": "control", "say": "Release is go. Launching the new version." },
-        { "say": "Shortly after liftoff, the error rate starts to climb.", "pause": 0.5 },
-        { "who": "ada", "say": "Control, checkout has stopped working.", "pause": 0.4 },
-        { "who": "control", "say": "Roll it back.", "pause": 0.4 },
-        { "say": "A rollback redeploys the last version that worked. Everything runs in reverse.", "pause": 0.3 },
-        { "say": "Except the database. Its migrations ran forwards, so the old code must still read the new columns.", "pause": 0.4 },
-        { "who": "ada", "say": "Back on the pad. Checkout's fine.", "pause": 0.4 },
-        { "who": "control", "say": "Nobody mention this at lunch.", "pause": 0.5 }
-      ]
+      {
+       "id": "control",
+       "kind": "person",
+       "at": [
+        4.2,
+        0.6
+       ],
+       "face": -15,
+       "hat": "headset",
+       "outfit": "#e8e4da",
+       "hair": "#2a2420",
+       "hairStyle": "bun",
+       "skin": "#c68a5e",
+       "voice": "af_nova"
+      }
+     ],
+     "props": [
+      {
+       "id": "ground",
+       "kind": "moon",
+       "at": [
+        0,
+        -40,
+        -4
+       ],
+       "radius": 40,
+       "colour": "#b8b4ac"
+      },
+      {
+       "id": "rocket",
+       "kind": "rocket",
+       "at": [
+        0,
+        -3
+       ]
+      },
+      {
+       "id": "desk",
+       "kind": "desk",
+       "at": [
+        4.2,
+        1.5
+       ]
+      },
+      {
+       "id": "screen",
+       "kind": "monitor",
+       "at": [
+        4.1,
+        0.77,
+        1.4
+       ],
+       "face": 180
+      },
+      {
+       "id": "db",
+       "kind": "rack",
+       "at": [
+        7.5,
+        -3.5
+       ],
+       "face": -30
+      }
+     ],
+     "action": [
+      {
+       "at": {
+        "line": 0,
+        "word": "launching"
+       },
+       "who": "rocket",
+       "do": "launch",
+       "to": 45,
+       "for": 4
+      },
+      {
+       "at": {
+        "line": 0,
+        "word": "launching"
+       },
+       "who": "ada",
+       "do": "look",
+       "target": "rocket"
+      },
+      {
+       "at": {
+        "line": 2
+       },
+       "who": "ada",
+       "do": "look",
+       "target": "control"
+      },
+      {
+       "at": {
+        "line": 2,
+        "word": "checkout"
+       },
+       "who": "ada",
+       "do": "point",
+       "target": "rocket"
+      },
+      {
+       "at": {
+        "line": 3
+       },
+       "who": "control",
+       "do": "type",
+       "for": 1.4
+      },
+      {
+       "at": {
+        "line": 4,
+        "word": "redeploys"
+       },
+       "who": "rocket",
+       "do": "sink",
+       "to": 0,
+       "for": 3.6,
+       "ease": "smooth"
+      },
+      {
+       "at": {
+        "line": 4,
+        "word": "reverse"
+       },
+       "who": "ada",
+       "do": "walk",
+       "by": [
+        -1.6,
+        0.8
+       ],
+       "backwards": true
+      },
+      {
+       "at": {
+        "line": 4,
+        "word": "reverse"
+       },
+       "who": "control",
+       "do": "glance",
+       "target": "rocket",
+       "for": 1.5
+      },
+      {
+       "at": {
+        "line": 5
+       },
+       "who": "rocket",
+       "do": "off"
+      },
+      {
+       "at": {
+        "line": 5,
+        "word": "database"
+       },
+       "who": "db",
+       "do": "glow",
+       "to": 1.5
+      },
+      {
+       "at": {
+        "line": 6,
+        "word": "fine"
+       },
+       "who": "ada",
+       "do": "salute"
+      },
+      {
+       "at": {
+        "line": 6
+       },
+       "who": "control",
+       "do": "turn",
+       "face": 0
+      },
+      {
+       "at": {
+        "line": 7
+       },
+       "who": "control",
+       "do": "look",
+       "target": "camera"
+      },
+      {
+       "at": {
+        "line": 2,
+        "word": "stopped"
+       },
+       "who": "control",
+       "do": "facepalm"
+      },
+      {
+       "at": {
+        "line": 6
+       },
+       "who": "control",
+       "do": "pump"
+      }
+     ],
+     "shots": [
+      {
+       "at": 0,
+       "on": "rocket",
+       "size": "wide",
+       "lens": 24,
+       "angle": "low",
+       "side": 15,
+       "move": "push"
+      },
+      {
+       "at": {
+        "line": 0,
+        "word": "launching"
+       },
+       "on": "rocket",
+       "size": "wide",
+       "lens": 32,
+       "angle": "worm",
+       "side": -10,
+       "move": "track"
+      },
+      {
+       "at": {
+        "line": 1
+       },
+       "on": "rocket",
+       "size": "wide",
+       "lens": 85,
+       "side": 30,
+       "move": "track"
+      },
+      {
+       "at": {
+        "line": 2
+       },
+       "on": "ada",
+       "size": "medium-close",
+       "lens": 60,
+       "side": 15
+      },
+      {
+       "at": {
+        "line": 3
+       },
+       "on": "control",
+       "size": "medium",
+       "lens": 50,
+       "side": -15,
+       "hand": 0.3
+      },
+      {
+       "at": {
+        "line": 4,
+        "word": "redeploys"
+       },
+       "on": "rocket",
+       "size": "wide",
+       "lens": 40,
+       "angle": "low",
+       "side": 20,
+       "move": "track"
+      },
+      {
+       "at": {
+        "line": 5
+       },
+       "on": "db",
+       "size": "full",
+       "lens": 50,
+       "side": 15,
+       "move": "push"
+      },
+      {
+       "at": {
+        "line": 6
+       },
+       "on": [
+        "ada",
+        "rocket"
+       ],
+       "size": "wide",
+       "lens": 35,
+       "move": "drift"
+      },
+      {
+       "at": {
+        "line": 7
+       },
+       "on": "control",
+       "size": "medium-close",
+       "lens": 70,
+       "side": -10,
+       "move": "snap-zoom",
+       "zoomAt": 0.45,
+       "zoom": 0.5
+      }
+     ],
+     "titles": [
+      {
+       "kind": "location",
+       "at": 0.3,
+       "until": {
+        "line": 0,
+        "end": true
+       },
+       "text": "MARE DEPLOYUM. T-0.",
+       "sub": "release day"
+      },
+      {
+       "kind": "tag",
+       "at": {
+        "line": 0,
+        "word": "launching"
+       },
+       "until": {
+        "line": 1,
+        "end": true
+       },
+       "on": "rocket",
+       "text": "v2.8.0",
+       "lift": 0.3
+      },
+      {
+       "kind": "count",
+       "at": {
+        "line": 1,
+        "word": "climb"
+       },
+       "until": {
+        "line": 3,
+        "end": true
+       },
+       "from": 3,
+       "to": 4800,
+       "for": 2.2,
+       "sub": "errors per minute",
+       "colour": "#ff6a4a",
+       "x": 1830,
+       "y": 150
+      },
+      {
+       "kind": "tag",
+       "at": {
+        "line": 4,
+        "word": "worked"
+       },
+       "until": {
+        "line": 4,
+        "end": true,
+        "offset": 0.4
+       },
+       "on": "rocket",
+       "text": "v2.7.3",
+       "lift": 0.3
+      },
+      {
+       "kind": "tag",
+       "at": {
+        "line": 5,
+        "word": "columns"
+       },
+       "until": {
+        "line": 5,
+        "end": true,
+        "offset": 0.5
+       },
+       "on": "db",
+       "text": "orders.currency stays",
+       "lift": 0.2
+      },
+      {
+       "kind": "count",
+       "at": {
+        "line": 6,
+        "word": "fine"
+       },
+       "until": {
+        "line": 7,
+        "end": true
+       },
+       "from": 4800,
+       "to": 2,
+       "for": 1.2,
+       "ease": "snap",
+       "sub": "errors per minute",
+       "x": 1830,
+       "y": 150
+      }
+     ],
+     "samples": 8
+    }
+   },
+   "lines": [
+    {
+     "who": "control",
+     "say": "Release is go. Launching the new version."
     },
     {
-      "type": "card",
-      "transition": "dip",
-      "text": "Roll back the code. Not the data.",
-      "sub": "The old release must read the new schema.",
-      "start_here": "deploy/rollback.ts"
+     "say": "Shortly after liftoff, the error rate starts to climb.",
+     "pause": 0.5
+    },
+    {
+     "who": "ada",
+     "say": "Control, checkout has stopped working.",
+     "pause": 0.4
+    },
+    {
+     "who": "control",
+     "say": "Roll it back.",
+     "pause": 0.4
+    },
+    {
+     "say": "A rollback redeploys the last version that worked. Everything runs in reverse.",
+     "pause": 0.3
+    },
+    {
+     "say": "Except the database. Its migrations ran forwards, so the old code must still read the new columns.",
+     "pause": 0.4
+    },
+    {
+     "who": "ada",
+     "say": "Back on the pad. Checkout's fine.",
+     "pause": 0.4
+    },
+    {
+     "who": "control",
+     "say": "Nobody mention this at lunch.",
+     "pause": 0.5
     }
-  ]
+   ]
+  },
+  {
+   "type": "card",
+   "transition": "dip",
+   "text": "Roll back the code. Not the data.",
+   "sub": "The old release must read the new schema.",
+   "start_here": "deploy/rollback.ts"
+  }
+ ]
 }

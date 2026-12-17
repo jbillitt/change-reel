@@ -1,142 +1,584 @@
 {
-  "title": "Search checks the cache first",
-  "pr": "search: cache recent results",
-  "coldOpen": false,
-  "chapters": false,
-  "look": "paper",
-  "scenario": { "world": "post room", "telling": "before and after", "design": "play" },
-  "music": { "style": "lofi" },
-  "scenes": [
-    {
-      "type": "frame",
-      "id": "walk",
-      "voice": "am_michael",
-      "hold": 0.6,
-      "world": {
-        "play": {
-          "set": { "kind": "office", "desks": [[-4.5, 1.5], [0, -2], [6, 1.5]] },
-          "rehearse": true,
-          "cast": [
-            { "id": "courier", "kind": "worker", "performer": "kit", "at": [1.4, 0.6], "face": 135, "outfit": "#c25a3a", "skin": "#c08a62", "hat": "cap" }
-          ],
-          "props": [
-            { "id": "db", "kind": "rack", "at": [6.2, -4.4], "face": -20 },
-            { "id": "door", "kind": "door", "at": [-8.8, 5.1], "face": 90 },
-            { "id": "rack", "kind": "bench", "at": [-7.2, 3.4], "face": 90 },
-            { "id": "answer", "kind": "parcel", "at": [-7.14, 0.49, 3.2], "face": 90,
-              "appear": { "at": { "line": 1, "word": "waits" }, "until": { "line": 1, "word": "waits", "offset": 0.5 }, "curve": "back" } }
-          ],
-          "action": [
-            { "at": { "line": 0, "word": "walk", "offset": -0.3 }, "who": "courier", "do": "walk", "to": [5.4, -3.6], "until": { "line": 1, "offset": -0.2 } },
-            { "at": { "line": 1 }, "who": "courier", "do": "move", "to": [-4.7, 3.2], "for": 0, "face": -90 },
-            { "at": { "line": 2 }, "who": "courier", "do": "walk", "to": [-6.48, 3.2], "until": { "line": 2, "word": "takes" } },
-            { "at": { "line": 2, "word": "takes", "offset": -0.18 }, "who": "courier", "do": "carry" },
-            { "at": { "line": 2, "word": "takes", "offset": 0.5 }, "who": "answer", "do": "vanish" },
-            { "at": { "line": 2, "word": "gone" }, "who": "courier", "do": "nod" }
-          ],
-          "shots": [
-            { "at": 0, "on": [3.6, 1, -1.6], "aimY": 0, "frame": 5.3, "lens": 32, "angle": "high", "side": -12 },
-            { "at": { "line": 0, "word": "database" }, "on": "db", "from": [7.7, 1.7, 0.8], "lens": 40, "move": "push" },
-            { "at": { "line": 1 }, "on": "rack", "from": [-3.4, 1.8, 6.6], "lens": 40, "move": "push" },
-            { "at": { "line": 2 }, "on": [-5.0, 1.0, 3.3], "aimY": 0, "from": [-1.8, 1.7, 7.4], "lens": 32 },
-            { "at": { "line": 2, "word": "gone" }, "on": "courier", "from": [-3.0, 1.6, 5.4], "lens": 50 }
-          ],
-          "titles": [
-            { "kind": "tag", "at": { "line": 0, "word": "database" }, "until": { "line": 0, "end": true, "offset": 0.4 }, "on": "db", "text": "db.search()", "lift": 0.1 },
-            { "kind": "tag", "at": { "line": 1, "word": "rack" }, "until": { "line": 1, "end": true, "offset": 0.4 }, "on": "rack", "text": "cache", "lift": 0.1 },
-            { "kind": "statement", "at": { "line": 2, "word": "gone" }, "until": { "line": 2, "end": true, "offset": 0.6 }, "text": ["No walk.", "The rack answers."], "accent": ["rack"], "size": 80 }
-          ]
-        }
+ "title": "Search checks the cache first",
+ "pr": "search: cache recent results",
+ "coldOpen": false,
+ "chapters": false,
+ "look": "paper",
+ "scenario": {
+  "world": "post room",
+  "telling": "before and after",
+  "design": "play"
+ },
+ "music": {
+  "style": "lofi",
+  "emotion": [
+   "curious",
+   "calm",
+   "warm"
+  ],
+  "arrangement": "build",
+  "colour": "musicbox",
+  "ending": "ring"
+ },
+ "scenes": [
+  {
+   "type": "frame",
+   "id": "walk",
+   "voice": "am_michael",
+   "hold": 0.6,
+   "world": {
+    "play": {
+     "set": {
+      "kind": "office",
+      "desks": [
+       [
+        -4.5,
+        1.5
+       ],
+       [
+        0,
+        -2
+       ],
+       [
+        6,
+        1.5
+       ]
+      ]
+     },
+     "rehearse": true,
+     "cast": [
+      {
+       "id": "courier",
+       "kind": "worker",
+       "performer": "kit",
+       "at": [
+        1.4,
+        0.6
+       ],
+       "face": 135,
+       "outfit": "#c25a3a",
+       "skin": "#c08a62",
+       "hat": "cap",
+       "voice": "bf_isabella"
+      }
+     ],
+     "props": [
+      {
+       "id": "db",
+       "kind": "rack",
+       "at": [
+        6.2,
+        -4.4
+       ],
+       "face": -20
       },
-      "lines": [
-        { "say": "Every search used to walk all the way to the database." },
-        { "say": "Now the answer to a recent search waits on a rack by the door.", "pause": 0.5 },
-        { "say": "A repeat search takes it from the rack, and the walk is gone.", "pause": 0.3 }
-      ]
-    },
-    {
-      "type": "frame",
-      "id": "code",
-      "native": "code",
-      "voice": "am_michael",
-      "transition": "push",
-      "hold": 1.2,
-      "lines": [
-        { "say": "The handler looks in the cache first, and keeps each database result for five minutes." }
-      ],
-      "blocks": [
-        {
-          "block": "code-diff",
-          "file": "search.ts",
-          "lang": "ts",
-          "box": [96, 214, 1120],
-          "states": [
-            "export async function search(query: string) {\n  return db.search(query);\n}",
-            "export async function search(query: string) {\n  const hit = cache.get(query);\n  if (hit) return hit;\n  const result = await db.search(query);\n  cache.set(query, result, { ttlSeconds: 300 });\n  return result;\n}"
-          ]
-        }
-      ]
-    },
-    {
-      "type": "frame",
-      "id": "expiry",
-      "voice": "am_michael",
-      "transition": "push",
-      "hold": 0.6,
-      "world": {
-        "play": {
-          "set": { "kind": "office", "desks": [[-4.5, 1.5], [0, -2], [6, 1.5]] },
-          "props": [
-            { "id": "door", "kind": "door", "at": [-8.8, 5.1], "face": 90 },
-            { "id": "rack", "kind": "bench", "at": [-7.2, 3.4], "face": 90 },
-            { "id": "old-1", "kind": "parcel", "at": [-7.14, 0.49, 2.6], "face": 90 },
-            { "id": "old-2", "kind": "parcel", "at": [-7.14, 0.49, 3.3], "face": 90 },
-            { "id": "old-3", "kind": "parcel", "at": [-7.14, 0.49, 4.0], "face": 90 }
-          ],
-          "action": [
-            { "at": { "line": 0, "word": "leaves" }, "who": ["old-1", "old-2", "old-3"], "do": "vanish", "stagger": 0.25 }
-          ],
-          "shots": [
-            { "at": 0, "on": "rack", "from": [-3.4, 1.8, 6.6], "lens": 40 },
-            { "at": { "line": 0, "word": "leaves" }, "on": "rack", "from": [-3.4, 1.8, 6.6], "lens": 35, "move": "pull" }
-          ],
-          "titles": [
-            { "kind": "statement", "at": { "line": 0, "word": "stale" }, "until": { "line": 0, "end": true, "offset": 0.5 }, "text": ["Five minutes,", "then gone."], "accent": ["gone"], "size": 80 }
-          ]
-        }
+      {
+       "id": "door",
+       "kind": "door",
+       "at": [
+        -8.8,
+        5.1
+       ],
+       "face": 90
       },
-      "lines": [
-        { "say": "After five minutes an answer leaves the rack, so a stale result never lingers." }
-      ]
-    },
-    {
-      "type": "frame",
-      "id": "check",
-      "native": "check",
-      "checks": [
-        { "word": "expiry", "name": "Expiry", "detail": "Answers leave after five minutes" },
-        { "word": "miss", "name": "A miss", "detail": "Still reaches the database" },
-        { "word": "write", "name": "Writes", "detail": "Clear the cached answer for that query" }
-      ],
-      "voice": "am_michael",
-      "transition": "push",
-      "hold": 0.6,
-      "lines": [
-        {
-          "say": "To review: the five-minute expiry, a miss still reaches the database, and a write clears its cached answer.",
-          "sfx": [
-            { "name": "ping", "word": "expiry", "offset": 0.25 },
-            { "name": "ping", "word": "miss", "offset": 0.25 },
-            { "name": "ping", "word": "write", "offset": 0.25 }
-          ]
-        }
-      ]
-    },
-    {
-      "type": "card",
-      "transition": "dip",
-      "text": "Ask the rack first.",
-      "sub": "Recent searches, five minutes, no walk."
+      {
+       "id": "rack",
+       "kind": "bench",
+       "at": [
+        -7.2,
+        3.4
+       ],
+       "face": 90
+      },
+      {
+       "id": "answer",
+       "kind": "parcel",
+       "at": [
+        -7.14,
+        0.49,
+        3.2
+       ],
+       "face": 90,
+       "appear": {
+        "at": {
+         "line": 1,
+         "word": "waits"
+        },
+        "until": {
+         "line": 1,
+         "word": "waits",
+         "offset": 0.5
+        },
+        "curve": "back"
+       }
+      }
+     ],
+     "action": [
+      {
+       "at": {
+        "line": 0,
+        "word": "walk",
+        "offset": -0.3
+       },
+       "who": "courier",
+       "do": "walk",
+       "to": [
+        5.4,
+        -3.6
+       ],
+       "until": {
+        "line": 1,
+        "offset": -0.2
+       }
+      },
+      {
+       "at": {
+        "line": 1
+       },
+       "who": "courier",
+       "do": "move",
+       "to": [
+        -4.7,
+        3.2
+       ],
+       "for": 0,
+       "face": -90
+      },
+      {
+       "at": {
+        "line": 2
+       },
+       "who": "courier",
+       "do": "walk",
+       "to": [
+        -6.48,
+        3.2
+       ],
+       "until": {
+        "line": 2,
+        "word": "takes"
+       }
+      },
+      {
+       "at": {
+        "line": 2,
+        "word": "takes",
+        "offset": -0.18
+       },
+       "who": "courier",
+       "do": "carry",
+       "target": "answer"
+      },
+      {
+       "at": {
+        "line": 2,
+        "word": "gone"
+       },
+       "who": "courier",
+       "do": "nod"
+      },
+      {
+       "at": {
+        "line": 3
+       },
+       "who": "courier",
+       "do": "turn",
+       "face": 20
+      },
+      {
+       "at": {
+        "line": 3,
+        "word": "walk"
+       },
+       "who": "courier",
+       "do": "pump"
+      }
+     ],
+     "shots": [
+      {
+       "at": 0,
+       "on": [
+        3.6,
+        1,
+        -1.6
+       ],
+       "aimY": 0,
+       "frame": 5.3,
+       "lens": 32,
+       "angle": "high",
+       "side": -12,
+       "size": "wide"
+      },
+      {
+       "at": {
+        "line": 0,
+        "word": "database"
+       },
+       "on": "db",
+       "from": [
+        7.7,
+        1.7,
+        0.8
+       ],
+       "lens": 40,
+       "move": "push",
+       "size": "full"
+      },
+      {
+       "at": {
+        "line": 1
+       },
+       "on": "rack",
+       "from": [
+        -3.4,
+        1.8,
+        6.6
+       ],
+       "lens": 40,
+       "move": "push",
+       "size": "medium"
+      },
+      {
+       "at": {
+        "line": 2
+       },
+       "on": [
+        -5.0,
+        1.0,
+        3.3
+       ],
+       "aimY": 0,
+       "from": [
+        -1.8,
+        1.7,
+        7.4
+       ],
+       "lens": 32,
+       "size": "wide"
+      },
+      {
+       "at": {
+        "line": 2,
+        "word": "gone"
+       },
+       "on": "courier",
+       "from": [
+        -3.0,
+        1.6,
+        5.4
+       ],
+       "lens": 50,
+       "size": "medium-close"
+      }
+     ],
+     "titles": [
+      {
+       "kind": "tag",
+       "at": {
+        "line": 0,
+        "word": "database"
+       },
+       "until": {
+        "line": 0,
+        "end": true,
+        "offset": 0.4
+       },
+       "on": "db",
+       "text": "db.search()",
+       "lift": 0.1
+      },
+      {
+       "kind": "tag",
+       "at": {
+        "line": 1,
+        "word": "rack"
+       },
+       "until": {
+        "line": 1,
+        "end": true,
+        "offset": 0.4
+       },
+       "on": "rack",
+       "text": "cache",
+       "lift": 0.1
+      },
+      {
+       "kind": "statement",
+       "at": {
+        "line": 2,
+        "word": "gone"
+       },
+       "until": {
+        "line": 2,
+        "end": true,
+        "offset": 0.6
+       },
+       "text": [
+        "No walk.",
+        "The rack answers."
+       ],
+       "accent": [
+        "rack"
+       ],
+       "size": 80
+      }
+     ]
     }
-  ]
+   },
+   "lines": [
+    {
+     "say": "Every search used to walk all the way to the database."
+    },
+    {
+     "say": "Now the answer to a recent search waits on a rack by the door.",
+     "pause": 0.5
+    },
+    {
+     "say": "A repeat search takes it from the rack, and the walk is gone.",
+     "pause": 0.3
+    },
+    {
+     "who": "courier",
+     "say": "Same answer. No walk.",
+     "pause": 0.4
+    }
+   ]
+  },
+  {
+   "type": "frame",
+   "id": "code",
+   "native": "code",
+   "voice": "am_michael",
+   "transition": "push",
+   "hold": 1.2,
+   "lines": [
+    {
+     "say": "The handler looks in the cache first, and keeps each database result for five minutes."
+    }
+   ],
+   "blocks": [
+    {
+     "block": "code-diff",
+     "file": "search.ts",
+     "lang": "ts",
+     "box": [
+      96,
+      214,
+      1120
+     ],
+     "states": [
+      "export async function search(query: string) {\n  return db.search(query);\n}",
+      "export async function search(query: string) {\n  const hit = cache.get(query);\n  if (hit) return hit;\n  const result = await db.search(query);\n  cache.set(query, result, { ttlSeconds: 300 });\n  return result;\n}"
+     ]
+    }
+   ]
+  },
+  {
+   "type": "frame",
+   "id": "expiry",
+   "voice": "am_michael",
+   "transition": "push",
+   "hold": 0.6,
+   "world": {
+    "play": {
+     "set": {
+      "kind": "office",
+      "desks": [
+       [
+        -4.5,
+        1.5
+       ],
+       [
+        0,
+        -2
+       ],
+       [
+        6,
+        1.5
+       ]
+      ]
+     },
+     "props": [
+      {
+       "id": "door",
+       "kind": "door",
+       "at": [
+        -8.8,
+        5.1
+       ],
+       "face": 90
+      },
+      {
+       "id": "rack",
+       "kind": "bench",
+       "at": [
+        -7.2,
+        3.4
+       ],
+       "face": 90
+      },
+      {
+       "id": "old-1",
+       "kind": "parcel",
+       "at": [
+        -7.14,
+        0.49,
+        2.6
+       ],
+       "face": 90
+      },
+      {
+       "id": "old-2",
+       "kind": "parcel",
+       "at": [
+        -7.14,
+        0.49,
+        3.3
+       ],
+       "face": 90
+      },
+      {
+       "id": "old-3",
+       "kind": "parcel",
+       "at": [
+        -7.14,
+        0.49,
+        4.0
+       ],
+       "face": 90
+      }
+     ],
+     "action": [
+      {
+       "at": {
+        "line": 0,
+        "word": "leaves"
+       },
+       "who": [
+        "old-1",
+        "old-2",
+        "old-3"
+       ],
+       "do": "vanish",
+       "stagger": 0.25
+      },
+      {
+       "at": {
+        "line": 0,
+        "word": "lingers"
+       },
+       "who": "door",
+       "do": "open"
+      }
+     ],
+     "shots": [
+      {
+       "at": 0,
+       "on": "rack",
+       "from": [
+        -3.4,
+        1.8,
+        6.6
+       ],
+       "lens": 40
+      },
+      {
+       "at": {
+        "line": 0,
+        "word": "leaves"
+       },
+       "on": "rack",
+       "from": [
+        -3.4,
+        1.8,
+        6.6
+       ],
+       "lens": 35,
+       "move": "pull"
+      }
+     ],
+     "titles": [
+      {
+       "kind": "statement",
+       "at": {
+        "line": 0,
+        "word": "stale"
+       },
+       "until": {
+        "line": 0,
+        "end": true,
+        "offset": 0.5
+       },
+       "text": [
+        "Five minutes,",
+        "then gone."
+       ],
+       "accent": [
+        "gone"
+       ],
+       "size": 80
+      }
+     ]
+    }
+   },
+   "lines": [
+    {
+     "say": "After five minutes an answer leaves the rack, so a stale result never lingers."
+    }
+   ]
+  },
+  {
+   "type": "frame",
+   "id": "check",
+   "native": "check",
+   "checks": [
+    {
+     "word": "expiry",
+     "name": "Expiry",
+     "detail": "Answers leave after five minutes"
+    },
+    {
+     "word": "miss",
+     "name": "A miss",
+     "detail": "Still reaches the database"
+    },
+    {
+     "word": "write",
+     "name": "Writes",
+     "detail": "Clear the cached answer for that query"
+    }
+   ],
+   "voice": "am_michael",
+   "transition": "push",
+   "hold": 0.6,
+   "lines": [
+    {
+     "say": "To review: the five-minute expiry, a miss still reaches the database, and a write clears its cached answer.",
+     "sfx": [
+      {
+       "name": "ping",
+       "word": "expiry",
+       "offset": 0.25
+      },
+      {
+       "name": "ping",
+       "word": "miss",
+       "offset": 0.25
+      },
+      {
+       "name": "ping",
+       "word": "write",
+       "offset": 0.25
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "type": "card",
+   "transition": "dip",
+   "text": "Ask the rack first.",
+   "sub": "Recent searches, five minutes, no walk."
+  }
+ ]
 }

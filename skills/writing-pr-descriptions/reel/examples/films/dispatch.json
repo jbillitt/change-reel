@@ -1,50 +1,257 @@
 {
-  "title": "The night shift",
-  "coldOpen": false,
-  "chapters": false,
-  "look": "studio",
-  "scenario": { "world": "sorting floor", "telling": "a queue changes shape", "design": "play" },
-  "music": { "style": "jazz" },
-  "scenes": [{
-    "type": "frame",
-    "id": "dispatch",
-    "voice": "bm_george",
-    "hold": 0.9,
-    "world": {
-      "play": {
-        "set": { "kind": "stage", "floor": "#24374a" },
-        "aspect": 1.777778,
-        "blocking": "auto",
-        "marks": { "queue": [0, 1], "lanes": [0, 2], "counter": [0, -0.4] },
-        "cast": [
-          { "id": "porter", "performer": "kit", "mark": "counter", "outfit": "#d07034", "voice": "am_michael" },
-          { "id": "chief", "performer": "vale", "at": [-4, -0.4], "outfit": "#3a8c94" },
-          { "id": "clerk", "performer": "pip", "at": [4, -0.4], "outfit": "#8983c3" }
-        ],
-        "props": [
-          { "id": "jobs", "kind": "parcel", "count": 9, "layout": "line", "mark": "queue", "spread": 0.8, "jitter": 0, "colour": "#e5ac51" }
-        ],
-        "action": [
-          { "at": 0, "who": "porter", "do": "look", "target": "jobs-0" },
-          { "at": { "line": 0, "word": "worker" }, "who": "porter", "do": "sigh" },
-          { "at": { "line": 1 }, "who": ["chief", "porter", "clerk"], "do": "walk", "to": { "layout": "chevron", "mark": "counter", "spread": 1.3, "depth": 0.35 }, "for": 1.5, "face": 0 },
-          { "at": { "line": 1, "word": "three", "offset": -0.2 }, "who": "jobs", "do": "slide", "to": { "layout": "grid", "mark": "lanes", "cols": 3, "spread": 1.3, "yaw": 90 }, "for": 0.85, "strafe": true },
-          { "at": { "line": 2 }, "who": "porter", "do": "look", "target": "camera" },
-          { "at": { "line": 2, "word": "fourth", "offset": -0.2 }, "who": "porter", "do": "sceptical", "until": { "line": 2, "end": true } }
-        ],
-        "shots": [
-          { "at": 0, "on": [0, 0.55, 1], "aimY": 0, "from": [4.6, 0.85, 2.1], "lens": 30 },
-          { "at": { "line": 0, "word": "worker" }, "on": "porter", "size": "medium-close", "side": -18 },
-          { "at": { "line": 1 }, "on": [0, 0, 1.65], "aimY": 0, "angle": "overhead", "side": 0, "frame": 6.1, "lens": 35 },
-          { "at": { "line": 1, "word": "time" }, "on": [0, 0.36, 1.3], "aimY": 0, "from": [0, 3.4, 7.6], "lens": 30 },
-          { "at": { "line": 2 }, "on": "porter", "size": "close", "side": 8 }
-        ]
+ "title": "The night shift",
+ "coldOpen": false,
+ "chapters": false,
+ "look": "studio",
+ "scenario": {
+  "world": "sorting floor",
+  "telling": "a queue changes shape",
+  "design": "play"
+ },
+ "music": {
+  "style": "jazz"
+ },
+ "scenes": [
+  {
+   "type": "frame",
+   "id": "dispatch",
+   "voice": "bm_george",
+   "hold": 0.9,
+   "world": {
+    "play": {
+     "set": {
+      "kind": "stage",
+      "floor": "#24374a"
+     },
+     "aspect": 1.777778,
+     "blocking": "auto",
+     "marks": {
+      "queue": [
+       0,
+       1
+      ],
+      "lanes": [
+       0,
+       2
+      ],
+      "counter": [
+       0,
+       -0.4
+      ]
+     },
+     "cast": [
+      {
+       "id": "porter",
+       "performer": "kit",
+       "mark": "counter",
+       "outfit": "#d07034",
+       "voice": "am_michael"
+      },
+      {
+       "id": "chief",
+       "performer": "vale",
+       "at": [
+        -4,
+        -0.4
+       ],
+       "outfit": "#3a8c94"
+      },
+      {
+       "id": "clerk",
+       "performer": "pip",
+       "at": [
+        4,
+        -0.4
+       ],
+       "outfit": "#8983c3"
       }
+     ],
+     "props": [
+      {
+       "id": "jobs",
+       "kind": "parcel",
+       "count": 9,
+       "layout": "line",
+       "mark": "queue",
+       "spread": 0.8,
+       "jitter": 0,
+       "colour": "#e5ac51"
+      }
+     ],
+     "action": [
+      {
+       "at": 0,
+       "who": "porter",
+       "do": "look",
+       "target": "jobs-0"
+      },
+      {
+       "at": {
+        "line": 0,
+        "word": "worker"
+       },
+       "who": "porter",
+       "do": "sigh"
+      },
+      {
+       "at": {
+        "line": 1
+       },
+       "who": [
+        "chief",
+        "porter",
+        "clerk"
+       ],
+       "do": "walk",
+       "to": {
+        "layout": "chevron",
+        "mark": "counter",
+        "spread": 1.3,
+        "depth": 0.35
+       },
+       "for": 1.5,
+       "face": 0
+      },
+      {
+       "at": {
+        "line": 1,
+        "word": "three",
+        "offset": -0.2
+       },
+       "who": "jobs",
+       "do": "slide",
+       "to": {
+        "layout": "grid",
+        "mark": "lanes",
+        "cols": 3,
+        "spread": 1.3,
+        "yaw": 90
+       },
+       "for": 0.85,
+       "strafe": true
+      },
+      {
+       "at": {
+        "line": 2
+       },
+       "who": "porter",
+       "do": "look",
+       "target": "camera"
+      },
+      {
+       "at": {
+        "line": 2,
+        "word": "fourth",
+        "offset": -0.2
+       },
+       "who": "porter",
+       "do": "sceptical",
+       "until": {
+        "line": 2,
+        "end": true
+       }
+      },
+      {
+       "at": {
+        "line": 2,
+        "word": "waits"
+       },
+       "who": "porter",
+       "do": "slump"
+      },
+      {
+       "at": {
+        "line": 1,
+        "word": "time"
+       },
+       "who": "clerk",
+       "do": "cheer"
+      }
+     ],
+     "shots": [
+      {
+       "at": 0,
+       "on": [
+        0,
+        0.55,
+        1
+       ],
+       "aimY": 0,
+       "from": [
+        4.6,
+        0.85,
+        2.1
+       ],
+       "lens": 30
+      },
+      {
+       "at": {
+        "line": 0,
+        "word": "worker"
+       },
+       "on": "porter",
+       "size": "medium-close",
+       "side": -18,
+       "move": "push"
+      },
+      {
+       "at": {
+        "line": 1
+       },
+       "on": [
+        0,
+        0,
+        1.65
+       ],
+       "aimY": 0,
+       "angle": "overhead",
+       "side": 0,
+       "frame": 6.1,
+       "lens": 35
+      },
+      {
+       "at": {
+        "line": 1,
+        "word": "time"
+       },
+       "on": [
+        0,
+        0.36,
+        1.3
+       ],
+       "aimY": 0,
+       "from": [
+        0,
+        3.4,
+        7.6
+       ],
+       "lens": 30
+      },
+      {
+       "at": {
+        "line": 2
+       },
+       "on": "porter",
+       "size": "close",
+       "side": 8
+      }
+     ]
+    }
+   },
+   "lines": [
+    {
+     "say": "Nine jobs. One worker. Quite a queue."
     },
-    "lines": [
-      { "say": "Nine jobs. One worker. Quite a queue." },
-      { "say": "Now we run three jobs at a time.", "pause": 0.4 },
-      { "who": "porter", "say": "The fourth still waits.", "pause": 0.6 }
-    ]
-  }]
+    {
+     "say": "Now we run three jobs at a time.",
+     "pause": 0.4
+    },
+    {
+     "who": "porter",
+     "say": "The fourth still waits.",
+     "pause": 0.6
+    }
+   ]
+  }
+ ]
 }

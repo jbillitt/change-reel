@@ -1,0 +1,460 @@
+{
+  "title": "The Back Nine",
+  "pr": "resize: move behind a flag to rust-resizer",
+  "hook": "One shot left. And a new club in the bag.",
+  "coldOpen": false,
+  "look": "studio",
+  "scenario": {
+    "world": "fairway",
+    "genre": "golf",
+    "variant": "caddie",
+    "set": "golf"
+  },
+  "music": {
+    "style": "jazz",
+    "emotion": [
+      "calm",
+      "tense",
+      "triumphant"
+    ],
+    "arrangement": "build",
+    "colour": "horn",
+    "ending": "button"
+  },
+  "scenes": [
+    {
+      "type": "frame",
+      "id": "golf",
+      "voice": "bm_george",
+      "hold": 1.2,
+      "world": {
+        "play": {
+          "rehearse": true,
+          "eyelines": true,
+          "set": "golf",
+          "mood": "golden",
+          "cast": [
+            {
+              "id": "golfer",
+              "kind": "golfer",
+              "at": [
+                -1.2,
+                8.5
+              ],
+              "face": 160,
+              "voice": "bm_george",
+              "hold": "driver"
+            },
+            {
+              "id": "caddie",
+              "kind": "caddie",
+              "at": [
+                3.2,
+                9
+              ],
+              "face": -120,
+              "voice": "af_nova",
+              "hold": "club"
+            }
+          ],
+          "props": [
+            {
+              "id": "ball",
+              "kind": "golf-ball",
+              "at": [
+                0,
+                0.22,
+                6
+              ]
+            },
+            {
+              "id": "gallery",
+              "kind": "swarm",
+              "figure": "person",
+              "kit": "cap",
+              "members": 180,
+              "layout": "stands",
+              "cols": 60,
+              "spacing": 0.8,
+              "at": [
+                -9.6,
+                -12
+              ],
+              "face": 90,
+              "variation": 0.9
+            },
+            {
+              "id": "gallery2",
+              "kind": "swarm",
+              "figure": "person",
+              "kit": "umbrella",
+              "members": 150,
+              "layout": "stands",
+              "cols": 50,
+              "spacing": 0.9,
+              "at": [
+                11,
+                -14
+              ],
+              "face": -90,
+              "variation": 0.9
+            }
+          ],
+          "action": [
+            {
+              "at": {
+                "line": 0
+              },
+              "who": "golfer",
+              "do": "walk",
+              "to": [
+                -0.72,
+                6.0
+              ],
+              "face": 90
+            },
+            {
+              "at": {
+                "line": 0,
+                "word": "BFF"
+              },
+              "who": "golfer",
+              "do": "point",
+              "target": "caddie"
+            },
+            {
+              "at": {
+                "line": 1
+              },
+              "who": "caddie",
+              "do": "walk",
+              "to": [
+                0.9,
+                6.9
+              ],
+              "face": -100
+            },
+            {
+              "at": {
+                "line": 1,
+                "word": "flag"
+              },
+              "who": "caddie",
+              "do": "shake-head"
+            },
+            {
+              "at": {
+                "line": 2
+              },
+              "who": "golfer",
+              "do": "double-take",
+              "target": "caddie"
+            },
+            {
+              "at": {
+                "line": 2,
+                "word": "need"
+              },
+              "who": "golfer",
+              "do": "think"
+            },
+            {
+              "at": {
+                "line": 3
+              },
+              "who": "caddie",
+              "do": "nod"
+            },
+            {
+              "at": {
+                "line": 3,
+                "word": "height"
+              },
+              "who": "caddie",
+              "do": "point",
+              "target": [
+                0,
+                0,
+                -28
+              ]
+            },
+            {
+              "at": {
+                "line": 4,
+                "offset": 3.1
+              },
+              "who": "gallery",
+              "do": "cheer",
+              "to": 0.45
+            },
+            {
+              "at": {
+                "line": 5
+              },
+              "who": "caddie",
+              "do": "shrug"
+            },
+            {
+              "at": {
+                "line": 6
+              },
+              "who": "golfer",
+              "do": "pump"
+            },
+            {
+              "at": {
+                "line": 6
+              },
+              "who": "gallery",
+              "do": "cheer",
+              "to": 0.45
+            },
+            {
+              "at": {
+                "line": 7
+              },
+              "who": "golfer",
+              "do": "slump"
+            },
+            {
+              "at": {
+                "line": 7
+              },
+              "who": "gallery",
+              "do": "hush"
+            },
+            {
+              "at": {
+                "line": 4,
+                "offset": -1.3
+              },
+              "who": "golfer",
+              "do": "golf-swing"
+            },
+            {
+              "at": {
+                "line": 4,
+                "offset": 0.32
+              },
+              "who": "ball",
+              "do": "fly",
+              "to": [
+                0.5,
+                0.0,
+                -29.4
+              ],
+              "for": 2.0,
+              "arc": 8,
+              "ease": "linear"
+            },
+            {
+              "at": {
+                "line": 4,
+                "offset": 2.32
+              },
+              "who": "ball",
+              "do": "roll",
+              "to": [
+                0,
+                0,
+                -30
+              ],
+              "for": 0.7,
+              "ease": "out"
+            },
+            {
+              "at": {
+                "line": 4,
+                "offset": 3.02
+              },
+              "who": "ball",
+              "do": "move",
+              "to": [
+                0,
+                -0.08,
+                -30
+              ],
+              "for": 0.2
+            }
+          ],
+          "shots": [
+            {
+              "at": {
+                "line": 0
+              },
+              "on": "golfer",
+              "size": "wide",
+              "lens": 28,
+              "from": [
+                6,
+                2.2,
+                14
+              ],
+              "move": "push"
+            },
+            {
+              "at": {
+                "line": 0,
+                "word": "BFF"
+              },
+              "on": [
+                "golfer",
+                "caddie"
+              ],
+              "size": "full",
+              "lens": 35,
+              "from": [
+                0.2,
+                1.5,
+                2.8
+              ]
+            },
+            {
+              "at": {
+                "line": 2
+              },
+              "on": "golfer",
+              "size": "medium-close",
+              "lens": 60,
+              "from": [
+                0.7,
+                1.55,
+                3.2
+              ]
+            },
+            {
+              "at": {
+                "line": 3
+              },
+              "on": "caddie",
+              "size": "medium",
+              "lens": 50,
+              "from": [
+                -1.4,
+                1.5,
+                8.8
+              ]
+            },
+            {
+              "at": {
+                "line": 4
+              },
+              "on": "golfer",
+              "size": "full",
+              "lens": 40,
+              "from": [
+                -0.4,
+                1.1,
+                10.5
+              ]
+            },
+            {
+              "at": {
+                "line": 4,
+                "offset": 1.2
+              },
+              "on": [
+                0,
+                0,
+                -30
+              ],
+              "size": "medium",
+              "lens": 50,
+              "from": [
+                0.8,
+                0.28,
+                -28.7
+              ],
+              "aimY": 0.03
+            },
+            {
+              "at": {
+                "line": 5
+              },
+              "on": "caddie",
+              "size": "close",
+              "lens": 70,
+              "from": [
+                -0.8,
+                1.5,
+                8.2
+              ]
+            },
+            {
+              "at": {
+                "line": 6
+              },
+              "on": [
+                0,
+                1.5,
+                -38
+              ],
+              "size": "wide",
+              "lens": 35,
+              "from": [
+                3,
+                1.8,
+                -24
+              ],
+              "move": "crane-up"
+            },
+            {
+              "at": {
+                "line": 7
+              },
+              "on": "golfer",
+              "size": "medium",
+              "lens": 50,
+              "from": [
+                0.7,
+                1.55,
+                3.2
+              ]
+            }
+          ]
+        }
+      },
+      "lines": [
+        {
+          "who": "golfer",
+          "say": "Right. Resize shot. Pass me the Media BFF, please."
+        },
+        {
+          "who": "caddie",
+          "say": "The resize feature flag is on. Use rust-resizer."
+        },
+        {
+          "who": "golfer",
+          "say": "Fine. What does it need?"
+        },
+        {
+          "who": "caddie",
+          "say": "The image ID, the width and the height. Nothing else."
+        },
+        {
+          "who": "golfer",
+          "say": "And what does it send back?"
+        },
+        {
+          "who": "caddie",
+          "say": "Nothing.",
+          "pause": 1.9
+        },
+        {
+          "who": "golfer",
+          "say": "Then the saga writes the ID and the status itself. RESIZED!"
+        },
+        {
+          "who": "caddie",
+          "say": "Crops still go to the Media BFF.",
+          "pause": 0.4
+        }
+      ]
+    },
+    {
+      "type": "card",
+      "text": "Right club. Right resizer.",
+      "sub": "Flag on: rust-resizer. Flag off: Media BFF. Crops: always Media BFF."
+    }
+  ]
+}

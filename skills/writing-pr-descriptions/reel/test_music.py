@@ -12,9 +12,9 @@ import numpy as np
 from music_analysis import measure
 
 
-def render(style, take, seconds=12.25):
+def render(style, take, seconds=12.25, extra=()):
     script = Path(__file__).with_name("music_procedural.py")
-    args = [str(script), style, str(seconds), "bed.wav", "--synth", "--seed", "pr#1", "--take", take]
+    args = [str(script), style, str(seconds), "bed.wav", "--synth", "--seed", "pr#1", "--take", take, *extra]
     with patch.object(sys, "argv", args), patch("scipy.io.wavfile.write") as write, patch("sys.stdout", io.StringIO()):
         score = runpy.run_path(str(script))
     _, rate, pcm = write.call_args.args
@@ -111,3 +111,46 @@ class MusicTest(unittest.TestCase):
         tone = 0.5 * np.sin(2 * np.pi * 7200 * np.arange(44100) / 44100)
         bands = measure(np.column_stack([tone, -tone]), 44100)["bands_dbfs"]
         self.assertAlmostEqual(bands["4k-12k"], -9.03, places=1)
+
+    def test_the_story_shapes_the_piece(self):
+        import tempfile
+        arc = {"scenes": [{"t0": 0, "t1": 12, "energy": 0.5, "emotion": "curious"},
+                          {"t0": 12, "t1": 24, "energy": 0.15, "emotion": "tense"},
+                          {"t0": 24, "t1": 45, "energy": 0.9, "emotion": "triumphant"}],
+               "speech": [[2, 9], [26, 33]], "lift": True, "ending": "button"}
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / "arc.json"
+            path.write_text(json.dumps(arc))
+            score = render("pop", "warm", 45, ("--arc", str(path)))
+        events, bar, home = score["events"], score["bar"], score["home"]
+        # Nothing starts after the last chord: the piece ends itself.
+        self.assertFalse([e for e in events if e["t"] > score["T_END"] + 0.08])
+        self.assertTrue([e for e in events if abs(e["t"] - score["T_END"]) < 0.02 and e["part"] == "drums"])
+        # The quiet scene keeps no cymbals; the colour parts follow the emotion.
+        quiet = [b for b in range(1, home) if score["energy"](b) < 0.16 and score["stage"](b) != "final"]
+        self.assertTrue(quiet)
+        for b in quiet:
+            kinds = {e["kind"] for e in events if e["part"] == "drums" and b * bar <= e["t"] < (b + 1) * bar}
+            self.assertFalse(kinds & {"hat", "shaker", "ride", "crash"}, b)
+        colour = {e["kind"] for e in events if e["part"] == "colour"}
+        self.assertTrue(colour & {"tremolo", "strings"} and colour & {"horn", "brass"}, colour)
+        # The last hook comes back a whole tone up, note for note.
+        plan = score["plan"]
+        starts = [b for b in range(1, home) if plan[b][1] in ("hook", "final") and plan[b][2] == 0]
+        tune = lambda b0: [m for b, i, ln, m, role in score["melody"] if b0 <= b < b0 + 3 and role == "call"]
+        lifted = [b for b in starts if score["lift_at"](b)]
+        self.assertTrue(lifted and starts[0] not in lifted)
+        self.assertEqual([m + 2 for m in tune(starts[0])], tune(lifted[0]))
+        # No answer phrase talks over the narration outside a break.
+        for b, on, ln, m, role in score["melody"]:
+            if role == "ans" and score["stage"](b) != "break":
+                self.assertFalse(score["spoken"](score["at"](b, on)), (b, on))
+
+    def test_master_holds_true_peaks_and_loudness(self):
+        score = render("pop", "warm")
+        rng = np.random.default_rng(1)
+        x = np.repeat(rng.standard_normal((44100 * 4, 1)) * 0.3, 2, axis=1)
+        y = score["master"](x)
+        from scipy.signal import resample_poly
+        self.assertLessEqual(np.abs(resample_poly(y, 4, 1, axis=0)).max(), 10 ** (-1 / 20) * 1.02)
+        self.assertAlmostEqual(score["lufs"](y), -14, delta=1.0)

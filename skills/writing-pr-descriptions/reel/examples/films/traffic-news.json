@@ -1,0 +1,492 @@
+{
+  "title": "Live from the Resize Route",
+  "pr": "resize: move behind a flag to rust-resizer",
+  "hook": "Heavy traffic tonight. All of it heading somewhere new.",
+  "coldOpen": false,
+  "look": "studio",
+  "scenario": {
+    "world": "highway",
+    "genre": "breakdown",
+    "set": "highway"
+  },
+  "music": {
+    "style": "funk",
+    "emotion": [
+      "curious",
+      "playful",
+      "warm"
+    ],
+    "arrangement": "breath",
+    "colour": "mutetrumpet",
+    "ending": "stinger"
+  },
+  "scenes": [
+    {
+      "type": "frame",
+      "id": "trafficnews",
+      "voice": "bf_emma",
+      "hold": 1.2,
+      "world": {
+        "play": {
+          "rehearse": true,
+          "eyelines": true,
+          "set": "highway",
+          "mood": "dusk",
+          "cast": [
+            {
+              "id": "rep",
+              "kind": "person",
+              "at": [
+                9.2,
+                2.4
+              ],
+              "face": 0,
+              "voice": "bf_emma",
+              "outfit": "#c83a3a",
+              "hold": "card"
+            },
+            {
+              "id": "drv",
+              "kind": "worker",
+              "at": [
+                4.8,
+                1.2
+              ],
+              "face": 90,
+              "voice": "am_michael",
+              "hidden": true
+            }
+          ],
+          "props": [
+            {
+              "id": "c0",
+              "kind": "car",
+              "at": [
+                -1.4,
+                -30
+              ],
+              "face": 0,
+              "colour": "#e8642a"
+            },
+            {
+              "id": "c1",
+              "kind": "car",
+              "at": [
+                -1.4,
+                -40
+              ],
+              "face": 0,
+              "colour": "#e8a02a"
+            },
+            {
+              "id": "c2",
+              "kind": "car",
+              "at": [
+                -1.4,
+                -55
+              ],
+              "face": 0,
+              "colour": "#d84a2a"
+            },
+            {
+              "id": "c3",
+              "kind": "car",
+              "at": [
+                -1.4,
+                -65
+              ],
+              "face": 0,
+              "colour": "#f0c040"
+            },
+            {
+              "id": "van",
+              "kind": "truck",
+              "at": [
+                4.6,
+                -70
+              ],
+              "face": 0,
+              "colour": "#e8e8e8"
+            },
+            {
+              "id": "traffic",
+              "kind": "swarm",
+              "figure": "car",
+              "members": 14,
+              "layout": "stream",
+              "lanes": 1,
+              "length": 240,
+              "speed": 14,
+              "at": [
+                -4.2,
+                0
+              ],
+              "face": 0,
+              "variation": 0.8
+            },
+            {
+              "id": "oncoming",
+              "kind": "swarm",
+              "figure": "car",
+              "members": 14,
+              "layout": "stream",
+              "lanes": 1,
+              "length": 240,
+              "speed": 12,
+              "at": [
+                1.6,
+                0
+              ],
+              "face": 180,
+              "variation": 0.8
+            }
+          ],
+          "action": [
+            {
+              "at": {
+                "line": 0
+              },
+              "who": "rep",
+              "do": "walk",
+              "to": [
+                9.2,
+                4
+              ],
+              "face": 0
+            },
+            {
+              "at": {
+                "line": 0,
+                "word": "on"
+              },
+              "who": "rep",
+              "do": "point",
+              "target": [
+                -2,
+                1,
+                0
+              ]
+            },
+            {
+              "at": {
+                "line": 1
+              },
+              "who": "c0",
+              "do": "drive",
+              "to": [
+                -1.4,
+                60
+              ],
+              "for": 6
+            },
+            {
+              "at": {
+                "line": 1
+              },
+              "who": "c1",
+              "do": "drive",
+              "to": [
+                -1.4,
+                60
+              ],
+              "for": 6.5
+            },
+            {
+              "at": {
+                "line": 1,
+                "word": "rust-resizer"
+              },
+              "who": "c2",
+              "do": "drive",
+              "to": [
+                -1.4,
+                60
+              ],
+              "for": 6
+            },
+            {
+              "at": {
+                "line": 1,
+                "word": "rust-resizer"
+              },
+              "who": "c3",
+              "do": "drive",
+              "to": [
+                -1.4,
+                60
+              ],
+              "for": 6.2
+            },
+            {
+              "at": {
+                "line": 1
+              },
+              "who": "rep",
+              "do": "turn",
+              "face": -60
+            },
+            {
+              "at": {
+                "line": 2
+              },
+              "who": "van",
+              "do": "drive",
+              "to": [
+                4.6,
+                0
+              ],
+              "for": 1.6
+            },
+            {
+              "at": {
+                "line": 2,
+                "word": "carry"
+              },
+              "who": "drv",
+              "do": "pop"
+            },
+            {
+              "at": {
+                "line": 2,
+                "word": "carry"
+              },
+              "who": "drv",
+              "do": "walk",
+              "to": [
+                8.8,
+                6.6
+              ],
+              "face": 180
+            },
+            {
+              "at": {
+                "line": 2,
+                "word": "RESIZED"
+              },
+              "who": "drv",
+              "do": "pump"
+            },
+            {
+              "at": {
+                "line": 3
+              },
+              "who": "rep",
+              "do": "turn",
+              "face": 175
+            },
+            {
+              "at": {
+                "line": 5
+              },
+              "who": "rep",
+              "do": "turn",
+              "face": 10
+            },
+            {
+              "at": {
+                "line": 4
+              },
+              "who": "drv",
+              "do": "double-take",
+              "target": "rep"
+            },
+            {
+              "at": {
+                "line": 5
+              },
+              "who": "rep",
+              "do": "shrug"
+            },
+            {
+              "at": {
+                "line": 6
+              },
+              "who": "drv",
+              "do": "slump"
+            },
+            {
+              "at": {
+                "line": 7
+              },
+              "who": "rep",
+              "do": "turn",
+              "face": -20
+            },
+            {
+              "at": {
+                "line": 7,
+                "word": "studio"
+              },
+              "who": "rep",
+              "do": "wave"
+            },
+            {
+              "at": {
+                "line": 7,
+                "word": "off"
+              },
+              "who": "drv",
+              "do": "cheer"
+            }
+          ],
+          "shots": [
+            {
+              "at": {
+                "line": 0
+              },
+              "on": "rep",
+              "size": "wide",
+              "lens": 30,
+              "from": [
+                14,
+                3,
+                14
+              ],
+              "move": "push"
+            },
+            {
+              "at": {
+                "line": 1
+              },
+              "on": [
+                -2,
+                0.7,
+                6
+              ],
+              "size": "wide",
+              "lens": 28,
+              "from": [
+                5.4,
+                0.9,
+                -4
+              ]
+            },
+            {
+              "at": {
+                "line": 2
+              },
+              "on": [
+                6.5,
+                1,
+                4
+              ],
+              "size": "wide",
+              "lens": 30,
+              "from": [
+                13,
+                1.8,
+                -1
+              ]
+            },
+            {
+              "at": {
+                "line": 3
+              },
+              "on": "rep",
+              "size": "medium-close",
+              "lens": 55,
+              "from": [
+                9.7,
+                1.6,
+                1.2
+              ]
+            },
+            {
+              "at": {
+                "line": 4
+              },
+              "on": "drv",
+              "size": "close",
+              "lens": 60,
+              "from": [
+                10.6,
+                1.6,
+                4.4
+              ]
+            },
+            {
+              "at": {
+                "line": 6
+              },
+              "on": [
+                "rep",
+                "drv"
+              ],
+              "size": "full",
+              "lens": 35,
+              "from": [
+                12.5,
+                1.7,
+                5.3
+              ]
+            },
+            {
+              "at": {
+                "line": 7
+              },
+              "on": "rep",
+              "size": "medium",
+              "lens": 50,
+              "from": [
+                9.8,
+                1.6,
+                8.2
+              ],
+              "move": "push"
+            }
+          ],
+          "titles": [
+            {
+              "kind": "bug",
+              "text": "RVN 1",
+              "live": true,
+              "at": {
+                "line": 0
+              }
+            }
+          ]
+        }
+      },
+      "lines": [
+        {
+          "who": "rep",
+          "say": "Good evening. Traffic news from the resize route, where the feature flag is now on."
+        },
+        {
+          "who": "rep",
+          "say": "Resize jobs are leaving the Media BFF lane. They now take rust-resizer."
+        },
+        {
+          "who": "drv",
+          "say": "Excuse me. I used to carry every resize. I saved the status too. RESIZED."
+        },
+        {
+          "who": "rep",
+          "say": "Not tonight. The saga sends rust-resizer the image ID, the width and the height."
+        },
+        {
+          "who": "drv",
+          "say": "And what comes back?"
+        },
+        {
+          "who": "rep",
+          "say": "Nothing. The saga adds the ID and the status itself."
+        },
+        {
+          "who": "drv",
+          "say": "I still do the crops.",
+          "pause": 0.7
+        },
+        {
+          "who": "rep",
+          "say": "And if the flag goes off, the resizes come back to you. Back to the studio."
+        }
+      ]
+    },
+    {
+      "type": "card",
+      "text": "Heavy traffic. New lane.",
+      "sub": "Flag on: rust-resizer. Flag off: Media BFF. Crops: always Media BFF."
+    }
+  ]
+}

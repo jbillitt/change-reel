@@ -7,6 +7,13 @@ const HDR: TextureFormat = TextureFormat::Rgba16Float;
 const DISPLAY: TextureFormat = TextureFormat::Rgba8UnormSrgb;
 const DEPTH: TextureFormat = TextureFormat::Depth32Float;
 const MSAA: u32 = 4;
+/// Object block in lit.wgsl: model, tint, surface, emission, then crowd, crowd look and crowd motion.
+const OBJECT_FLOATS: usize = 40;
+const OBJECT_BYTES: u64 = OBJECT_FLOATS as u64 * 4;
+/// A crowd draw sets the top bit of instance_index: 11 bits name the object, 20 bits the member.
+const CROWD: u32 = 1 << 31;
+const CROWD_MEMBERS: u32 = 1 << 20;
+const CROWD_OBJECTS: usize = 1 << 11;
 
 #[derive(serde::Deserialize)]
 pub struct Mesh {
@@ -28,6 +35,33 @@ pub struct Mesh {
     /// A fixed model matrix: scenery that never moves, so samples carry only what does.
     #[serde(default)]
     pub model: Option<[f32; 16]>,
+    /// Draw this shape many times, each member placed and varied on the GPU.
+    #[serde(default)]
+    pub crowd: Option<Crowd>,
+}
+
+/// One draw call for up to a million members: the shader lays them out from these numbers.
+#[derive(serde::Deserialize, Clone, Copy)]
+#[serde(default)]
+pub struct Crowd {
+    pub count: u32,
+    /// 0 field (a sunflower spiral from the centre), 1 stands, 2 stream, 3 cloud, 4 heap.
+    pub layout: u8,
+    pub spacing: f32,
+    /// Columns of the stands or lanes of the stream.
+    pub extent: f32,
+    /// Length of the stream.
+    pub length: f32,
+    pub seed: f32,
+    pub variation: f32,
+    pub bob: f32,
+    pub speed: f32,
+}
+
+impl Default for Crowd {
+    fn default() -> Self {
+        Self { count: 0, layout: 0, spacing: 1.0, extent: 1.0, length: 20.0, seed: 0.0, variation: 0.5, bob: 0.0, speed: 1.0 }
+    }
 }
 
 #[derive(serde::Deserialize)]
@@ -42,6 +76,9 @@ pub struct Sample {
     pub bends: Vec<(usize, f32)>,
     #[serde(default)]
     pub light: Light,
+    /// Crowd mesh, its clock in seconds, how many members are shown and how high they bounce.
+    #[serde(default)]
+    pub crowds: Vec<(usize, f32, f32, f32)>,
 }
 
 /// The set's lighting and the film's grade, per sample so a world can animate them.
@@ -271,6 +308,7 @@ fn camera_block(sample: &Sample, weight: f32, size: Extent3d) -> [f32; CAMERA_FL
 
 struct Draw {
     vertices: Range<u32>,
+    instances: Range<u32>,
     center: [f32; 3],
 }
 
@@ -318,7 +356,7 @@ pub struct Renderer {
     upload: Buffer,
     /// The solid draw lists never change: recorded once, replayed every pass (shadow, then main).
     bundles: [RenderBundle; 3],
-    data: Vec<[f32; 28]>,
+    data: Vec<[f32; OBJECT_FLOATS]>,
     draws: Vec<Draw>,
     transparent: Vec<u32>,
     moving: Vec<usize>,
@@ -341,13 +379,13 @@ impl Renderer {
         let pitch = (width * 4).next_multiple_of(COPY_BYTES_PER_ROW_ALIGNMENT);
         let bytes = u64::from(pitch) * u64::from(height);
         if bytes > limits.max_buffer_size
-            || meshes.len() > limits.max_storage_buffer_binding_size as usize / 112
+            || meshes.len() > limits.max_storage_buffer_binding_size as usize / OBJECT_BYTES as usize
         {
             return Err("film exceeds GPU buffer limits".into());
         }
 
         let mut vertices = Vec::new();
-        let mut data: Vec<[f32; 28]> = Vec::new();
+        let mut data: Vec<[f32; OBJECT_FLOATS]> = Vec::new();
         let mut draws: Vec<Draw> = Vec::new();
         let mut solid = Vec::new();
         let mut transparent = Vec::new();
@@ -397,12 +435,26 @@ impl Renderer {
                 std::array::from_fn(|k| (low[k] + high[k]) * 0.5),
             ));
             let (start, end) = (range.start as usize, range.end as usize);
+            let instances = match mesh.crowd {
+                Some(c) if c.count == 0 || c.count > CROWD_MEMBERS => {
+                    return Err(format!("mesh {i}: a crowd has 1 to {CROWD_MEMBERS} members").into())
+                }
+                Some(_) if i >= CROWD_OBJECTS => {
+                    return Err(format!("mesh {i}: crowds must be among the first {CROWD_OBJECTS} meshes").into())
+                }
+                Some(c) => {
+                    let base = CROWD | (i as u32) << 20;
+                    base..base + c.count
+                }
+                None => i as u32..i as u32 + 1,
+            };
             draws.push(Draw {
                 vertices: range,
+                instances,
                 center,
             });
             // Object in lit.wgsl: column-major model, linear tint/alpha, surface, emission.
-            let mut object = [0.0; 28];
+            let mut object = [0.0; OBJECT_FLOATS];
             for (dst, c) in object[16..19].iter_mut().zip(mesh.color) {
                 *dst = if c <= 0.04045 {
                     c / 12.92
@@ -418,6 +470,13 @@ impl Renderer {
                 mesh.wood,
             ]);
             object[25] = mesh.finish as f32;
+            if let Some(c) = mesh.crowd {
+                object[28..40].copy_from_slice(&[
+                    c.count as f32, c.layout as f32, c.spacing, c.extent,
+                    c.seed, c.variation, c.bob, c.speed,
+                    0.0, c.count as f32, c.length, 1.0,
+                ]);
+            }
             object[27] = mesh.of.map_or_else(
                 || mesh.anatomy.map_or(0.0, |shape| shape.hinge()),
                 |j| data[j][27],
@@ -456,7 +515,7 @@ impl Renderer {
             BufferUsages::UNIFORM | BufferUsages::COPY_DST,
         );
         let objects = buffer(
-            data.len() as u64 * 112,
+            data.len() as u64 * OBJECT_BYTES,
             BufferUsages::STORAGE | BufferUsages::COPY_DST,
         );
         let size = Extent3d {
@@ -855,7 +914,7 @@ impl Renderer {
             b.set_bind_group(0, &stage.group, &[]);
             b.set_vertex_buffer(0, vertices.slice(..));
             for &i in &solid {
-                b.draw(draws[i as usize].vertices.clone(), i..i + 1);
+                b.draw(draws[i as usize].vertices.clone(), draws[i as usize].instances.clone());
             }
             b.finish(&RenderBundleDescriptor { label: None })
         };
@@ -926,7 +985,7 @@ impl Renderer {
             })
         });
         let camera_bytes = CAMERA_FLOATS as u64 * 4;
-        let stride = camera_bytes + self.data.len() as u64 * 112;
+        let stride = camera_bytes + self.data.len() as u64 * OBJECT_BYTES;
         if self.upload.size() < stride * samples.len() as u64 {
             self.upload = self.device.create_buffer(&BufferDescriptor {
                 label: None,
@@ -963,7 +1022,16 @@ impl Renderer {
                 }
                 object[26] = angle.clamp(-2.6, 2.6);
             }
-            upload.extend_from_slice(bytemuck::cast_slice(&self.data));
+            for &(i, time, shown, bob) in &sample.crowds {
+                let object = self.data.get_mut(i).ok_or("invalid crowd mesh index")?;
+                if object[39] != 1.0 {
+                    return Err("crowd timing names a mesh without a crowd".into());
+                }
+                object[36] = time;
+                object[37] = shown.clamp(0.0, object[28]);
+                object[34] = bob.max(0.0);
+            }
+            upload.extend_from_slice(bytemuck::cast_slice(self.data.as_flattened()));
             let at = index as u64 * stride;
             encoder.copy_buffer_to_buffer(&self.upload, at, &self.camera, 0, camera_bytes);
             encoder.copy_buffer_to_buffer(
@@ -1100,7 +1168,7 @@ impl Renderer {
             pass.set_vertex_buffer(0, self.vertices.slice(..));
             self.glass.bind(&mut pass);
             for &i in &self.transparent {
-                pass.draw(self.draws[i as usize].vertices.clone(), i..i + 1);
+                pass.draw(self.draws[i as usize].vertices.clone(), self.draws[i as usize].instances.clone());
             }
         }
     }

@@ -1,0 +1,654 @@
+{
+ "title": "Close Encounters of the Resize Kind",
+ "pr": "resize: move behind a flag to rust-resizer",
+ "hook": "A quiet night on the farm. Then the flag came on.",
+ "coldOpen": false,
+ "look": "studio",
+ "scenario": {
+  "world": "ranch",
+  "genre": "abduction",
+  "variant": "tractor-beam",
+  "set": "ranch",
+  "event": "showdown",
+  "composition": "heroic-crane"
+ },
+ "music": {
+  "style": "techno",
+  "emotion": [
+   "calm",
+   "tense",
+   "playful"
+  ],
+  "arrangement": "build",
+  "colour": "tremolo",
+  "ending": "stinger"
+ },
+ "scenes": [
+  {
+   "type": "frame",
+   "id": "farm",
+   "voice": "am_michael",
+   "hold": 1.2,
+   "world": {
+    "play": {
+     "set": "ranch",
+     "mood": "dusk",
+     "rehearse": true,
+     "eyelines": true,
+     "cast": [
+      {
+       "id": "farmer",
+       "kind": "cowboy",
+       "at": [
+        -2,
+        2.4
+       ],
+       "face": 30,
+       "voice": "am_michael"
+      },
+      {
+       "id": "saga",
+       "kind": "person",
+       "at": [
+        -11,
+        4.5
+       ],
+       "face": 90,
+       "voice": "bm_george",
+       "outfit": "#5a6a3a",
+       "hold": "lantern"
+      },
+      {
+       "id": "alien",
+       "kind": "alien",
+       "at": [
+        3.2,
+        1.2
+       ],
+       "face": -110,
+       "voice": "af_nova",
+       "hidden": true
+      }
+     ],
+     "props": [
+      {
+       "id": "herd",
+       "kind": "swarm",
+       "figure": "cow",
+       "members": 90,
+       "layout": "field",
+       "spacing": 2.4,
+       "at": [
+        0,
+        -13
+       ],
+       "variation": 0.9,
+       "bob": 0,
+       "colour": "#7a5a40"
+      },
+      {
+       "id": "bessie",
+       "kind": "cow",
+       "at": [
+        4.6,
+        -0.6
+       ],
+       "face": -60
+      },
+      {
+       "id": "ufo",
+       "kind": "ufo",
+       "at": [
+        4.6,
+        -0.6
+       ],
+       "lift": 7,
+       "hidden": true
+      },
+      {
+       "id": "crops",
+       "kind": "hay",
+       "at": [
+        -4.6,
+        4.2
+       ]
+      },
+      {
+       "id": "crops2",
+       "kind": "hay",
+       "at": [
+        -5.8,
+        3.4
+       ],
+       "face": 40
+      }
+     ],
+     "action": [
+      {
+       "at": {
+        "line": 0,
+        "word": "resize"
+       },
+       "who": "farmer",
+       "do": "walk",
+       "to": [
+        -0.6,
+        1.8
+       ],
+       "face": 60
+      },
+      {
+       "at": {
+        "line": 0,
+        "word": "RESIZED"
+       },
+       "who": "farmer",
+       "do": "nod"
+      },
+      {
+       "at": {
+        "line": 1
+       },
+       "who": "saga",
+       "do": "run",
+       "to": [
+        -2.6,
+        3.6
+       ],
+       "face": 60
+      },
+      {
+       "at": {
+        "line": 1,
+        "word": "flag"
+       },
+       "who": "saga",
+       "do": "point",
+       "target": [
+        4.6,
+        9,
+        -0.6
+       ]
+      },
+      {
+       "at": {
+        "line": 1,
+        "word": "on"
+       },
+       "who": "ufo",
+       "do": "pop",
+       "for": 0.6
+      },
+      {
+       "at": {
+        "line": 1,
+        "word": "on"
+       },
+       "who": "lights",
+       "do": "flash",
+       "to": 2.5
+      },
+      {
+       "at": {
+        "line": 1,
+        "word": "on"
+       },
+       "who": "farmer",
+       "do": "double-take",
+       "target": "ufo"
+      },
+      {
+       "at": {
+        "line": 1,
+        "word": "on"
+       },
+       "who": "herd",
+       "do": "cheer",
+       "to": 0.12,
+       "for": 0.2
+      },
+      {
+       "at": {
+        "line": 2
+       },
+       "who": "ufo",
+       "do": "on"
+      },
+      {
+       "at": {
+        "line": 2
+       },
+       "who": "alien",
+       "do": "pop"
+      },
+      {
+       "at": {
+        "line": 2
+       },
+       "who": "alien",
+       "do": "walk",
+       "to": [
+        1.8,
+        1.6
+       ],
+       "face": -100
+      },
+      {
+       "at": {
+        "line": 2,
+        "word": "height"
+       },
+       "who": "alien",
+       "do": "point",
+       "target": "bessie"
+      },
+      {
+       "at": {
+        "line": 3
+       },
+       "who": "farmer",
+       "do": "stride",
+       "to": [
+        0.4,
+        1.4
+       ],
+       "face": 90
+      },
+      {
+       "at": {
+        "line": 3,
+        "word": "resizes"
+       },
+       "who": "farmer",
+       "do": "panic"
+      },
+      {
+       "at": {
+        "line": 4
+       },
+       "who": "bessie",
+       "do": "rise",
+       "to": 4.5,
+       "for": 2.2
+      },
+      {
+       "at": {
+        "line": 4
+       },
+       "who": "bessie",
+       "do": "spin",
+       "turns": 1,
+       "for": 2.2
+      },
+      {
+       "at": {
+        "line": 4,
+        "word": "on"
+       },
+       "who": "farmer",
+       "do": "slump"
+      },
+      {
+       "at": {
+        "line": 5
+       },
+       "who": "bessie",
+       "do": "sink",
+       "to": 0,
+       "for": 1.6,
+       "ease": "bounce"
+      },
+      {
+       "at": {
+        "line": 5,
+        "word": "nothing"
+       },
+       "who": "alien",
+       "do": "shrug"
+      },
+      {
+       "at": {
+        "line": 6
+       },
+       "who": "farmer",
+       "do": "sceptical"
+      },
+      {
+       "at": {
+        "line": 7
+       },
+       "who": "saga",
+       "do": "walk",
+       "to": [
+        3.4,
+        0.4
+       ],
+       "face": 60
+      },
+      {
+       "at": {
+        "line": 7,
+        "word": "status"
+       },
+       "who": "saga",
+       "do": "nod"
+      },
+      {
+       "at": {
+        "line": 8
+       },
+       "who": "farmer",
+       "do": "run",
+       "to": [
+        -4.4,
+        3.2
+       ],
+       "face": 60
+      },
+      {
+       "at": {
+        "line": 8,
+        "word": "crops"
+       },
+       "who": "farmer",
+       "do": "panic"
+      },
+      {
+       "at": {
+        "line": 9
+       },
+       "who": "alien",
+       "do": "turn",
+       "face": "farmer"
+      },
+      {
+       "at": {
+        "line": 10
+       },
+       "who": "farmer",
+       "do": "slump"
+      },
+      {
+       "at": {
+        "line": 11
+       },
+       "who": "alien",
+       "do": "vanish"
+      },
+      {
+       "at": {
+        "line": 11
+       },
+       "who": "ufo",
+       "do": "off"
+      },
+      {
+       "at": {
+        "line": 11,
+        "word": "off"
+       },
+       "who": "ufo",
+       "do": "launch",
+       "to": 60,
+       "for": 2.6
+      },
+      {
+       "at": {
+        "line": 11,
+        "word": "you"
+       },
+       "who": "farmer",
+       "do": "pump"
+      }
+     ],
+     "shots": [
+      {
+       "at": 0,
+       "on": "farmer",
+       "size": "extreme-wide",
+       "angle": "high",
+       "lens": 24,
+       "move": "crane-down"
+      },
+      {
+       "at": {
+        "line": 0,
+        "word": "RESIZED"
+       },
+       "on": "farmer",
+       "size": "medium",
+       "lens": 50
+      },
+      {
+       "at": {
+        "line": 1
+       },
+       "on": "saga",
+       "size": "full",
+       "lens": 35
+      },
+      {
+       "at": {
+        "line": 1,
+        "word": "on"
+       },
+       "on": "ufo",
+       "aimY": 0.75,
+       "from": [
+        -2.4,
+        1.1,
+        7.5
+       ],
+       "lens": 24,
+       "size": "wide"
+      },
+      {
+       "at": {
+        "line": 2
+       },
+       "on": "alien",
+       "from": [
+        0.4,
+        0.8,
+        4.6
+       ],
+       "size": "full",
+       "lens": 32
+      },
+      {
+       "at": {
+        "line": 3
+       },
+       "on": "farmer",
+       "size": "medium-close",
+       "lens": 60
+      },
+      {
+       "at": {
+        "line": 4
+       },
+       "on": "ufo",
+       "aimY": 0.5,
+       "from": [
+        -2.4,
+        1.1,
+        7.5
+       ],
+       "lens": 24,
+       "size": "wide"
+      },
+      {
+       "at": {
+        "line": 5,
+        "word": "nothing"
+       },
+       "on": "alien",
+       "from": [
+        0.9,
+        0.7,
+        4.0
+       ],
+       "size": "medium",
+       "lens": 40
+      },
+      {
+       "at": {
+        "line": 6
+       },
+       "on": "farmer",
+       "size": "close",
+       "lens": 85
+      },
+      {
+       "at": {
+        "line": 7
+       },
+       "on": "saga",
+       "size": "full",
+       "lens": 40,
+       "move": "track"
+      },
+      {
+       "at": {
+        "line": 8
+       },
+       "on": "farmer",
+       "size": "full",
+       "lens": 35,
+       "move": "track"
+      },
+      {
+       "at": {
+        "line": 9
+       },
+       "on": "alien",
+       "size": "medium",
+       "lens": 40,
+       "from": [
+        -2.2,
+        0.9,
+        2.6
+       ]
+      },
+      {
+       "at": {
+        "line": 10
+       },
+       "on": "farmer",
+       "size": "medium",
+       "lens": 50
+      },
+      {
+       "at": {
+        "line": 11,
+        "word": "off"
+       },
+       "on": "farmer",
+       "size": "wide",
+       "angle": "low",
+       "lens": 24,
+       "move": "tilt-up"
+      }
+     ],
+     "titles": [
+      {
+       "kind": "tag",
+       "at": {
+        "line": 0
+       },
+       "until": {
+        "line": 0,
+        "end": true
+       },
+       "on": "farmer",
+       "text": "Media BFF"
+      },
+      {
+       "kind": "tag",
+       "at": {
+        "line": 1
+       },
+       "until": {
+        "line": 1,
+        "end": true
+       },
+       "on": "saga",
+       "text": "media-ui saga"
+      },
+      {
+       "kind": "tag",
+       "at": {
+        "line": 2
+       },
+       "until": {
+        "line": 2,
+        "end": true,
+        "offset": 0.4
+       },
+       "on": "alien",
+       "text": "rust-resizer"
+      }
+     ]
+    }
+   },
+   "lines": [
+    {
+     "who": "farmer",
+     "say": "Another quiet night. I resize the images, I save them, and I set the status to RESIZED."
+    },
+    {
+     "who": "saga",
+     "say": "Not tonight. The resize feature flag is on."
+    },
+    {
+     "who": "alien",
+     "say": "Take me to your image. I need the image id, the width and the height."
+    },
+    {
+     "who": "farmer",
+     "say": "You cannot just take my resizes!"
+    },
+    {
+     "who": "alien",
+     "say": "We can. The flag is on."
+    },
+    {
+     "who": "alien",
+     "say": "Here it is. We send back nothing. An empty reply."
+    },
+    {
+     "who": "farmer",
+     "say": "That is the same cow."
+    },
+    {
+     "who": "saga",
+     "say": "Then I add the image id and the status myself."
+    },
+    {
+     "who": "farmer",
+     "say": "Not the crops! Please, not the crops!"
+    },
+    {
+     "who": "alien",
+     "say": "We do not want the crops.",
+     "pause": 0.6
+    },
+    {
+     "who": "farmer",
+     "say": "...Why not?",
+     "pause": 0.4
+    },
+    {
+     "who": "saga",
+     "say": "And if the flag goes off, every resize comes back to you.",
+     "pause": 0.6
+    }
+   ]
+  },
+  {
+   "type": "card",
+   "text": "They came for the resizes.",
+   "sub": "Flag on: rust-resizer. Flag off: Media BFF. Crops: always Media BFF."
+  }
+ ]
+}

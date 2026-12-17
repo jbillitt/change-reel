@@ -173,18 +173,18 @@ export const TELLINGS = [
   { id: 'parable', telling: 'A short parable with a one-line moral' },
 ];
 
-// Humour frames. `overlay` names a bundled overlay; without one, write `humour.overlay` for the reel or use genre "none".
+// Humour frames: the setting a comic play borrows. The comedy itself comes from a COMIC_ENGINE, not the frame.
 export const GENRES = [
-  { id: 'sportscast', frame: 'Live sports commentary', overlay: 'sportscast' },
-  { id: 'nature-doc', frame: 'A hushed wildlife documentary', overlay: 'nature-doc' },
-  { id: 'heist', frame: 'A heist crew planning the job', overlay: 'heist' },
-  { id: 'auction', frame: 'An auction house sale', overlay: 'auction' },
-  { id: 'wrestling', frame: 'A wrestling title match', overlay: 'wrestling' },
-  { id: 'bakeoff', frame: 'A baking competition', overlay: 'bakeoff' },
-  { id: 'awards', frame: 'An awards ceremony', overlay: 'awards' },
-  { id: 'mecha', frame: 'Giant robots docking and combining', overlay: 'mecha' },
-  { id: 'trailer', frame: 'A film trailer voice-over', overlay: 'trailer' },
-  { id: 'shakespeare', frame: 'A Shakespearean encounter on a theatre stage', stage: 'theatre' },
+  { id: 'sportscast', frame: 'Live sports commentary' },
+  { id: 'nature-doc', frame: 'A hushed wildlife documentary' },
+  { id: 'heist', frame: 'A heist crew planning the job' },
+  { id: 'auction', frame: 'An auction house sale' },
+  { id: 'wrestling', frame: 'A wrestling title match' },
+  { id: 'bakeoff', frame: 'A baking competition' },
+  { id: 'awards', frame: 'An awards ceremony' },
+  { id: 'mecha', frame: 'Giant robots docking and combining' },
+  { id: 'trailer', frame: 'A film trailer voice-over' },
+  { id: 'shakespeare', frame: 'A Shakespearean encounter on a theatre stage' },
   { id: 'courtroom', frame: 'A courtroom drama with exhibits' },
   { id: 'estate-agent', frame: 'An estate agent\'s property tour' },
   { id: 'weather', frame: 'The evening weather forecast' },
@@ -206,7 +206,6 @@ export const GENRES = [
   { id: 'bard', frame: 'A medieval bard and a tapestry' },
   { id: 'origin-story', frame: 'A superhero origin story' },
   { id: 'spy-brief', frame: 'A spy mission briefing' },
-  { id: 'chess-commentary', frame: 'Grandmaster chess commentary' },
   { id: 'snooker', frame: 'Whispered snooker commentary' },
   { id: 'darts', frame: 'Darts commentary' },
   { id: 'judges', frame: 'Synchronised swimming judges with scorecards' },
@@ -234,6 +233,9 @@ export const GENRES = [
   { id: 'theme-park', frame: 'An old theme park past its prime: the rides still run, mostly' },
   { id: 'weather-front', frame: 'Inside a weather system as it rolls over the countryside' },
   { id: 'planetary-defence', frame: 'A planetary defence system: track it, decide, intercept, stand down' },
+  { id: 'small-town-soap', frame: 'A small-town soap: coffee, pie, long stares and a secret everyone already knows' },
+  { id: 'angry-mob', frame: 'An angry mob with torches and pitchforks at the town hall door' },
+  { id: 'bmx', frame: 'Extreme sports: a BMX rider on the half-pipe, airs, a trick, and a wipeout' },
   { id: 'roofing', frame: 'Fitting new roof tiles: from the gutter up, each row overlapping the last' },
   { id: 'shop-encounter', frame: 'An awkward encounter in a corner shop: same aisle, twice, then the till' },
   { id: 'petrol', frame: 'Filling the car at the petrol station, then paying at the kiosk' },
@@ -248,6 +250,20 @@ export const GENRES = [
   { id: 'archival-newsreel', frame: 'A mid-century civic newsreel: brisk cuts, proud machinery, crisp understatement' },
   { id: 'detective-reconstruct', frame: 'A crime-scene walk-through: step through the exact old failure, then rewind it' },
   { id: 'wildlife-expedition', frame: 'A field-notebook expedition: hushed observation of a rare system behaviour in its habitat' },
+  { id: 'cattle-drive', frame: 'Ranchers driving a herd across open country' },
+  { id: 'battle', frame: 'A medieval battle between two armies' },
+  { id: 'abduction', frame: 'Aliens abducting someone from a farm at night' },
+  { id: 'eureka', frame: 'A groundbreaking scientific discovery in the lab' },
+  { id: 'move-in', frame: 'Moving into university dorms' },
+  { id: 'birthday', frame: 'Someone opening a birthday present' },
+  { id: 'neighbour', frame: 'An unwelcome neighbour letting themselves in for a cup of tea' },
+  { id: 'dive-bar', frame: 'An awkward conversation at a dive bar' },
+  { id: 'last-score', frame: 'An old veteran coming out of retirement for one last score' },
+  { id: 'staff-meal', frame: 'A fast-food worker helping themselves to the produce' },
+  { id: 'breakdown', frame: 'A car breaking down on the highway' },
+  { id: 'urbex', frame: 'Urban explorers in an abandoned factory' },
+  { id: 'golf', frame: 'A round of golf' },
+  { id: 'trucker', frame: 'A trucker lost on the highway' },
 ];
 
 export const LOOKS = ['studio', 'blueprint', 'paper', 'iso', 'riso', 'terminal', 'ink', 'dusk', 'notebook', 'whiteboard', 'infographic', 'diorama'];
@@ -278,57 +294,60 @@ export const SET_MOODS = {
   meadow: ['golden', 'noon', 'dusk', 'storm'], interrogation: ['noir', 'night'], ruin: ['interior', 'dusk'], bigtop: ['bigtop'],
   fairground: ['dusk', 'night', 'golden'], rooftop: ['noon', 'golden'], shop: ['office', 'night'], forecourt: ['night', 'dusk'],
   bathroom: ['office', 'interior'], photo: ['studio'], catwalk: ['studio', 'noir'], outpost: ['space'],
+  ranch: ['golden', 'noon', 'night', 'dusk'], battlefield: ['overcast', 'dusk', 'storm'], lab: ['lab', 'night'], home: ['interior', 'dusk'],
+  bar: ['neon', 'noir'], golf: ['noon', 'golden', 'overcast'], highway: ['dusk', 'night', 'noon'], dorm: ['interior'], kitchen: ['office', 'night'],
+  factory: ['torch', 'noir', 'night'], tent: ['interior', 'golden'], pitch: ['night', 'noon', 'golden'],
+  newsroom: ['studio'], haunted: ['night', 'noir'], skatepark: ['noon', 'dusk'], diner: ['dusk', 'night'], townhall: ['night', 'noon'], bunker: ['interior', 'noir'], arcade: ['neon'], gameshow: ['studio'],
 };
-// Cinematic plays: a set and mood for each humour frame that can be staged in 3D, and the example film
-// to learn its grammar from. Frames left out (overlays drawn flat, pixel art, gnome95) are not dealt as plays.
+// Cinematic plays: a set and mood for each genre, and the example film to learn its grammar from.
+// Genres without a set here are not dealt. variants.mjs says what happens in each.
 export const PLAYS = {
-  sportscast: { set: 'meadow', mood: 'golden' },
+  sportscast: { set: 'pitch', mood: 'night', film: 'sportscast' },
   'nature-doc': { set: 'savanna', mood: 'golden', film: 'nature-documentary' },
   heist: { set: 'vault', mood: 'heist', film: 'heist' },
   auction: { set: 'courtroom', mood: 'interior', film: 'courtroom' },
   wrestling: { set: 'bigtop', mood: 'bigtop', film: 'disaster' },
-  bakeoff: { set: 'shop', mood: 'office', film: 'mockumentary' },
+  bakeoff: { set: 'tent', mood: 'interior', film: 'bakeoff' },
   awards: { set: 'stage', mood: 'studio', film: 'keynote' },
   mecha: { set: 'city', mood: 'dusk', film: 'disaster' },
   trailer: { set: 'city', mood: 'night' },
   shakespeare: { set: 'castle', mood: 'torch', film: 'fantasy' },
   courtroom: { set: 'courtroom', mood: 'interior', film: 'courtroom' },
-  'estate-agent': { set: 'ruin', mood: 'interior', film: 'mockumentary' },
-  weather: { set: 'rooftop', mood: 'golden', film: 'keynote' },
-  'horse-racing': { set: 'meadow', mood: 'golden', film: 'nature-documentary' },
-  'quiz-show': { set: 'stage', mood: 'studio' },
+  'estate-agent': { set: 'home', mood: 'interior', film: 'mockumentary' },
+  weather: { set: 'newsroom', mood: 'studio', film: 'keynote' },
+  'horse-racing': { set: 'pitch', mood: 'noon', film: 'nature-documentary' },
+  'quiz-show': { set: 'gameshow', mood: 'studio' },
   infomercial: { set: 'photo', mood: 'studio', film: 'keynote' },
   noir: { set: 'street', mood: 'noir', film: 'noir' },
-  'mission-control': { set: 'space', mood: 'space', film: 'space' },
+  'mission-control': { set: 'bunker', mood: 'interior', film: 'space' },
   western: { set: 'desert', mood: 'noon', film: 'western' },
   soap: { set: 'office', mood: 'office', film: 'mockumentary' },
-  'dating-show': { set: 'catwalk', mood: 'studio', film: 'keynote' },
+  'dating-show': { set: 'gameshow', mood: 'studio', film: 'keynote' },
   'audio-guide': { set: 'castle', mood: 'torch', film: 'fantasy' },
-  'ghost-tour': { set: 'castle', mood: 'night' },
+  'ghost-tour': { set: 'haunted', mood: 'night' },
   kaiju: { set: 'city', mood: 'dusk', film: 'disaster' },
   unboxing: { set: 'photo', mood: 'studio', film: 'keynote' },
   'safety-brief': { set: 'office', mood: 'office', film: 'mockumentary' },
-  proclamation: { set: 'castle', mood: 'torch', film: 'fantasy' },
+  proclamation: { set: 'townhall', mood: 'noon', film: 'fantasy' },
   bard: { set: 'castle', mood: 'torch', film: 'fantasy' },
-  'origin-story': { set: 'city', mood: 'night' },
+  'origin-story': { set: 'newsroom', mood: 'studio' },
   'spy-brief': { set: 'vault', mood: 'heist', film: 'heist' },
-  'chess-commentary': { set: 'courtroom', mood: 'interior', film: 'courtroom' },
   snooker: { set: 'interrogation', mood: 'noir', film: 'noir' },
-  darts: { set: 'forecourt', mood: 'dusk', film: 'western' },
-  judges: { set: 'bigtop', mood: 'bigtop', film: 'courtroom' },
+  darts: { set: 'bar', mood: 'neon', film: 'western' },
+  judges: { set: 'courtroom', mood: 'interior', film: 'courtroom' },
   runway: { set: 'catwalk', mood: 'studio', film: 'keynote' },
   'true-crime': { set: 'street', mood: 'noir', film: 'noir' },
-  'half-time': { set: 'meadow', mood: 'golden' },
+  'half-time': { set: 'pitch', mood: 'night' },
   'adventure-book': { set: 'meadow', mood: 'golden', film: 'fantasy' },
-  'wine-tasting': { set: 'shop', mood: 'office', film: 'mockumentary' },
+  'wine-tasting': { set: 'bar', mood: 'neon', film: 'mockumentary' },
   'garden-show': { set: 'meadow', mood: 'golden' },
-  makeover: { set: 'ruin', mood: 'dusk', film: 'mockumentary' },
-  'breaking-news': { set: 'city', mood: 'dusk', film: 'disaster' },
-  'red-string': { set: 'interrogation', mood: 'noir', film: 'noir' },
+  makeover: { set: 'photo', mood: 'studio', film: 'mockumentary' },
+  'breaking-news': { set: 'newsroom', mood: 'studio', film: 'disaster' },
+  'red-string': { set: 'interrogation', mood: 'night', film: 'noir' },
   mockumentary: { set: 'office', mood: 'office', film: 'mockumentary' },
   keynote: { set: 'stage', mood: 'studio', film: 'keynote' },
   'perp-walk': { set: 'street', mood: 'night', film: 'noir' },
-  'house-flip': { set: 'ruin', mood: 'interior', film: 'mockumentary' },
+  'house-flip': { set: 'home', mood: 'interior', film: 'mockumentary' },
   interrogation: { set: 'interrogation', mood: 'noir', film: 'noir' },
   fancam: { set: 'catwalk', mood: 'noir', film: 'keynote' },
   catwalk: { set: 'catwalk', mood: 'studio', film: 'keynote' },
@@ -336,21 +355,40 @@ export const PLAYS = {
   circus: { set: 'bigtop', mood: 'bigtop', film: 'courtroom' },
   'theme-park': { set: 'fairground', mood: 'dusk', film: 'mockumentary' },
   'weather-front': { set: 'meadow', mood: 'storm', film: 'nature-documentary' },
-  'planetary-defence': { set: 'outpost', mood: 'space', film: 'space' },
+  'planetary-defence': { set: 'space', mood: 'space', film: 'space' },
+  'small-town-soap': { set: 'diner', mood: 'dusk' },
+  'angry-mob': { set: 'townhall', mood: 'night' },
+  bmx: { set: 'skatepark', mood: 'noon' },
   roofing: { set: 'rooftop', mood: 'noon', film: 'nature-documentary' },
   'shop-encounter': { set: 'shop', mood: 'office', film: 'mockumentary' },
   petrol: { set: 'forecourt', mood: 'night', film: 'western' },
   'brushing-teeth': { set: 'bathroom', mood: 'office', film: 'mockumentary' },
   'wes-symmetry': { set: 'photo', mood: 'studio', film: 'keynote' },
-  'cold-war-bunker': { set: 'outpost', mood: 'space', film: 'space' },
+  'cold-war-bunker': { set: 'bunker', mood: 'interior', film: 'space' },
   'silent-slapstick': { set: 'street', mood: 'noon', film: 'western' },
   'heist-montage': { set: 'vault', mood: 'heist', film: 'heist' },
   'sci-fi-anthology': { set: 'interrogation', mood: 'noir', film: 'noir' },
-  'food-network': { set: 'shop', mood: 'office', film: 'mockumentary' },
-  'disaster-briefing': { set: 'city', mood: 'dusk', film: 'disaster' },
+  'food-network': { set: 'kitchen', mood: 'office', film: 'mockumentary' },
+  'disaster-briefing': { set: 'newsroom', mood: 'studio', film: 'disaster' },
   'archival-newsreel': { set: 'rooftop', mood: 'golden', film: 'dispatch' },
-  'detective-reconstruct': { set: 'forecourt', mood: 'night', film: 'noir' },
+  'detective-reconstruct': { set: 'office', mood: 'night', film: 'noir' },
   'wildlife-expedition': { set: 'savanna', mood: 'dusk', film: 'nature-documentary' },
+  'rpg-quest': { set: 'meadow', mood: 'golden', film: 'fantasy' },
+  arcade: { set: 'arcade', mood: 'neon' },
+  'cattle-drive': { set: 'ranch', mood: 'golden', film: 'western' },
+  battle: { set: 'battlefield', mood: 'overcast', film: 'fantasy' },
+  abduction: { set: 'ranch', mood: 'night', film: 'space' },
+  eureka: { set: 'lab', mood: 'lab', film: 'keynote' },
+  'move-in': { set: 'home', mood: 'noon', film: 'mockumentary' },
+  birthday: { set: 'home', mood: 'interior', film: 'mockumentary' },
+  neighbour: { set: 'home', mood: 'interior', film: 'mockumentary' },
+  'dive-bar': { set: 'bar', mood: 'neon', film: 'noir' },
+  'last-score': { set: 'home', mood: 'night', film: 'heist' },
+  'staff-meal': { set: 'kitchen', mood: 'office', film: 'heist' },
+  breakdown: { set: 'highway', mood: 'dusk', film: 'western' },
+  urbex: { set: 'factory', mood: 'torch', film: 'noir' },
+  golf: { set: 'golf', mood: 'noon', film: 'nature-documentary' },
+  trucker: { set: 'highway', mood: 'night', film: 'western' },
 };
 
 // Creative direction briefs for high-concept genres: dramatic engine, pacing and signature beat.
@@ -381,17 +419,19 @@ export const CAST_ARCHETYPES = [
   { id: 'odd-couple-duo', label: 'Odd-couple duo', actors: '2', sizes: ['small', 'medium'], kinds: ['person', 'worker', 'detective', 'chef'], formation: 'three-quarter dialogue across left/right marks', brief: 'Two contrasting performers (e.g. vale & moss): one runs the change while the other reacts with sceptical or startled timing.' },
   { id: 'trio-handoff', label: 'Trio relay / handoff', actors: '3', sizes: ['medium', 'large'], kinds: ['worker', 'person', 'astronaut', 'robot'], formation: 'chevron or 3-station line with matching screen direction', brief: 'Three actors form a visible pipeline; pass one labelled prop across cuts, or drop the middle hop to prove the shortcut.' },
   { id: 'hearing-ensemble', label: 'Four-person ensemble / hearing', actors: '4', sizes: ['medium', 'large'], kinds: ['judge', 'person', 'detective', 'royal', 'worker'], formation: 'arc or tiers with blocking: "auto"', brief: 'Lead presents at centre while three observers sit in an arc or tiers; regroup into a chevron on the turning point.' },
-  { id: 'lead-vs-crowd', label: 'One lead vs. arriving crowd', actors: '1 + crowd', sizes: ['medium', 'large'], kinds: ['worker', 'person', 'robot'], formation: 'single foreground lead + count/herd group or crowd prop', brief: 'Contrast one calm handler against an exponential arrival (appear curve: "exponential") or staggered group to make load/scale unmistakable.' },
+  { id: 'lead-vs-crowd', label: 'One lead vs. arriving crowd', actors: '1 + crowd', sizes: ['medium', 'large'], kinds: ['worker', 'person', 'robot'], formation: 'single foreground lead + a swarm (field, heap, stands or stream, up to a million members)', brief: 'Contrast one calm handler against an exponential arrival (appear curve: "exponential") or staggered group to make load/scale unmistakable.' },
   { id: 'non-human-critters', label: 'Deadpan non-human cast', actors: '2-3', sizes: ['small', 'medium', 'large'], kinds: ['gnu', 'duck', 'critter', 'blob', 'alien'], formation: 'side-on crossing + three-quarter close-up', brief: 'Cast gnu, duck, critter, blob or alien actors playing the system completely straight; inspect profile crossings and lids in snapshots.' },
   { id: 'mechanical-crew', label: 'Synchronised robot / specialist crew', actors: '3-4', sizes: ['medium', 'large'], kinds: ['robot', 'astronaut', 'worker'], formation: 'grid or line moving with stagger', brief: 'Identical-silhouette robots or specialists execute staggered actions in unison, making parallel fan-out or strict ordering legible.' },
-  { id: 'chorus-witnesses', label: 'Hero + background witnesses', actors: '2 + extras', sizes: ['medium', 'large'], kinds: ['person', 'worker', 'detective'], formation: 'foreground duo + detail: "extra" walkers or seated crowd', brief: 'Play the core beat in the foreground while distant extras react or clear out in the background to show downstream impact.' },
+  { id: 'chorus-witnesses', label: 'Hero + background witnesses', actors: '2 + extras', sizes: ['medium', 'large'], kinds: ['person', 'worker', 'detective'], formation: 'foreground duo + swarm stands or a stream of extras behind', brief: 'Play the core beat in the foreground while distant extras react or clear out in the background to show downstream impact.' },
   { id: 'empty-room', label: 'No performers', actors: '0', sizes: ['small', 'medium'], kinds: [], formation: 'props, lights and titles only', brief: 'Nobody on screen: the mechanism plays itself with props that travel, pop, glow and vanish, like a machine filmed after hours.' },
   { id: 'rival-crews', label: 'Two crews facing each other', actors: '5-6', sizes: ['large'], kinds: ['worker', 'person', 'robot'], formation: 'two lines or chevrons of two or three with a gap between', brief: 'One crew stands for the old path and one for the new; the work visibly crosses the gap from one side to the other.' },
 ];
 
 // Concrete physical/cinematic turning-point events the play engine already renders.
 export const EVENT_MECHANICS = [
-  { id: 'exponential-pileup', label: 'Exponential pile-up then drain', fits: ['queue', 'ratelimit', 'perf', 'cache', 'fanout'], brief: 'Spawn props with appear: { curve: "exponential" } to visualise backlog, then vanish or reroute them cleanly on the fix word.' },
+  { id: 'exponential-pileup', label: 'Exponential pile-up then drain', fits: ['queue', 'ratelimit', 'perf', 'cache', 'fanout'], brief: 'Use a swarm prop (up to 1,048,576 members, layout "heap" or "field") with appear: { curve: "exponential" } so the backlog doubles until it dwarfs the cast, then cut to the new rule on the fix word.' },
+  { id: 'mass-stream', label: 'A stream of thousands, diverted', fits: ['reroute', 'fanout', 'queue', 'migrate', 'ratelimit'], brief: 'A swarm with layout "stream" (thousands of members in lanes) flows past the lead; on the key word a gate, sign or barrier turns it to the new route, or the lanes thin to the new limit.' },
+  { id: 'stadium-verdict', label: 'A packed stadium watches one small act', fits: ['observe', 'errors', 'ui-state', 'perf', 'gate', 'validate'], brief: 'Tens of thousands in swarm "stands" watch one tiny action. "hush" them on the failure, hold the silence, then "cheer" them on the fix: scale makes the small change feel huge.' },
   { id: 'lights-reveal', label: 'Lighting snap / blackout reveal', fits: ['gate', 'errors', 'observe', 'ui-state', 'config'], brief: 'Use action who: "lights" (dim, flash or set) on the exact turning-point word to shift the whole set from old state to new state.' },
   { id: 'prop-switcheroo', label: 'Mid-handoff prop reroute', fits: ['reroute', 'migrate', 'translate', 'add-field'], brief: 'Follow a carried labelled prop across two actors; on the change beat, intercept and send it to a new mark or container.' },
   { id: 'synchronised-regroup', label: 'Uncut formation regroup', fits: ['order', 'fanout', 'refactor', 'queue'], brief: 'Move an ensemble simultaneously with do: "walk" into a new chevron, arc or tiers layout without cutting so the spatial reorg reads live.' },
@@ -416,6 +456,9 @@ export const COMPOSITIONS = [
   { id: 'tracking-procession', label: 'Side-on tracking shot', brief: 'Track side-on (move: "track") past fixed landmarks so distance saved, skipped hops or queue length read with the sound off.' },
   { id: 'foreground-peep', label: 'Foreground-framed rack focus', brief: 'Place a telling prop on a foreground third (place: "right") and rack focus to the background cause on the key word.' },
   { id: 'heroic-crane', label: 'Low establish to crane-up', brief: 'Start tight and low on the bottleneck, then crane-up or rise on the resolution to reveal the whole cleared stage.' },
+  { id: 'walk-and-talk', label: 'Leading walk-and-talk', brief: 'Two actors walk the set while they talk; the camera leads them, backing away at eye level (move: "lead", lens 35-40, size: "medium"), then stops and lets them walk into a close on the key word.' },
+  { id: 'steadicam-oner', label: 'One-take camera path', brief: 'Shoot the middle of the reel as one unbroken take: a shot with a "path" of 3-5 camera points that glides through doorways and past props while the cast play on, with "move": ["track", "rise"] for the last beat.' },
+  { id: 'chase-follow', label: 'Steadicam follow', brief: 'Follow the lead from behind (move: "steadicam") into the problem, then cut round to a lead shot as they turn back with the answer.' },
   { id: 'dolly-twist', label: 'Calm medium to dolly-zoom', brief: 'Hold a steady medium shot, then trigger dolly-zoom or snap-zoom on the exact spoken word that names the edge case or limit.' },
 ];
 
@@ -437,6 +480,8 @@ export const STORYBOARDS = [
   'Frame the cast in a wide symmetrical tableau. Regroup them live into a chevron or arc without cutting as the new responsibility splits.',
   'Start high and wide like a miniature model so the whole flow is legible, then punch in to a tight 85 mm insert on the one part that changed.',
   'Tick a visible counter up on screen as attempts arrive; hold on the exact threshold where the new cap or idempotent check holds firm.',
+  'Open high on a river of thousands flowing one way. Drop to the lead at the fork, then crane up as the whole river bends to the new route.',
+  'Open on the vast silent stands, then cut to the one small figure at the centre. Hold the hush on the failure; let the stands erupt on the fix.',
 ];
 
 // What each event needs so a dealt pitch holds together: the fewest performers it can be played with,
@@ -444,21 +489,23 @@ export const STORYBOARDS = [
 export const EVENT_STAGING = {
   'exponential-pileup': { needs: 0, comps: ['heroic-crane', 'miniature-diorama', 'overhead-geometry', 'locked-tableau', 'handheld-doc'], boards: [6, 14] },
   'lights-reveal': { needs: 0, comps: ['locked-tableau', 'noir-chiaroscuro', 'foreground-peep', 'dolly-twist'], boards: [11, 9] },
-  'prop-switcheroo': { needs: 2, comps: ['tracking-procession', 'ots-duel', 'handheld-doc', 'overhead-geometry'], boards: [3, 12] },
-  'synchronised-regroup': { needs: 3, comps: ['locked-tableau', 'miniature-diorama', 'heroic-crane', 'overhead-geometry'], boards: [13, 1] },
+  'prop-switcheroo': { needs: 2, comps: ['tracking-procession', 'ots-duel', 'handheld-doc', 'overhead-geometry', 'walk-and-talk', 'steadicam-oner'], boards: [3, 12] },
+  'synchronised-regroup': { needs: 3, comps: ['locked-tableau', 'miniature-diorama', 'heroic-crane', 'overhead-geometry', 'steadicam-oner'], boards: [13, 1] },
   'foreground-wipe-reveal': { needs: 0, comps: ['foreground-peep', 'locked-tableau', 'noir-chiaroscuro', 'dolly-twist'], boards: [4, 2] },
-  'silent-mishap': { needs: 1, comps: ['locked-tableau', 'handheld-doc', 'dolly-twist', 'tracking-procession'], boards: [8, 1] },
-  'chain-reaction': { needs: 0, comps: ['tracking-procession', 'miniature-diorama', 'overhead-geometry', 'heroic-crane'], boards: [7, 12, 14] },
-  'deadpan-camera-glance': { needs: 2, comps: ['handheld-doc', 'ots-duel', 'locked-tableau'], boards: [10, 2] },
-  'doorway-ambush': { needs: 1, comps: ['noir-chiaroscuro', 'ots-duel', 'foreground-peep', 'tracking-procession', 'dolly-twist'], boards: [9, 8, 1] },
+  'silent-mishap': { needs: 1, comps: ['locked-tableau', 'handheld-doc', 'dolly-twist', 'tracking-procession', 'chase-follow'], boards: [8, 1] },
+  'chain-reaction': { needs: 0, comps: ['tracking-procession', 'miniature-diorama', 'overhead-geometry', 'heroic-crane', 'steadicam-oner'], boards: [7, 12, 14] },
+  'deadpan-camera-glance': { needs: 2, comps: ['handheld-doc', 'ots-duel', 'locked-tableau', 'walk-and-talk'], boards: [10, 2] },
+  'doorway-ambush': { needs: 1, comps: ['noir-chiaroscuro', 'ots-duel', 'foreground-peep', 'tracking-procession', 'dolly-twist', 'chase-follow', 'steadicam-oner'], boards: [9, 8, 1] },
   'overhead-reorg': { needs: 0, comps: ['overhead-geometry', 'miniature-diorama', 'heroic-crane'], boards: [0, 14] },
   'freeze-and-bypass': { needs: 2, comps: ['foreground-peep', 'locked-tableau', 'miniature-diorama', 'noir-chiaroscuro'], boards: [5, 7] },
+  'mass-stream': { needs: 1, comps: ['tracking-procession', 'heroic-crane', 'miniature-diorama', 'overhead-geometry', 'chase-follow'], boards: [16, 12] },
+  'stadium-verdict': { needs: 1, comps: ['heroic-crane', 'dolly-twist', 'locked-tableau', 'handheld-doc', 'chase-follow'], boards: [17, 2] },
   'countdown-cutoff': { needs: 0, comps: ['dolly-twist', 'locked-tableau', 'handheld-doc', 'tracking-procession', 'heroic-crane'], boards: [15, 9] },
 };
 // Compositions and looks that only work with some casts, moods or framings. `needs` is the fewest performers,
 // `moods` the moods it reads in, `comps` the compositions a look is drawn for. Anything not listed goes with everything.
 export const FRAMING_RULES = {
-  'ots-duel': { needs: 2 }, 'handheld-doc': { needs: 2 },
+  'ots-duel': { needs: 2 }, 'handheld-doc': { needs: 2 }, 'walk-and-talk': { needs: 2 }, 'chase-follow': { needs: 1 },
   'noir-chiaroscuro': { moods: ['noir', 'night', 'heist', 'torch', 'dusk', 'interior', 'space', 'storm'] },
 };
 export const LOOK_RULES = {
@@ -521,10 +568,88 @@ export const TAG_KEYWORDS = {
   config: ['config', 'flag', 'feature', 'env', 'setting', 'default', 'toggle'],
 };
 
-// For a standard (not humour) reel dealt as a play: the example film whose idea is closest to the change.
+// The example film whose idea is closest to the change, when the genre names none.
 export const PLAY_FILM_FOR = {
   cache: 'heist', perf: 'heist', retry: 'disaster', ratelimit: 'disaster', fanout: 'disaster', queue: 'dispatch',
   migrate: 'nature-documentary', idempotent: 'nature-documentary', reroute: 'nature-documentary', gate: 'courtroom',
   config: 'courtroom', permission: 'courtroom', order: 'western', validate: 'noir', errors: 'noir', 'add-field': 'noir',
   remove: 'fantasy', deps: 'space', refactor: 'keynote', observe: 'keynote', 'ui-state': 'keynote', translate: 'keynote',
 };
+// ---- the music cue ----------------------------------------------------------------------------------------------
+// The director's brief deals the score too. A pattern suggests the styles whose character suits it; the event sets the
+// emotional arc (opening, middle, close); the composition sets how the colour parts are arranged; the twist decides how
+// the piece ends. The wildcard reaches outside the pattern's styles. See music_procedural.py's story layer.
+export const MUSIC_STYLES_FOR = {
+  reroute: ['garage', 'pop', 'funk'], gate: ['fighter', 'techno', 'jazz'], validate: ['jazz', 'rocksteady', 'pop'],
+  translate: ['rumba', 'jazz', 'pop'], cache: ['arcade', 'deephouse', 'funk'], retry: ['arcade', 'fighter', 'lofi'],
+  queue: ['rocksteady', 'deephouse', 'pop'], fanout: ['funk', 'arcade', 'techno'], migrate: ['powermetal', 'garage', 'arcade'],
+  remove: ['lofi', 'jazz', 'rocksteady'], 'add-field': ['pop', 'funk', 'jazz'], errors: ['fighter', 'jazz', 'garage'],
+  idempotent: ['deephouse', 'techno', 'lofi'], ratelimit: ['techno', 'arcade', 'fighter'], order: ['rocksteady', 'funk', 'garage'],
+  permission: ['jazz', 'fighter', 'garage'], refactor: ['lofi', 'jazz', 'deephouse'], deps: ['rocksteady', 'lofi', 'pop'],
+  perf: ['arcade', 'techno', 'powermetal'], observe: ['garage', 'techno', 'deephouse'], 'ui-state': ['pop', 'arcade', 'funk'],
+  config: ['lofi', 'jazz', 'rocksteady'],
+};
+// The setting steers the score first (a haunted house wants future garage, a skatepark wants power metal); the pattern
+// second. Every style suits some sets, so a run of reels hears all twelve.
+export const MUSIC_STYLES_FOR_SET = {
+  stage: ['pop', 'funk', 'jazz'], office: ['lofi', 'deephouse', 'jazz'], desert: ['rumba', 'rocksteady', 'fighter'], savanna: ['rumba', 'lofi', 'rocksteady'],
+  street: ['garage', 'funk', 'techno'], space: ['garage', 'techno', 'deephouse'], vault: ['garage', 'jazz', 'techno'], castle: ['medieval', 'powermetal', 'fighter'],
+  courtroom: ['jazz', 'garage', 'rocksteady'], city: ['garage', 'deephouse', 'funk'], meadow: ['lofi', 'rumba', 'pop'], interrogation: ['garage', 'jazz', 'techno'],
+  ruin: ['medieval', 'garage', 'powermetal'], bigtop: ['rumba', 'funk', 'arcade'], fairground: ['arcade', 'pop', 'rumba'], rooftop: ['rocksteady', 'lofi', 'funk'],
+  shop: ['lofi', 'rocksteady', 'pop'], forecourt: ['rocksteady', 'funk', 'garage'], bathroom: ['lofi', 'deephouse', 'pop'], photo: ['deephouse', 'pop', 'funk'],
+  catwalk: ['deephouse', 'techno', 'garage'], ranch: ['rocksteady', 'rumba', 'fighter'], battlefield: ['medieval', 'powermetal', 'fighter'], lab: ['garage', 'arcade', 'deephouse'],
+  home: ['lofi', 'jazz', 'rocksteady'], bar: ['rocksteady', 'jazz', 'deephouse'], skatepark: ['powermetal', 'fighter', 'techno'], haunted: ['garage', 'lofi', 'jazz'],
+  diner: ['jazz', 'garage', 'rocksteady'], townhall: ['powermetal', 'rumba', 'fighter'], newsroom: ['techno', 'funk', 'deephouse'], bunker: ['garage', 'techno', 'powermetal'],
+  arcade: ['arcade', 'techno', 'fighter'], gameshow: ['pop', 'arcade', 'funk'], golf: ['jazz', 'lofi', 'rumba'], highway: ['rocksteady', 'garage', 'powermetal'],
+  dorm: ['lofi', 'pop', 'deephouse'], kitchen: ['funk', 'rumba', 'jazz'], factory: ['techno', 'powermetal', 'funk'], pitch: ['powermetal', 'pop', 'fighter'],
+  tent: ['medieval', 'rumba', 'lofi'], outpost: ['garage', 'deephouse', 'techno'],
+};
+// Some genres have a sound everyone expects; honour it over the set and the pattern.
+export const MUSIC_FOR_GENRE = {
+  'rpg-quest': { style: 'medieval', emotion: ['curious', 'tense', 'triumphant'], colour: 'flute' }, bard: { style: 'medieval', emotion: ['warm', 'playful', 'warm'], colour: 'harp' },
+  'true-crime': { style: 'jazz', emotion: ['calm', 'curious', 'calm'], colour: 'warmpad' }, trailer: { style: 'powermetal', emotion: ['tense', 'tense', 'triumphant'], colour: 'choir' },
+  'heist-montage': { style: 'techno', emotion: ['tense', 'tense', 'triumphant'], colour: 'tremolo' }, urbex: { style: 'garage', emotion: ['curious', 'tense', 'tense'], colour: 'celesta' },
+  'wes-symmetry': { style: 'pop', emotion: ['calm', 'playful', 'warm'], colour: 'glock' }, catwalk: { style: 'deephouse', emotion: ['calm', 'playful', 'triumphant'], colour: 'warmpad' },
+  runway: { style: 'powermetal', emotion: ['tense', 'triumphant', 'triumphant'], colour: 'brass' }, 'ghost-tour': { style: 'garage', emotion: ['curious', 'tense', 'playful'], colour: 'celesta' },
+  'small-town-soap': { style: 'jazz', emotion: ['curious', 'tense', 'warm'], colour: 'organ' }, soap: { style: 'pop', emotion: ['tense', 'tense', 'tense'], colour: 'strings' },
+  bmx: { style: 'powermetal', emotion: ['playful', 'tense', 'triumphant'] }, 'red-string': { style: 'deephouse', emotion: ['tense', 'tense', 'triumphant'], colour: 'tremolo' },
+  'spy-brief': { style: 'garage', emotion: ['tense', 'curious', 'tense'], colour: 'mutetrumpet' }, 'quiz-show': { style: 'pop', emotion: ['playful', 'tense', 'triumphant'] },
+  'game-show': { style: 'pop', emotion: ['playful', 'tense', 'triumphant'] }, 'dating-show': { style: 'pop', emotion: ['warm', 'playful', 'warm'] },
+};
+export const MUSIC_EMOTION_FOR_EVENT = {
+  'exponential-pileup': ['playful', 'tense', 'triumphant'], 'lights-reveal': ['curious', 'tense', 'warm'],
+  'prop-switcheroo': ['curious', 'playful', 'warm'], 'synchronised-regroup': ['calm', 'curious', 'triumphant'],
+  'foreground-wipe-reveal': ['curious', 'curious', 'warm'], 'silent-mishap': ['playful', 'calm', 'playful'],
+  'chain-reaction': ['curious', 'playful', 'triumphant'], 'deadpan-camera-glance': ['calm', 'playful', 'calm'],
+  'doorway-ambush': ['tense', 'tense', 'warm'], 'overhead-reorg': ['curious', 'calm', 'triumphant'],
+  'freeze-and-bypass': ['tense', 'curious', 'triumphant'], 'countdown-cutoff': ['curious', 'tense', 'triumphant'],
+  'mass-stream': ['curious', 'tense', 'triumphant'], 'stadium-verdict': ['tense', 'tense', 'triumphant'],
+};
+export const MUSIC_ARRANGEMENT_FOR = {
+  'locked-tableau': 'refrain', 'overhead-geometry': 'build', 'handheld-doc': 'through', 'noir-chiaroscuro': 'breath',
+  'ots-duel': 'refrain', 'miniature-diorama': 'through', 'tracking-procession': 'build', 'foreground-peep': 'breath',
+  'walk-and-talk': 'through', 'steadicam-oner': 'build', 'chase-follow': 'build',
+  'heroic-crane': 'build', 'dolly-twist': 'breath',
+};
+export const MUSIC_ENDING_FOR = {
+  'show-the-limit': 'button', 'held-beat': 'ring', 'one-take': 'ring', bookend: 'ring', 'consequence-first': 'stinger',
+  'real-number': 'button', 'scale-jump': 'stinger', 'light-is-the-verb': 'button', 'running-reaction': 'stinger',
+};
+// Colour voices that suit each emotion's counter-melody and teaser; the style still vetoes what does not belong in it.
+export const MUSIC_COLOURS_FOR = {
+  calm: ['harp', 'musicbox', 'slowstrings'], warm: ['flute', 'celesta', 'strings'], curious: ['celesta', 'marimba', 'harp'],
+  playful: ['pizz', 'glock', 'marimba'], tense: ['tremolo', 'bells', 'pizz'], triumphant: ['horn', 'brass', 'glock'],
+};
+
+// A genre is a setting, not a joke. Every candidate also gets one engine that makes the scene funny,
+// played by at least two voiced characters on true facts about the change.
+export const COMIC_ENGINES = [
+  { id: 'wounded-pride', engine: 'The part that loses work takes it personally. It boasts, someone deflates it with one dry fact, and it recovers with dignity it does not have.' },
+  { id: 'straight-man', engine: 'One character treats the change as a huge event; the other answers in flat, literal facts. The gap between them is the joke.' },
+  { id: 'escalation', engine: 'A rule of three: the same small event happens three times, each reaction bigger, and the third one breaks the pattern.' },
+  { id: 'literal-machine', engine: 'A new part speaks only in exact, short facts. Everyone else speaks in feelings. It never notices.' },
+  { id: 'over-the-top', engine: 'A tiny technical event gets the full drama of the genre (a death scene, a photo finish, a verdict), then one character points out how small it is.' },
+  { id: 'calm-in-chaos', engine: 'Everything around the change is loud and frantic; one character stays perfectly calm and is right.' },
+  { id: 'callback', engine: 'Plant one odd phrase in the first line and pay it off in the last line with a new meaning.' },
+  { id: 'interview', engine: 'A reporter interviews the part that the change affects. Its complaints are true facts, delivered as personal grievances.' },
+];

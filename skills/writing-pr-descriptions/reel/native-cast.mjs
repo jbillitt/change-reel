@@ -63,11 +63,82 @@ export function builder() {
       return [m[0] * x + m[4] * y + m[8] * z + m[12], m[1] * x + m[5] * y + m[9] * z + m[13], m[2] * x + m[6] * y + m[10] * z + m[14]]; },
       color, power, range, on: on || (() => 1) });
   }
-  return { objects, lamps, node, part, lamp };
+  // Walls are 2D segments [x1, z1, x2, z2] that rehearsal keeps the camera from shooting through.
+  return { objects, lamps, node, part, lamp, walls: [] };
 }
 
 // Head channels are [yaw, pitch, roll]; M takes [rx, ry, rz].
 const look = ([yaw, pitch, roll]) => [pitch, yaw, roll];
+// A low-poly figure stays a figure from across a stadium; its head takes a skin tone in the shader.
+const SWARM_FIGURES = {
+  person: { shape: 'lathe', material: 'cloth', colour: '#7a8aa0', head: true, size: [1.7, 1.7, 1.7], spacing: .75, segments: 12,
+    profile: [[0, 0], [.1, 0], [.12, .08], [.1, .44], [.15, .5], [.16, .7], [.12, .76], [.05, .78], [.05, .8], [0, .8]] },
+  parcel: { shape: 'box', material: 'paper', colour: '#c89a5a', size: [.5, .36, .4], spacing: .6, segments: 4 },
+  envelope: { shape: 'box', material: 'paper', colour: '#f2ece0', size: [.44, .03, .3], spacing: .5, segments: 4 },
+  orb: { shape: 'sphere', material: 'enamel', colour: '#5ad8ff', size: [.3, .3, .3], spacing: .5, segments: 10 },
+  coin: { shape: 'cylinder', material: 'metal', colour: '#e0b040', size: [.3, .05, .3], spacing: .4, segments: 12 },
+  cone: { shape: 'lathe', material: 'enamel', colour: '#ff6a1a', size: [.35, .6, .35], spacing: .7, segments: 8, profile: [[0, 0], [1, 0], [1, .06], [.3, 1], [0, 1]] },
+  duck: { shape: 'sphere', material: 'enamel', colour: '#f2c230', size: [.3, .26, .38], spacing: .55, segments: 8 },
+  cow: { shape: 'box', material: 'cloth', colour: '#3a2e26', size: [.72, .62, 1.5], at: [0, 1.0, 0], spacing: 2.2, segments: 4, kit: 'cow' },
+  sheep: { shape: 'sphere', material: 'cloth', colour: '#ece6d8', size: [.42, .36, .58], at: [0, .72, 0], spacing: 1.2, segments: 10, kit: 'sheep' },
+  soldier: { shape: 'lathe', material: 'cloth', colour: '#7a3a30', head: true, size: [1.8, 1.8, 1.8], spacing: .9, segments: 12,
+    profile: [[0, 0], [.1, 0], [.13, .08], [.11, .44], [.17, .5], [.18, .7], [.13, .76], [.05, .78], [.05, .8], [0, .8]] },
+  ball: { shape: 'sphere', material: 'enamel', colour: '#f8f8f4', size: [.1, .1, .1], spacing: .3, segments: 6 },
+  horse: { shape: 'box', material: 'cloth', colour: '#6a4026', size: [.6, .62, 1.7], at: [0, 1.32, 0], spacing: 1.8, segments: 4, kit: 'jockey' },
+  car: { shape: 'box', material: 'lacquer', colour: '#b83a2a', size: [1.7, .65, 4.2], at: [0, .62, 0], spacing: 2.8, segments: 4, kit: 'car' },
+};
+
+// Extra parts worn or carried by every member of a swarm. Each part is its own crowd draw with the
+// same layout and seed, so it lands on the same member; `at` and `rot` are in the member's own space (front is +z).
+// Every person-shaped member gets a head (a skin tone from its own variety) and two arms.
+const BODY = h => [
+  { shape: 'sphere', material: 'matte', colour: '#e0ac85', size: [.125, .145, .13].map(v => v * h / 1.7), at: [0, h * .865, .01], head: true },
+  ...[-1, 1].map(x => ({ shape: 'cylinder', material: 'cloth', colour: null, size: [.042, .56, .042].map(v => v * h / 1.7), at: [x * .2 * h / 1.7, h * .58, .02], rot: [0, 0, x * .12] }))];
+const SWARM_KITS = {
+  // An angry mob: one hand raises a flaming torch, the other a pitchfork.
+  torch: [
+    { shape: 'cylinder', material: 'wood', colour: '#5a3a22', size: [.03, .7, .03], at: [.26, 1.55, .12] },
+    { shape: 'sphere', material: 'matte', colour: '#ffb347', size: [.08, .16, .08], at: [.26, 1.98, .12], glow: 3.2 },
+    { shape: 'cylinder', material: 'wood', colour: '#6a4a2a', size: [.018, 1.7, .018], at: [-.27, 1.2, .12] },
+    { shape: 'box', material: 'metal', colour: '#8a8e94', size: [.18, .02, .02], at: [-.27, 2.05, .12] },
+    { shape: 'cylinder', material: 'metal', colour: '#8a8e94', size: [.008, .2, .008], at: [-.35, 2.15, .12] },
+    { shape: 'cylinder', material: 'metal', colour: '#8a8e94', size: [.008, .2, .008], at: [-.19, 2.15, .12] }],
+  spear: [
+    { shape: 'sphere', material: 'metal', colour: '#9aa2ac', size: [.15, .115, .15], at: [0, 1.63, -.005] },
+    { shape: 'cylinder', material: 'wood', colour: '#6a4a2a', size: [.28, .035, .28], at: [-.2, 1.0, .2], rot: [PI / 2, 0, 0], tint: '#8a2a22' },
+    { shape: 'cylinder', material: 'wood', colour: '#7a5a36', size: [.018, 2.3, .018], at: [.27, 1.15, .12] },
+    { shape: 'sphere', material: 'metal', colour: '#c8ccd2', size: [.03, .12, .012], at: [.27, 2.36, .12] }],
+  sword: [
+    { shape: 'sphere', material: 'metal', colour: '#9aa2ac', size: [.15, .115, .15], at: [0, 1.63, -.005] },
+    { shape: 'cylinder', material: 'wood', colour: '#6a4a2a', size: [.28, .035, .28], at: [-.2, 1.0, .2], rot: [PI / 2, 0, 0] },
+    { shape: 'box', material: 'metal', colour: '#d4d8de', size: [.045, .78, .012], at: [.27, 1.42, .2] },
+    { shape: 'box', material: 'metal', colour: '#b08a3a', size: [.2, .035, .045], at: [.27, 1.02, .2] },
+    { shape: 'cylinder', material: 'cloth', colour: '#3a2a1e', size: [.02, .14, .02], at: [.27, .94, .2] }],
+  car: [{ shape: 'box', material: 'lacquer', colour: '#1e2630', size: [1.5, .55, 2.1], at: [0, 1.2, -.25] },
+    ...[[-1, -1], [-1, 1], [1, -1], [1, 1]].map(([x, z]) => ({ shape: 'cylinder', material: 'matte', colour: '#141414', size: [.34, .24, .34], at: [x * .8, .34, z * 1.35], rot: [0, 0, PI / 2] })),
+    { shape: 'box', material: 'matte', colour: '#fff2c8', size: [1.4, .12, .04], at: [0, .72, 2.1] }],
+  jockey: [
+    ...[[-1, -1], [-1, 1], [1, -1], [1, 1]].map(([x, z]) => ({ shape: 'cylinder', material: 'cloth', colour: '#4a2c1a', size: [.06, 1.0, .06], at: [x * .2, .52, z * .62] })),
+    { shape: 'box', material: 'cloth', colour: '#4a2c1a', size: [.26, .75, .3], at: [0, 1.75, .95], rot: [.55, 0, 0] },
+    { shape: 'box', material: 'cloth', colour: '#4a2c1a', size: [.22, .24, .55], at: [0, 2.12, 1.28], rot: [.3, 0, 0] },
+    { shape: 'cylinder', material: 'cloth', colour: '#1a1410', size: [.03, .5, .03], at: [0, 1.25, -.95], rot: [.5, 0, 0] },
+    { shape: 'box', material: 'cloth', colour: '#e8c83a', size: [.36, .44, .3], at: [0, 1.98, .1], rot: [.5, 0, 0], tint: true },
+    { shape: 'sphere', material: 'matte', colour: '#d8a080', size: [.11, .12, .11], at: [0, 2.32, .32] },
+    { shape: 'sphere', material: 'cloth', colour: '#c8282a', size: [.12, .08, .12], at: [0, 2.4, .32] }],
+  cow: [
+    ...[[-1, -1], [-1, 1], [1, -1], [1, 1]].map(([x, z]) => ({ shape: 'cylinder', material: 'cloth', colour: '#3a2e26', size: [.075, .72, .075], at: [x * .25, .36, z * .55] })),
+    { shape: 'box', material: 'cloth', colour: '#3a2e26', size: [.34, .36, .5], at: [0, 1.28, .92], rot: [.35, 0, 0] },
+    { shape: 'box', material: 'matte', colour: '#d8b8a0', size: [.3, .2, .16], at: [0, 1.14, 1.16] },
+    ...[-1, 1].map(x => ({ shape: 'cylinder', material: 'enamel', colour: '#ece4cc', size: [.03, .22, .03], at: [x * .19, 1.5, .82], rot: [0, 0, x * -.9] })),
+    { shape: 'cylinder', material: 'cloth', colour: '#2a2018', size: [.025, .6, .025], at: [0, .95, -.78], rot: [.25, 0, 0] }],
+  sheep: [
+    ...[[-1, -1], [-1, 1], [1, -1], [1, 1]].map(([x, z]) => ({ shape: 'cylinder', material: 'matte', colour: '#2a2420', size: [.04, .45, .04], at: [x * .18, .22, z * .32] })),
+    { shape: 'sphere', material: 'matte', colour: '#2a2420', size: [.13, .15, .2], at: [0, .86, .58] }],
+  cap: [{ shape: 'sphere', material: 'cloth', colour: '#2c3a5a', size: [.15, .07, .15], at: [0, 1.66, 0] },
+    { shape: 'box', material: 'cloth', colour: '#2c3a5a', size: [.2, .015, .12], at: [0, 1.64, .13] }],
+  umbrella: [{ shape: 'lathe', material: 'cloth', colour: '#e8e4dc', size: [.55, .22, .55], at: [.15, 2.0, 0], profile: [[0, 1], [.2, .9], [.6, .45], [1, 0], [.98, -.02], [0, .02]] },
+    { shape: 'cylinder', material: 'metal', colour: '#2a2a2e', size: [.012, .7, .012], at: [.15, 1.7, 0] }],
+};
 const hash = (s, k = 0) => { let h = 2166136261 ^ k; for (const c of String(s)) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return ((h >>> 0) % 10000) / 10000; };
 
 // ---------- characters ----------
@@ -84,6 +155,18 @@ export const KINDS = {
   chef: { outfit: '#f4f4f0', hat: 'chef', trousers: '#2a2a2a' },
   worker: { outfit: '#f08a24', hat: 'hard-hat', trousers: '#33445a' },
   royal: { outfit: '#7a1f2b', robe: true, hat: 'crown' },
+  orc: { skin: '#6a8a4a', outfit: '#4a3a2a', costume: 'field', outfitMaterial: 'cloth', hairStyle: 'bald', build: 'broad', trousers: '#2a2018' },
+  nerd: { outfit: '#c8b48a', costume: 'pullover', glasses: '#1a1a1a', hairStyle: 'crop', trousers: '#5a5444', shoes: '#4a3a2a', accessories: ['backpack', 'pens'], build: 'slim' },
+  jock: { outfit: '#b8282a', costume: 'field', hat: 'cap', hatColour: '#b8282a', trousers: '#2a3448', shoes: '#f4f4f0', accessories: ['emblem'], accent: '#f4f4f0', build: 'regular' },
+  biker: { outfit: '#1a1a1c', outfitMaterial: 'lacquer', costume: 'blazer', beard: '#3a2a1e', hairStyle: 'long', trousers: '#2a3448', shoes: '#141414', accessories: ['headband', 'chain'], accent: '#8a2a2a', build: 'round' },
+  hero: { outfit: '#2a4ab8', costume: 'shirt', trousers: '#2a4ab8', shoes: '#c8282a', accessories: ['cape', 'mask', 'emblem'], accent: '#c8282a', build: 'round' },
+  prisoner: { outfit: '#e8782a', costume: 'shirt', trousers: '#e8782a', shoes: '#f4f4f0', accessories: ['cuffs'] },
+  villager: { outfit: '#7a5a3a', costume: 'field', trousers: '#4a3a2a', hat: 'cap', hatColour: '#5a4a3a', hold: 'pitchfork' },
+  mover: { outfit: '#2a6a4a', costume: 'field', hat: 'cap', hatColour: '#2a6a4a', trousers: '#2a2f3a', accessories: ['gloves'] },
+  guide: { outfit: '#2a2a2e', robe: true, hold: 'lantern', hairStyle: 'bun', hair: '#d8d8d0', accessories: ['necklace'] },
+  ghost: { body: 'blob', colour: '#e8eef8' },
+  golfer: { outfit: '#f4d8e0', costume: 'shirt', hat: 'cap', hatColour: '#f4f4f0', trousers: '#c8c0a8', shoes: '#f4f4f0' },
+  caddie: { outfit: '#f4f4f0', costume: 'field', hat: 'cap', hatColour: '#2a4a2a', trousers: '#2a3a2a' },
   gnu: { body: 'critter', colour: '#6b6158', horns: true },
   duck: { body: 'blob', colour: '#f3d33b', beak: true }
 };
@@ -127,6 +210,13 @@ export function dress(actor, seed = '', assigned) {
     if (!costumes.includes(k.costume)) throw Error(`Unknown costume "${k.costume}"; use ${costumes.join(', ')}`);
   }
   k.skin ||= pick(SKINS, 1);
+  // A sports kit: a team colour (shirt and socks, white shorts) or each part named, e.g. a keeper.
+  if (k.kit) {
+    const c = typeof k.kit === 'string' ? { shirt: k.kit } : k.kit;
+    if (!c.shirt) throw Error(`${actor.id}: kit needs a shirt colour`);
+    Object.assign(k, { outfit: c.shirt, shorts: c.shorts || '#f4f4f0', socks: c.socks || c.shirt, trousers: k.skin, robe: false, hat: c.hat || 'none', costume: 'shirt',
+      shoes: c.boots || '#141414', hold: k.hold, tie: false });
+  }
   k.outfit ||= k.colour || assigned?.get(actor.id) || pick(OUTFITS, 2);
   k.colour ||= k.outfit;
   k.hair ||= pick(HAIR, 3);
@@ -191,6 +281,7 @@ export function character(b, root, k, pose) {
     face(b, neck, k, pose);
     hairdo(b, neck, k, pose);
     if (k.beard && k.hat !== 'helmet') beard(b, neck, k);
+    accessorise(b, hips, neck, k, wide, pose);
     for (const side of [1, -1]) {
       const right = side < 0;
       const flex = p => right ? p.elbowR : p.elbowL;
@@ -209,14 +300,15 @@ export function character(b, root, k, pose) {
         sleeve.bend = t => -flex(pose(t));
       }
       const hand = node(elbow, t => M([0, -.29, 0], [flex(pose(t)) / 2, 0, 0]));
+      if (k.cuffed) part(hand, 'torus', 'metal', '#c8ccd2', [0, .03, 0], [.05, .1, .05]);
       if (k.simple) mitten(b, hand, k.gloves || k.skin, side, t => pose(t).gun || 0);
       else {
         const grip = right ? k.hold && k.hold !== 'none' : k.holdLeft;
         const palm = part(hand, 'anatomy', k.gloves ? 'cloth' : 'skin', k.gloves || k.skin, undefined, [side,1,1], undefined, 0, 'hand');
         palm.bend = t => grip ? -1.25 : pose(t).gun || 0;
       }
-      if (right && k.hold && k.hold !== 'none') held(b, hand, k.hold, k);
-      if (!right && k.holdLeft) held(b, hand, k.holdLeft, k);
+      if (right && k.hold && k.hold !== 'none') held(b, hand, k.hold, k, pose, right);
+      if (!right && k.holdLeft) held(b, hand, k.holdLeft, k, pose, right);
       let lastPose, solved;
       const angles = t => {
         const p = pose(t);
@@ -249,6 +341,10 @@ export function character(b, root, k, pose) {
         return M([0, -.39, 0], [pose(t).feet ? thigh - bend : 0, 0, 0]);
       });
       part(ankle, 'costume', 'lacquer', k.shoes, undefined, undefined, undefined, 0, { costume: 'shoe', simple: k.simple });
+      if (k.shorts) {
+        part(hip, 'lathe', 'cloth', k.shorts, undefined, [min(1, wide) * 1.14, .5, 1.14], undefined, 0, 'thigh');
+        part(knee, 'lathe', 'cloth', k.socks, [0, -.05, 0], [1.08, .86, 1.08], undefined, 0, 'trouser');
+      }
     }
     return 1.95 * s;
   }
@@ -275,7 +371,7 @@ export function character(b, root, k, pose) {
       part(shoulder, 'cylinder', 'metal', '#9aa1ab', [0, -.25, 0], [.05, .5, .05]);
       const hand = node(shoulder, M([0, -.52, 0]));
       part(hand, 'torus', 'metal', '#9aa1ab', [0, 0, 0], [.09, .12, .09], [PI / 2, 0, 0]);
-      if (right && k.hold && k.hold !== 'none') held(b, hand, k.hold, k);
+      if (right && k.hold && k.hold !== 'none') held(b, hand, k.hold, k, pose, right);
       const hip = node(root, t => { const p = pose(t); return M([side * .16, .62 + p.bob - p.crouch, 0], [-(right ? p.legR : p.legL), 0, 0]); });
       part(hip, 'cylinder', 'metal', '#8b929c', [0, -.28, 0], [.06, .56, .06]);
       part(hip, 'box', 'enamel', k.outfit, [0, -.58, .04], [.16, .08, .26]);
@@ -483,6 +579,7 @@ function hairdo(b, head, k, pose) {
   const brim = (r, h, c, m = 'cloth') => part(head, 'cylinder', m, c, [0, .36, 0], [r, h, r]);
   switch (hat) {
     case 'none': break;
+    case 'balaclava': part(head, 'sphere', 'cloth', k.hatColour || '#141418', [0, .12, -.005], [.205, .235, .215]); part(head, 'box', 'cloth', '#d8a080', [0, .135, .19], [.16, .05, .03]); break;
     case 'cap': part(head, 'lathe', 'cloth', k.hatColour || '#c8302c', [0, .28, -.01], [.215, .175, .238], undefined, 0, 'dome'); part(head, 'box', 'cloth', shade(k.hatColour || '#c8302c', .85), [0, .295, .23], [.22, .015, .16], [-.12, 0, 0]); break;
     case 'top': brim(.3, .02, '#1a1a1e'); part(head, 'cylinder', 'cloth', '#1a1a1e', [0, .55, 0], [.205, .38, .215]); break;
     case 'cowboy': brim(.38, .025, k.hatColour || '#6b4a2b'); part(head, 'sphere', 'cloth', k.hatColour || '#6b4a2b', [0, .42, 0], [.17, .16, .2]); break;
@@ -498,8 +595,48 @@ function hairdo(b, head, k, pose) {
   }
 }
 
+// A node at the hand that cancels the hand's rotation, so a long prop stays upright in the world.
+function upright(b, hand) {
+  return b.node(hand, t => {
+    const m = hand.at(t), c = [0, 1, 2].map(j => { const v = [m[j * 4], m[j * 4 + 1], m[j * 4 + 2]], l = Math.hypot(...v) || 1; return v.map(x => x / l); });
+    return [c[0][0], c[1][0], c[2][0], 0, c[0][1], c[1][1], c[2][1], 0, c[0][2], c[1][2], c[2][2], 0, 0, 0, .04, 1];
+  });
+}
+// Accessories a scene calls for, worn over the costume. `accent` colours them.
+export const ACCESSORIES = ['cape', 'mask', 'emblem', 'backpack', 'scarf', 'chain', 'necklace', 'headband', 'earrings', 'pens', 'gloves', 'cuffs', 'badge', 'apron', 'sash'];
+function accessorise(b, hips, neck, k, wide, pose) {
+  const part = (n, ...a) => b.part(n, ...a), c = k.accent || '#c8282a';
+  for (const a of k.accessories || []) {
+    if (!ACCESSORIES.includes(a)) throw Error(`${k.id}: unknown accessory "${a}"; use ${ACCESSORIES.join(', ')}`);
+    if (a === 'cape') { const cape = b.node(hips, t => M([0, .58, -.15 * wide], [.12 + .25 * pose(t).lean + .05 * sin(t * 3), 0, 0])); part(cape, 'box', 'cloth', c, [0, -.42, 0], [.52 * wide, .86, .02]); }
+    if (a === 'mask') part(neck, 'box', 'cloth', k.maskColour || '#141418', [0, .155, .19], [.215, .055, .03]);
+    if (a === 'emblem') { part(hips, 'box', 'cloth', c, [0, .4, .15 * wide + .025], [.15, .15, .02], [0, 0, PI / 4]); part(hips, 'box', 'cloth', k.outfit, [0, .4, .155 * wide + .025], [.07, .07, .02], [0, 0, PI / 4]); }
+    if (a === 'backpack') { part(hips, 'box', 'cloth', k.packColour || '#3a5a8a', [0, .32, -.2 * wide], [.32, .4, .15]); for (const x of [-.11, .11]) part(hips, 'box', 'cloth', '#2a2a2a', [x, .4, .02], [.03, .3, .27 * wide]); }
+    if (a === 'scarf') { part(hips, 'torus', 'cloth', c, [0, .6, 0], [.13, .32, .12]); part(hips, 'box', 'cloth', c, [.06, .42, .13 * wide], [.06, .3, .02]); }
+    if (a === 'chain') part(hips, 'torus', 'metal', '#c8ccd2', [0, .56, .03], [.12, .04, .12], [.35, 0, 0]);
+    if (a === 'necklace') { part(hips, 'torus', 'metal', '#e8c23a', [0, .57, .03], [.11, .035, .11], [.35, 0, 0]); part(hips, 'sphere', 'enamel', c, [0, .5, .12 * wide], [.025, .025, .015]); }
+    if (a === 'headband') part(neck, 'torus', 'cloth', c, [0, .23, -.01], [.2, .1, .21]);
+    if (a === 'earrings') for (const x of [-.19, .19]) part(neck, 'sphere', 'metal', '#e8c23a', [x, .07, .01], [.018, .018, .018]);
+    if (a === 'pens') for (let i = 0; i < 3; i++) part(hips, 'cylinder', 'lacquer', ['#2a4ab8', '#c8282a', '#1a1a1a'][i], [.08 + i * .025, .46, .15 * wide + .025], [.008, .1, .008]);
+    if (a === 'gloves') k.gloves ||= '#3a3a3a';
+    if (a === 'cuffs') k.cuffed = true;
+    if (a === 'badge') part(hips, 'box', 'metal', '#e8c23a', [-.1, .44, .15 * wide + .025], [.06, .07, .015]);
+    if (a === 'apron') part(hips, 'box', 'cloth', c, [0, .12, .15 * wide + .03], [.36 * wide, .6, .02]);
+    if (a === 'sash') part(hips, 'box', 'cloth', c, [0, .32, .15 * wide + .025], [.08, .62, .02], [0, 0, .7]);
+  }
+}
+// A blocky low-resolution photo on a screen (a street at dusk, a face): the joke of every enhance scene.
+const PICTURES = {
+  street: ['SSSSSSSSSSSS', 'SSBBSSSBBBSS', 'SBBBBSBBBBBS', 'BBWBBBBBWBBB', 'BBBBBBBBBBBB', 'RRRRCCCRRRRR', 'RRRRCCCRRRRR'],
+  face: ['SSSSHHHHSSSS', 'SSSHHHHHHSSS', 'SSSFFFFFFSSS', 'SSSFEFFEFSSS', 'SSSFFFFFFSSS', 'SSSSFMMFSSSS', 'SSSSSFFSSSSS'],
+};
+const PICTURE_COLOURS = { S: '#5a6a8a', B: '#3a3a4a', W: '#ffd27a', R: '#2a2a30', C: '#c8282a', H: '#3a2a1e', F: '#d8a080', E: '#1a1a1a', M: '#9a4a4a' };
+function pixelPicture(b, n, [x, y, z], w, h, name) {
+  const rows = PICTURES[name] || PICTURES.street, dx = w / rows[0].length, dy = h / rows.length;
+  rows.forEach((row, r) => [...row].forEach((ch, c) => b.part(n, 'box', 'matte', PICTURE_COLOURS[ch], [x - w / 2 + dx * (c + .5), y + h / 2 - dy * (r + .5), z], [dx, dy, .004], undefined, 1.1)));
+}
 // A held object hangs from the hand node, pointing forward.
-function held(b, hand, what, k) {
+function held(b, hand, what, k, pose, right) {
   const { part, node, lamp } = b;
   const h = node(hand, M([0, -.04, .04]));
   switch (what) {
@@ -508,8 +645,53 @@ function held(b, hand, what, k) {
     case 'card': part(h, 'box', 'enamel', k.cardColour || '#2a5ad8', [0, -.06, .03], [.085, .055, .004], [-.4, 0, 0]); break;
     case 'mug': part(h, 'lathe', 'enamel', k.mugColour || '#f4f4ef', [0, -.08, .04], [.09, .14, .09], undefined, 0, 'mug'); break;
     case 'clipboard': part(h, 'box', 'wood', '#9a6a3a', [0, -.05, .1], [.24, .32, .02], [-.6, 0, 0]); part(h, 'box', 'paper', '#fbfbf2', [0, -.04, .115], [.2, .26, .01], [-.6, 0, 0]); break;
-    case 'sword': part(h, 'box', 'metal', '#dfe4ea', [0, 0, .5], [.05, .02, .9]); part(h, 'box', 'metal', '#c9a24a', [0, 0, .04], [.22, .04, .04]); break;
-    case 'staff': part(h, 'cylinder', 'wood', '#6b4a2b', [0, .3, .02], [.03, 1.5, .03]); part(h, 'sphere', 'glass', '#9fd8ff', [0, 1.08, .02], [.09, .09, .09], undefined, 2.2); lamp(h, [0, 1.08, .02], [.5, .8, 1.4], 6, 6); break;
+    // Held by the grip: pommel behind the fist, guard in front, then the blade to its point.
+    case 'sword': part(h, 'cylinder', 'cloth', '#3a2618', [0, 0, .01], [.017, .15, .017], [PI / 2, 0, 0]); part(h, 'sphere', 'metal', '#c9a24a', [0, 0, -.08], [.03, .03, .03]);
+      part(h, 'box', 'metal', '#c9a24a', [0, 0, .1], [.2, .03, .035]); part(h, 'box', 'metal', '#dfe4ea', [0, 0, .53], [.05, .011, .82]);
+      part(h, 'box', 'metal', '#b8bec6', [0, .006, .53], [.012, .004, .78]); part(h, 'box', 'metal', '#dfe4ea', [0, 0, .94], [.0354, .011, .0354], [0, PI / 4, 0]); break;
+    case 'hammer': part(h, 'cylinder', 'wood', '#a07a4a', [0, .1, 0], [.02, .32, .02]); part(h, 'box', 'metal', '#5a5e64', [0, .27, .03], [.05, .05, .14]); break;
+    case 'saw': part(h, 'box', 'wood', '#c8622a', [0, 0, 0], [.04, .1, .1]); part(h, 'box', 'metal', '#c8ccd2', [0, -.02, .32], [.005, .12, .55]); break;
+    case 'spade': part(h, 'cylinder', 'wood', '#a07a4a', [0, -.35, 0], [.02, 1.1, .02]); part(h, 'box', 'metal', '#6a6e74', [0, -.95, 0], [.2, .26, .02]); break;
+    case 'broom': part(h, 'cylinder', 'wood', '#c8a060', [0, -.4, 0], [.018, 1.3, .018]); part(h, 'box', 'cloth', '#d8b048', [0, -1.08, 0], [.28, .14, .08]); break;
+    case 'roller': part(h, 'cylinder', 'lacquer', '#2a2a2a', [0, .1, 0], [.02, .3, .02]); part(h, 'cylinder', 'cloth', k.accent || '#f4f0e8', [0, .3, .06], [.05, .24, .05], [0, 0, PI / 2]); break;
+    case 'whisk': part(h, 'cylinder', 'metal', '#c8ccd2', [0, .05, 0], [.015, .14, .015]); part(h, 'sphere', 'metal', '#c8ccd2', [0, .2, 0], [.04, .1, .04]); break;
+    case 'watering-can': part(h, 'cylinder', 'metal', '#4a8a5a', [0, -.15, .05], [.1, .2, .1]); part(h, 'cylinder', 'metal', '#4a8a5a', [0, -.05, .22], [.015, .3, .015], [1, 0, 0]); break;
+    case 'cloth': part(h, 'box', 'cloth', '#e8e0c8', [0, -.04, .05], [.14, .03, .18]); break;
+    case 'tile': part(h, 'box', 'stone', '#8a3a2a', [0, -.02, .1], [.22, .015, .3]); break;
+    case 'pitchfork': part(h, 'cylinder', 'wood', '#6a4a2a', [0, .25, 0], [.02, 1.5, .02]); part(h, 'box', 'metal', '#8a8e94', [0, .98, 0], [.2, .025, .025]);
+      for (const x of [-.09, 0, .09]) part(h, 'cylinder', 'metal', '#8a8e94', [x, 1.1, 0], [.008, .24, .008]); break;
+    // A working experiment: a round flask of green liquid, bubbles rising through it and smoke curling off the top.
+    case 'beaker': { const f = node(h, M([0, -.12, .05]));
+      part(f, 'sphere', 'glass', '#e8f4f0', [0, 0, 0], [.08, .08, .08]); part(f, 'cylinder', 'glass', '#e8f4f0', [0, .1, 0], [.025, .1, .025]);
+      part(f, 'sphere', 'enamel', k.brewColour || '#5ce05a', [0, -.012, 0], [.068, .06, .068], undefined, 1.6);
+      for (let i = 0; i < 6; i++) { const q = node(f, t => { const u = (t * .9 + i / 6) % 1; return M([.03 * Math.sin(i * 2.3), -.05 + .1 * u, .03 * Math.cos(i * 1.9)], [0, 0, 0], [1 - u, 1 - u, 1 - u]); });
+        part(q, 'sphere', 'glass', '#f4fff4', [0, 0, 0], [.012, .012, .012]); }
+      for (let i = 0; i < 5; i++) { const q = node(f, t => { const u = (t * .45 + i / 5) % 1; return M([.04 * Math.sin(u * 5 + i), .2 + .35 * u, .03 * Math.cos(u * 4 + i)], [0, 0, 0], [.4 + 1.6 * u, .4 + 1.6 * u, .4 + 1.6 * u]); });
+        part(q, 'sphere', 'matte', '#dfe8e0', [0, 0, 0], [.035, .035, .035]); }
+      break; }
+    case 'pint': {
+      // A glass stays upright whatever the arm does: undo the arm's swing and the body's lean, then tip it only to sip.
+      // The beer inside drops with each sip (pose.drunk) and the head sits on top of it.
+      const side = right ? -1 : 1, arm = p => (right ? p.armR : p.armL) || [0, 0, 0];
+      const level = pose ? node(node(node(hand, t => M([0, -.05, .02], [arm(pose(t))[0], 0, 0])), t => M([0, 0, 0], [0, 0, -side * arm(pose(t))[1]])),
+        t => { const q = pose(t).sip || 0; return M([side * .05 * q, .2 * q, .05 - .18 * q], [-(pose(t).lean || 0) - .9 * q, 0, 0]); }) : h;
+      part(level, 'lathe', 'glass', '#eef6f4', [0, 0, 0], [.048, .17, .048], undefined, 0, [[0, 0], [.85, 0], [1, 1], [0, 1]]);
+      const fill = t => Math.max(.08, 1 - (pose ? pose(t).drunk || 0 : 0));
+      const beer = node(level, t => M([0, -.075, 0], [0, 0, 0], [1, fill(t), 1]));
+      part(beer, 'cylinder', 'enamel', k.beerColour || '#c9861e', [0, .07, 0], [.041, .14, .041]);
+      const head = node(level, t => M([0, -.075 + .14 * fill(t) + .008, 0], [.06 * Math.sin(t * 7) * (pose ? pose(t).sip || 0 : 0), 0, 0]));
+      part(head, 'cylinder', 'cloth', '#f8f4e8', [0, 0, 0], [.043, .018, .043]); break; }
+    // A golf club hangs head-down from the grip.
+    // A driver: a long shaft and a big round head; a putter: shorter, with a flat blade.
+    case 'driver': part(h, 'cylinder', 'cloth', '#1a1a1a', [0, -.06, 0], [.016, .2, .016]); part(h, 'cylinder', 'metal', '#c8ccd2', [0, -.6, 0], [.008, .9, .008]);
+      part(h, 'sphere', 'enamel', '#22252a', [0, -1.06, .06], [.055, .045, .07]); break;
+    case 'putter': part(h, 'cylinder', 'cloth', '#1a1a1a', [0, -.06, 0], [.016, .2, .016]); part(h, 'cylinder', 'metal', '#c8ccd2', [0, -.48, 0], [.008, .66, .008]);
+      part(h, 'box', 'metal', '#b8bcc4', [0, -.82, .03], [.02, .035, .12]); break;
+    case 'club': part(h, 'cylinder', 'cloth', '#1a1a1a', [0, -.06, 0], [.016, .2, .016]); part(h, 'cylinder', 'metal', '#c8ccd2', [0, -.55, 0], [.008, .8, .008]);
+      part(h, 'box', 'metal', '#9aa0a8', [0, -.97, .04], [.03, .06, .1]); break;
+    // A staff stays upright whatever the arm does, held a third of the way down.
+    case 'staff': { const up = upright(b, hand); part(up, 'cylinder', 'wood', '#6b4a2b', [0, -.15, .04], [.028, 1.5, .028]); part(up, 'lathe', 'wood', '#5a3a22', [0, .6, .04], [.07, .14, .07], undefined, 0, 'cone');
+      part(up, 'sphere', 'glass', '#9fd8ff', [0, .72, .04], [.08, .08, .08], undefined, 2.2); lamp(up, [0, .72, .04], [.5, .8, 1.4], 6, 6); break; }
     case 'torch': part(h, 'cylinder', 'wood', '#5a3a22', [0, .15, 0], [.035, .5, .035]); part(h, 'sphere', 'matte', '#ffb347', [0, .44, 0], [.08, .14, .08], undefined, t => 3 + .6 * sin(t * 23)); lamp(h, [0, .5, 0], [2.2, 1.2, .45], 9, 8, t => .85 + .15 * sin(t * 23)); break;
     case 'lantern': part(h, 'box', 'metal', '#2a2420', [0, -.15, 0], [.14, .02, .14]); part(h, 'cylinder', 'glass', '#ffe6a8', [0, -.25, 0], [.06, .18, .06]); part(h, 'sphere', 'matte', '#ffd27a', [0, -.25, 0], [.04, .07, .04], undefined, 4); lamp(h, [0, -.25, 0], [2.2, 1.5, .7], 7, 7); break;
     case 'sign': part(h, 'cylinder', 'wood', '#8a6a4a', [0, .3, 0], [.025, .9, .025]); part(h, 'box', 'paper', k.signColour || '#fbfbf2', [0, .85, 0], [.6, .4, .02]); break;
@@ -559,6 +741,75 @@ export const PROPS = {
   door(b, n, o) { const h = o.height || 2.2, w = o.width || 1; b.part(n, 'box', 'wood', '#3a2a1e', [0, h / 2, 0], [w + .2, h + .1, .12]); const hinge = b.node(n, t => M([-w / 2, 0, .07], [0, -o.hinge(t) * 1.6, 0])); b.part(hinge, 'box', 'wood', o.colour || '#7a4a2a', [w / 2, h / 2, 0], [w, h, .06]); b.part(hinge, 'sphere', 'metal', '#c9a24a', [w * .85, h * .48, .05], [.04, .04, .04]); return h; },
   vault(b, n, o) { b.part(n, 'box', 'metal', '#5a5e66', [0, 1.6, -.3], [4, 3.6, .4]); const hinge = b.node(n, t => M([-1.45, 1.6, 0], [0, -o.hinge(t) * 1.7, 0])); const door = b.node(hinge, M([1.45, 0, 0])); b.part(door, 'cylinder', 'metal', o.colour || '#9aa1ab', [0, 0, 0], [1.4, .35, 1.4], [PI / 2, 0, 0]); b.part(door, 'torus', 'metal', '#c9ced6', [0, 0, .2], [1.2, 1.2, .6], [PI / 2, 0, 0]); const wheel = b.node(door, t => M([0, 0, .3], [0, 0, o.spin(t) * 6])); for (let i = 0; i < 3; i++) b.part(wheel, 'box', 'metal', '#dfe4ea', [0, 0, 0], [1.2, .07, .07], [0, 0, i * PI / 3]); b.part(wheel, 'cylinder', 'metal', '#dfe4ea', [0, 0, 0], [.18, .1, .18], [PI / 2, 0, 0]); for (let i = 0; i < 8; i++) b.part(door, 'sphere', 'metal', '#c9ced6', [1.1 * cos(i * PI / 4), 1.1 * sin(i * PI / 4), .2], [.07, .07, .07]); return 3.4; },
   rack(b, n, o) { b.part(n, 'box', 'lacquer', '#15171b', [0, 1, 0], [.7, 2, .8]); for (let i = 0; i < 9; i++) { b.part(n, 'box', 'metal', '#3a3e46', [0, .25 + i * .19, .405], [.62, .14, .01]); for (let j = 0; j < 4; j++) b.part(n, 'sphere', 'matte', j % 2 ? '#5ae08a' : '#6ff2ff', [-.25 + j * .05, .25 + i * .19, .412], [.012, .012, .005], undefined, t => hash(o.id, i * 9 + j + Math.floor(t * (2 + j))) > .4 ? 4 : .2); } return 2; },
+  // A dartboard on a backboard, hung at the regulation 1.73 m to the bull; three darts in it.
+  dartboard(b, n, o) { const y = 1.73;
+    b.part(n, 'box', 'wood', '#2a1a12', [0, y, -.04], [.75, .75, .04]);
+    for (const [r, c] of [[.23, '#141414'], [.17, '#d8c8a0'], [.16, '#b8282a'], [.1, '#141414'], [.094, '#2a8a4a'], [.032, '#2a8a4a'], [.014, '#b8282a']]) b.part(n, 'cylinder', 'cloth', c, [0, y, 0], [r, .02 + (.23 - r) * .05, r], [PI / 2, 0, 0]);
+    for (let i = 0; i < 20; i += 2) b.part(n, 'box', 'cloth', '#d8c8a0', [0, y, .012], [.006, .46, .004], [0, 0, i * PI / 10]);
+    for (const [x, z] of [[.03, .05], [-.06, .1], [.02, -.08]]) { b.part(n, 'cylinder', 'metal', '#c8ccd2', [x, y + z, .06], [.006, .12, .006], [PI / 2, 0, 0]); b.part(n, 'box', 'cloth', o.flight || '#3a7ae8', [x, y + z, .13], [.03, .03, .004]); }
+    return y + .38; },
+  // An arcade cabinet: a glowing screen, a lit marquee and a control deck.
+  // A make-up station: a counter, a mirror ringed with bulbs, brushes and bottles.
+  'makeup-mirror'(b, n, o) { b.part(n, 'box', 'wood', '#f0e8dc', [0, .4, 0], [1.4, .8, .5]); b.part(n, 'box', 'glass', '#cfe0f0', [0, 1.45, -.22], [1, 1, .02]);
+    for (let i = 0; i < 6; i++) for (const sx of [-1, 1]) b.part(n, 'sphere', 'matte', '#fff4d8', [sx * .56, 1.0 + i * .18, -.2], [.045, .045, .045], undefined, 2.4);
+    for (let i = 0; i < 5; i++) b.part(n, 'sphere', 'matte', '#fff4d8', [-.4 + i * .2, 2.0, -.2], [.045, .045, .045], undefined, 2.4);
+    const c = ['#e86a9a', '#c8282a', '#f4d8c0', '#3a2a1e'];
+    for (let i = 0; i < 4; i++) b.part(n, 'cylinder', 'lacquer', c[i], [-.45 + i * .14, .86, .05], [.025, .1 + (i % 2) * .06, .025]);
+    b.part(n, 'cylinder', 'wood', '#3a2a1e', [.35, .9, .1], [.02, .16, .02]); b.part(n, 'sphere', 'cloth', '#e8c8a8', [.35, .99, .1], [.03, .04, .03]); return 2.1; },
+  // A cork board crammed with photos, clippings and sticky notes, pinned and strung together with red string.
+  'conspiracy-board'(b, n, o) {
+    const w = o.width || 3, h = 1.8, y0 = 1.5; let seed = o.seed || 7; const r = () => ((seed = Math.imul(seed ^ (seed >>> 15), 2246822507) ^ Math.imul(seed ^ (seed >>> 13), 3266489909) + 1) >>> 0) / 4294967296;
+    b.part(n, 'box', 'wood', '#5a3a22', [0, y0, 0], [w + .12, h + .12, .05]); b.part(n, 'box', 'cloth', '#b8885a', [0, y0, .03], [w, h, .02]);
+    const pins = [];
+    for (let i = 0; i < 22; i++) {
+      const x = (r() - .5) * (w - .4), y = y0 + (r() - .5) * (h - .35), kind = r();
+      const [pw, ph, col] = kind < .4 ? [.26, .2, '#e8e4dc'] : kind < .7 ? [.14, .14, ['#f4e04a', '#f49ac8', '#8ad8f4'][i % 3]] : [.22, .28, '#f0ead8'];
+      b.part(n, 'box', 'paper', col, [x, y, .045], [pw, ph, .004], [0, 0, (r() - .5) * .3]);
+      if (kind < .4) b.part(n, 'box', 'matte', ['#5a6a8a', '#8a5a4a', '#4a6a4a'][i % 3], [x, y + .02, .048], [pw * .8, ph * .6, .002]);
+      else if (kind >= .7) for (let l = 0; l < 4; l++) b.part(n, 'box', 'matte', '#5a5a5a', [x, y + .08 - l * .05, .048], [pw * .75, .008, .002]);
+      b.part(n, 'sphere', 'enamel', '#d8282a', [x, y + ph / 2 - .03, .06], [.018, .018, .018]);
+      pins.push([x, y + ph / 2 - .03]);
+    }
+    for (let i = 0; i < 30; i++) {
+      const a = pins[Math.floor(r() * pins.length)], c = pins[Math.floor(r() * pins.length)], dx = c[0] - a[0], dy = c[1] - a[1], L = Math.hypot(dx, dy);
+      if (L < .2) continue;
+      b.part(n, 'box', 'cloth', '#e0141e', [(a[0] + c[0]) / 2, (a[1] + c[1]) / 2, .065], [L, .01, .004], [0, 0, Math.atan2(dy, dx)]);
+    }
+    b.part(n, 'box', 'paper', '#f4f0e8', [w / 2 - .3, y0 + h / 2 - .12, .05], [.4, .12, .004]); b.part(n, 'box', 'matte', '#c8102e', [w / 2 - .3, y0 + h / 2 - .12, .053], [.3, .04, .002]);
+    return y0 + h / 2;
+  },
+  // A BMX: forward is +z. Ride it with a rider's pipe action ("bike": its id).
+  bmx(b, n, o) { const c = o.colour || '#e83a8a';
+    for (const z of [-.48, .48]) { b.part(n, 'torus', 'lacquer', '#1a1a1a', [0, .26, z], [.26, .26, .2], [0, PI / 2, 0]); b.part(n, 'cylinder', 'metal', '#c8ccd2', [0, .26, z], [.03, .06, .03], [0, 0, PI / 2]); }
+    const tube = (a, z0, y0, z1, y1) => b.part(n, 'cylinder', 'lacquer', c, [0, (y0 + y1) / 2, (z0 + z1) / 2], [.025, Math.hypot(z1 - z0, y1 - y0), .025], [Math.atan2(z1 - z0, y1 - y0), 0, 0]);
+    tube(0, -.48, .26, -.02, .3); tube(0, -.02, .3, .38, .62); tube(0, -.48, .26, -.12, .66); tube(0, -.12, .66, .38, .62); tube(0, .48, .26, .38, .62); tube(0, .38, .62, .36, .9);
+    b.part(n, 'cylinder', 'metal', '#2a2a2a', [0, .92, .36], [.02, .56, .02], [0, 0, PI / 2]); b.part(n, 'box', 'cloth', '#1a1a1a', [0, .7, -.14], [.1, .04, .24]);
+    for (const x of [-.1, .1]) b.part(n, 'box', 'lacquer', '#2a2a2a', [x, .3, -.02], [.1, .02, .05]);
+    return 1; },
+  keyboard(b, n, o) { b.part(n, 'box', 'lacquer', o.colour || '#1e2026', [0, .015, 0], [.44, .03, .15], [.08, 0, 0]);
+    for (let r = 0; r < 4; r++) for (let c = 0; c < 12; c++) b.part(n, 'box', 'enamel', '#3a3e48', [-.195 + c * .0355, .034 + r * .003, -.05 + r * .033], [.03, .012, .028]);
+    b.part(n, 'box', 'enamel', '#3a3e48', [0, .036, .085], [.2, .012, .028]); return .05; },
+  microscope(b, n, o) { b.part(n, 'box', 'enamel', '#f4f4f0', [0, .03, 0], [.18, .06, .22]); b.part(n, 'box', 'enamel', '#f4f4f0', [0, .2, -.07], [.06, .34, .06], [.2, 0, 0]);
+    b.part(n, 'cylinder', 'lacquer', '#1a1a1e', [0, .32, .02], [.035, .22, .035], [-.5, 0, 0]); b.part(n, 'box', 'enamel', '#d8d8d4', [0, .14, .03], [.14, .015, .12]);
+    b.part(n, 'cylinder', 'metal', '#c8ccd2', [0, .42, -.03], [.02, .08, .02], [-.5, 0, 0]); b.part(n, 'sphere', 'matte', '#fff2c8', [0, .08, .03], [.02, .01, .02], undefined, 3); return .46; },
+  'test-tubes'(b, n, o) { b.part(n, 'box', 'wood', '#c8a878', [0, .05, 0], [.36, .1, .1]); const c = ['#5affb4', '#ff6ad8', '#5ad8ff', '#ffd24a', '#ff8a3a', '#9a7aff'];
+    for (let i = 0; i < 6; i++) { b.part(n, 'cylinder', 'glass', '#dff0ff', [-.15 + i * .06, .12, 0], [.014, .16, .014]); b.part(n, 'cylinder', 'matte', c[i], [-.15 + i * .06, .08 + (i % 3) * .01, 0], [.012, .07 + (i % 3) * .02, .012], undefined, .8); } return .2; },
+  'fume-hood'(b, n, o) { b.part(n, 'box', 'enamel', '#e8ecf0', [0, .45, 0], [1.6, .9, .8]); b.part(n, 'box', 'enamel', '#e8ecf0', [0, 1.9, -.05], [1.6, 2, .7]);
+    b.part(n, 'box', 'glass', '#cfe8ff', [0, 1.45, .32], [1.4, .9, .02]); b.part(n, 'box', 'matte', '#fff8e8', [0, 2.3, .1], [1.3, .04, .4], undefined, 2.2);
+    for (let i = 0; i < 3; i++) b.part(n, 'lathe', 'glass', '#cfe8ff', [-.4 + i * .4, .92, 0], [.07, .25, .07], undefined, 0, [[0, 0], [1, 0], [1, .6], [.3, .8], [.3, 1], [0, 1]]);
+    b.part(n, 'cylinder', 'metal', '#c8ccd2', [.6, 2.95, -.1], [.15, .2, .15]); return 3; },
+  'periodic-table'(b, n, o) { const c = ['#e86a5a', '#f0b04a', '#7ac868', '#5aa8e8', '#b87ae8', '#e8e8e0'];
+    b.part(n, 'box', 'paper', '#f6f6f0', [0, 1.9, 0], [2.4, 1.3, .02]);
+    for (let r = 0; r < 7; r++) for (let q = 0; q < 18; q++) { if (r === 0 && q > 0 && q < 17) continue; if (r < 3 && q > 1 && q < 12) continue;
+      b.part(n, 'box', 'matte', c[(q < 2 ? 0 : q > 11 ? 3 + (q > 15) : 1 + (q % 2)) % 6], [-1.08 + q * .127, 2.42 - r * .155, .012], [.11, .13, .004]); } return 2.6; },
+  'pint'(b, n, o) { b.part(n, 'lathe', 'glass', '#d89a2a', [0, 0, 0], [.045, .16, .045], undefined, 0, [[0, 0], [.85, 0], [1, 1], [0, 1]]); b.part(n, 'cylinder', 'cloth', '#f8f4e8', [0, .165, 0], [.046, .02, .046]); return .18; },
+  'arcade-cabinet'(b, n, o) { const c = o.colour || '#2a2a6a';
+    b.part(n, 'box', 'lacquer', c, [0, .9, 0], [.66, 1.8, .7]);
+    b.part(n, 'box', 'matte', o.screen || '#3affd8', [0, 1.32, .33], [.5, .4, .01], [-.2, 0, 0], t => 1.4 + .4 * sin(t * 6 + (o.at?.[0] ?? 0)));
+    b.part(n, 'box', 'matte', o.marquee || '#ffcf3a', [0, 1.72, .34], [.6, .14, .02], undefined, 1.6);
+    b.part(n, 'box', 'lacquer', '#141414', [0, 1.0, .42], [.62, .08, .26], [.3, 0, 0]);
+    for (const x of [-.15, .05, .15]) b.part(n, 'sphere', 'enamel', x < 0 ? '#e83a3a' : '#3a8ae8', [x, 1.06, .46], [.03, .02, .03]);
+    return 1.8; },
   podium(b, n, o) { b.part(n, 'box', 'wood', o.colour || '#6a4a32', [0, .55, 0], [.8, 1.1, .55]); b.part(n, 'box', 'wood', o.colour || '#6a4a32', [0, 1.13, .05], [.9, .06, .6], [.25, 0, 0]); b.part(n, 'cylinder', 'lacquer', '#222222', [0, 1.3, .2], [.012, .3, .012], [.5, 0, 0]); return 1.2; },
   bench(b, n, o) { const w = o.width || 3; b.part(n, 'box', 'wood', o.colour || '#6a4a32', [0, .45, 0], [w, .08, .5]); b.part(n, 'box', 'wood', o.colour || '#6a4a32', [0, .85, -.22], [w, .6, .06]); for (const x of [-w / 2 + .1, w / 2 - .1]) b.part(n, 'box', 'wood', '#4a3222', [x, .22, 0], [.08, .44, .44]); return 1.15; },
   'judge-bench'(b, n, o) { b.part(n, 'box', 'wood', o.colour || '#5a3a24', [0, .8, 0], [4, 1.6, 1]); b.part(n, 'box', 'wood', '#6e4a2e', [0, 1.62, .05], [4.2, .08, 1.1]); for (let i = -3; i <= 3; i++) b.part(n, 'box', 'wood', '#4a2e1c', [i * .55, .8, .51], [.06, 1.3, .02]); b.part(n, 'cylinder', 'wood', '#3a2418', [.8, 1.7, .2], [.15, .06, .15]); return 1.7; },
@@ -634,6 +885,103 @@ Object.assign(PROPS, {
       b.part(head, 'portrait', 'cloth', k.hair, undefined, undefined, undefined, 0, { ...profile, hair: hash(id, 5) > .5 ? 'short' : 'crop' });
     }
     return .9 + rows * .35;
+  },
+  skull(b, n, o) { b.part(n, 'sphere', 'enamel', '#ece4cc', [0, .11, 0], [.1, .11, .12]); b.part(n, 'box', 'enamel', '#ece4cc', [0, .03, .04], [.12, .06, .1]); for (const x of [-.04, .04]) b.part(n, 'sphere', 'matte', '#1a1410', [x, .12, .1], [.028, .03, .02]); return .22; },
+  cauldron(b, n, o) { b.part(n, 'lathe', 'metal', '#1e1e22', [0, 0, 0], [.7, .8, .7], undefined, 0, [[0, .1], [.7, 0], [1, .35], [.92, .9], [.82, 1], [0, 1]]); b.part(n, 'cylinder', 'matte', o.colour || '#6aff5a', [0, .76, 0], [.6, .02, .6], undefined, t => 2.4 + .6 * sin(t * 3)); b.lamp(n, [0, 1.1, 0], [.6, 2.4, .5], o.power ?? 7, 6); for (let i = 0; i < 5; i++) b.part(n, 'cylinder', 'wood', '#3a2a1a', [.3 * cos(i * 1.3), .06, .3 * sin(i * 1.3)], [.05, .5, .05], [PI / 2, i * 1.3, 0]); return .8; },
+  goal(b, n, o) { const w = o.width || 7.3, h = 2.44; for (const x of [-w / 2, w / 2]) b.part(n, 'cylinder', 'enamel', '#f8f8f4', [x, h / 2, 0], [.06, h, .06]); b.part(n, 'cylinder', 'enamel', '#f8f8f4', [0, h, 0], [.06, w, .06], [0, 0, PI / 2]); const net = b.part(n, 'box', 'cloth', '#e8e8e4', [0, h / 2, -1], [w, h, .02]); net.opacity = .15; for (const x of [-w / 2, w / 2]) { const side = b.part(n, 'box', 'cloth', '#e8e8e4', [x, h / 2, -.5], [.02, h, 1]); side.opacity = .15; } return h; },
+  // Bigger than regulation (16 cm, not 11) so it reads beside stylised players; black patches on white.
+  football(b, n, o) { const r = o.radius ?? .16, k = r / .11; b.part(n, 'sphere', 'enamel', '#f8f8f4', [0, r, 0], [r, r, r]);
+    // Flat black patches lying on the skin: discs on the six axes, small sunk caps between them. Nothing pokes out.
+    for (const [x, y, z] of [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]]) {
+      const w = .42 * r, t = .05 * r; b.part(n, 'sphere', 'matte', '#1a1a1a', [x * r * .975, r + y * r * .975, z * r * .975], [x ? t : w, y ? t : w, z ? t : w]); }
+    for (const [x, y, z] of [[1, 1, 1], [-1, -1, 1], [1, -1, -1], [-1, 1, -1], [1, 1, -1], [-1, 1, 1], [1, -1, 1], [-1, -1, -1]]) {
+      const l = Math.sqrt(3), c = .86 * r; b.part(n, 'sphere', 'matte', '#1a1a1a', [x / l * c, r + y / l * c, z / l * c], [.2 * r, .2 * r, .2 * r]); }
+    return 2 * r; },
+  // A raised commentary box: a desk, two seats and two microphones above the touchline.
+  'commentary-box'(b, n, o) { b.part(n, 'box', 'wood', '#3a3e46', [0, 1.4, 0], [3.4, 2.8, 2.2]); b.part(n, 'box', 'wood', '#2a2e36', [0, 2.86, .2], [3.4, .12, 1.8]); b.part(n, 'box', 'lacquer', '#1a1c20', [0, 3.3, .9], [3.2, .5, .5]); for (const x of [-.7, .7]) b.part(n, 'cylinder', 'metal', '#c8ccd0', [x, 3.7, .95], [.02, .3, .02]); b.part(n, 'box', 'matte', o.colour || '#2a6ad8', [0, 2.2, 1.11], [3.4, .5, .02], undefined, 1.4); return 2.92; },
+  floodlight(b, n, o) { b.part(n, 'cylinder', 'metal', '#8a8e96', [0, 7, 0], [.15, 14, .15]); b.part(n, 'box', 'metal', '#5a5e66', [0, 14.2, 0], [2.4, 1.4, .3], [-.4, 0, 0]); b.part(n, 'box', 'matte', '#fffbe8', [0, 14.2, .17], [2.2, 1.2, .02], [-.4, 0, 0], 6); return 15; },
+  cake(b, n, o) { const tiers = o.tiers || 1, c = o.colour || '#f4e8d8', top = o.icing || '#e86a8a'; let y = 0; for (let i = 0; i < tiers; i++) { const r = .2 - i * .045 + (tiers === 1 ? .04 : 0), h = .16; b.part(n, 'cylinder', 'cloth', c, [0, y + h / 2, 0], [r, h, r]); b.part(n, 'cylinder', 'enamel', top, [0, y + h + .01, 0], [r * 1.02, .03, r * 1.02]); y += h + .03; } b.part(n, 'cylinder', 'enamel', '#f8f8f4', [0, .005, 0], [.28, .01, .28]); if (o.cherry !== false) b.part(n, 'sphere', 'enamel', '#c81a2a', [0, y + .03, 0], [.035, .035, .035]); return y + .06; },
+  oven(b, n, o) { b.part(n, 'box', 'enamel', o.colour || '#e8e0d0', [0, .45, 0], [.8, .9, .7]); b.part(n, 'box', 'glass', '#2a1a10', [0, .45, .355], [.6, .45, .02]); b.part(n, 'box', 'matte', '#ff8a3a', [0, .45, .34], [.55, .4, .01], undefined, t => 1.2 + .4 * o.on(t)); b.part(n, 'box', 'metal', '#c8ccd0', [0, .76, .37], [.5, .03, .03]); return .9; },
+  // ---- ranch, battle, home, bar, lab, golf, road, dorm, kitchen, factory, sky ----
+  fence(b, n, o) { const l = o.length || 6, c = o.colour || '#8a6a46'; for (let x = -l / 2; x <= l / 2 + 1e-6; x += 2) b.part(n, 'box', 'wood', shade(c, .85), [x, .6, 0], [.12, 1.2, .12]); for (const y of [.45, .95]) b.part(n, 'box', 'wood', c, [0, y, .07], [l, .1, .05]); return 1.2; },
+  barn(b, n, o) { const w = o.width || 7, c = o.colour || '#9a2e22'; b.part(n, 'box', 'wood', c, [0, 2, 0], [w, 4, 6]); for (const s of [-1, 1]) b.part(n, 'box', 'wood', '#4a3a32', [s * w * .27, 4.7, 0], [w * .62, .18, 6.3], [0, 0, -s * .62]); b.part(n, 'box', 'wood', '#f2ece0', [0, 1.4, 3.01], [2.6, 2.8, .04]); b.part(n, 'box', 'wood', c, [0, 1.4, 3.03], [2.3, 2.5, .04]); for (const s of [-1, 1]) b.part(n, 'box', 'wood', '#f2ece0', [0, 1.4, 3.05], [3.2, .12, .03], [0, 0, s * .82]); b.part(n, 'box', 'wood', '#f2ece0', [0, 4.2, 3.02], [1, 1, .04]); return 6; },
+  windmill(b, n, o) { b.part(n, 'cylinder', 'metal', '#9aa0a8', [0, 4, 0], [.12, 8, .12]); const r = b.node(n, t => M([0, 8, .3], [0, 0, t * (o.speed ?? 1.2)])); for (let i = 0; i < 12; i++) b.part(r, 'box', 'metal', '#c8ccd0', [.75 * cos(i * PI / 6), .75 * sin(i * PI / 6), 0], [1.3, .22, .02], [0, 0, i * PI / 6]); b.part(n, 'box', 'metal', '#9aa0a8', [0, 8, -.6], [.05, .6, 1.2]); return 9; },
+  hay(b, n, o) { b.part(n, 'cylinder', 'cloth', o.colour || '#d8b45a', [0, .6, 0], [.7, 1.2, .7], [0, 0, PI / 2]); return 1.2; },
+  cow(b, n, o) { const c = o.colour || '#2a2420'; b.part(n, 'box', 'cloth', c, [0, 1, 0], [.7, .7, 1.6]); b.part(n, 'box', 'cloth', '#f2ece0', [.36, 1.05, .2], [.02, .4, .5]); b.part(n, 'box', 'cloth', c, [0, 1.2, .95], [.4, .4, .5]); b.part(n, 'box', 'matte', '#e8b0a0', [0, 1.08, 1.22], [.36, .2, .08]); for (const x of [-.18, .18]) b.part(n, 'cylinder', 'enamel', '#e8e0d0', [x, 1.48, .95], [.03, .2, .03], [0, 0, x * 3]); for (const x of [-.24, .24]) for (const z of [-.6, .6]) b.part(n, 'box', 'cloth', c, [x, .33, z], [.14, .66, .14]); return 1.5; },
+  banner(b, n, o) { b.part(n, 'cylinder', 'wood', '#4a3424', [0, 2, 0], [.04, 4, .04]); const c = b.node(n, t => M([0, 3.1, 0], [0, .12 * sin(t * 2.4 + (o.phase || 0)), 0])); b.part(c, 'box', 'cloth', o.colour || '#2a4ab8', [.45, -.4, 0], [.9, 1.6, .02]); b.part(c, 'box', 'cloth', o.trim || '#e8c23a', [.45, -.4, .015], [.3, .3, .02], [0, 0, PI / 4]); return 4; },
+  sofa(b, n, o) { const w = o.width || 2.2, c = o.colour || '#5a6a8a'; b.part(n, 'box', 'cloth', c, [0, .3, 0], [w, .4, .9]); b.part(n, 'box', 'cloth', shade(c, .9), [0, .75, -.35], [w, .7, .22]); for (const s of [-1, 1]) b.part(n, 'box', 'cloth', shade(c, .9), [s * (w / 2 - .1), .5, 0], [.2, .6, .9]); for (const s of [-1, 1]) b.part(n, 'box', 'cloth', shade(c, 1.08), [s * w / 4.4, .55, .05], [w / 2.3, .12, .72]); return 1.1; },
+  rug(b, n, o) { b.part(n, 'box', 'cloth', o.colour || '#8a3a2a', [0, .005, 0], [o.width || 3, .01, o.depth || 2]); b.part(n, 'box', 'cloth', o.trim || '#d8b47a', [0, .007, 0], [(o.width || 3) - .3, .01, (o.depth || 2) - .3]); b.part(n, 'box', 'cloth', o.colour || '#8a3a2a', [0, .009, 0], [(o.width || 3) - .5, .01, (o.depth || 2) - .5]); return .02; },
+  tv(b, n, o) { b.part(n, 'box', 'wood', '#3a2a20', [0, .25, 0], [1.6, .5, .45]); b.part(n, 'box', 'lacquer', '#111214', [0, 1.05, 0], [1.4, .82, .06]); b.part(n, 'box', 'matte', o.screen || '#6ab0ff', [0, 1.05, .035], [1.3, .72, .01], undefined, t => 1.2 + .3 * sin(t * 7) * sin(t * 2.3)); if (o.picture) pixelPicture(b, n, [0, 1.05, .042], 1.3, .72, o.picture); return 1.5; },
+  kettle(b, n, o) { b.part(n, 'lathe', 'metal', o.colour || '#d8dce2', [0, 0, 0], [.11, .2, .11], undefined, 0, [[0, 0], [1, 0], [1, .7], [.6, 1], [0, 1]]); b.part(n, 'torus', 'lacquer', '#2a2a2e', [0, .22, 0], [.08, .08, .08], [0, 0, PI / 2]); b.part(n, 'cylinder', 'metal', o.colour || '#d8dce2', [.12, .1, 0], [.02, .14, .02], [0, 0, -.8]); return .3; },
+  teacup(b, n, o) { b.part(n, 'cylinder', 'enamel', '#f4f0e8', [0, .005, 0], [.09, .01, .09]); b.part(n, 'lathe', 'enamel', o.colour || '#f4f0e8', [0, .01, 0], [.05, .06, .05], undefined, 0, [[0, 0], [.7, 0], [1, 1], [0, 1]]); b.part(n, 'cylinder', 'matte', '#7a4a2a', [0, .06, 0], [.045, .002, .045]); return .07; },
+  present(b, n, o) { const s = o.size || .5, c = o.colour || '#c83a5a', r = o.ribbon || '#f2c23a'; b.part(n, 'box', 'paper', c, [0, s * .45, 0], [s, s * .9, s]); for (const k of [0, 1]) b.part(n, 'box', 'cloth', r, [0, s * .45, 0], k ? [s * 1.01, s * .91, s * .12] : [s * .12, s * .91, s * 1.01]); const lid = b.node(n, t => M([0, s * .9, -s / 2], [-o.hinge(t) * 1.9, 0, 0])); b.part(lid, 'box', 'paper', c, [0, s * .07, s / 2], [s * 1.06, s * .14, s * 1.06]); b.part(lid, 'torus', 'cloth', r, [0, s * .2, s / 2], [s * .2, s * .2, s * .2], [0, 0, PI / 2]); b.part(n, 'sphere', 'matte', o.glow || '#fff2c8', [0, s * .8, 0], [s * .3, s * .1, s * .3], undefined, t => 5 * o.hinge(t)); return s; },
+  stool(b, n, o) { b.part(n, 'cylinder', 'lacquer', o.colour || '#8a2a2a', [0, .78, 0], [.2, .08, .2]); b.part(n, 'cylinder', 'metal', '#8a8e96', [0, .38, 0], [.03, .76, .03]); b.part(n, 'torus', 'metal', '#8a8e96', [0, .3, 0], [.18, .18, .18]); return .82; },
+  bottles(b, n, o) { const w = o.width || 3; b.part(n, 'box', 'wood', '#2a1c14', [0, 1.4, 0], [w, 2.8, .3]); for (const y of [1, 1.6, 2.2]) { b.part(n, 'box', 'wood', '#3a2a1e', [0, y, .1], [w, .04, .3]); for (let i = 0; i < Math.round(w * 4); i++) b.part(n, 'cylinder', 'glass', ['#3a8a4a', '#c8822a', '#6a2a1a', '#e8e0c8'][(i * 7 + y * 10) % 4 | 0], [-w / 2 + .15 + i * .25, y + .16, .12], [.04, .3, .04]); } b.part(n, 'box', 'matte', '#ffb46a', [0, .9, .16], [w, .02, .02], undefined, 3); return 2.8; },
+  neon(b, n, o) { b.part(n, 'box', 'lacquer', '#0a0a0e', [0, 0, 0], [o.width || 2, .7, .04]); b.part(n, 'torus', 'matte', o.colour || '#ff3aa8', [0, 0, .04], [(o.width || 2) * .4, .3, .05], undefined, t => 5 + 2 * (Math.floor(t * 3) % 7 === 0 ? -1 : 0)); return .7; },
+  'pool-table'(b, n, o) { b.part(n, 'box', 'wood', '#4a2a1a', [0, .7, 0], [1.4, .16, 2.6]); b.part(n, 'box', 'cloth', o.colour || '#1a6a3a', [0, .79, 0], [1.22, .02, 2.42]); for (const x of [-.6, .6]) for (const z of [-1.2, 1.2]) b.part(n, 'box', 'wood', '#3a2014', [x, .32, z], [.14, .64, .14]); for (let i = 0; i < 6; i++) b.part(n, 'sphere', 'lacquer', ['#f2c23a', '#c82a2a', '#2a4ab8', '#1a1a1a', '#e86a1a', '#f4f0e8'][i], [(i % 3 - 1) * .06, .83, -.6 + Math.floor(i / 3) * .06], [.03, .03, .03]); return .85; },
+  beaker(b, n, o) { b.part(n, 'lathe', 'glass', '#cfe8ff', [0, 0, 0], [.08, .22, .08], undefined, 0, [[0, 0], [1, 0], [1, 1], [.9, 1], [.9, .05], [0, .05]]); b.part(n, 'cylinder', 'matte', o.colour || '#5affb4', [0, .07, 0], [.07, .12, .07], undefined, t => (o.glow ?? 1.6) * (1 + .3 * sin(t * 4 + (o.phase || 0)))); return .22; },
+  collider(b, n, o) { const r = o.radius || 2.4; b.part(n, 'torus', 'metal', '#9aa4b0', [0, r + .4, 0], [r, r, r]); const ring = b.node(n, t => M([0, r + .4, 0], [0, 0, t * 2 * (o.speed ?? 1)])); for (let i = 0; i < 8; i++) b.part(ring, 'sphere', 'matte', o.colour || '#5ad8ff', [r * cos(i * PI / 4), r * sin(i * PI / 4), .1], [.12, .12, .12], undefined, t => 3 + 4 * o.on(t)); b.part(n, 'box', 'metal', '#5a6068', [0, .2, 0], [r * 1.4, .4, 1]); b.lamp(n, [0, r + .4, 1], [1.2, 2.2, 3], o.power ?? 10, 7, o.on); return 2 * r + .4; },
+  'golf-flag'(b, n, o) { b.part(n, 'cylinder', 'enamel', '#f4f0e8', [0, 1.1, 0], [.015, 2.2, .015]); const c = b.node(n, t => M([0, 2, 0], [0, .2 * sin(t * 2.2), 0])); b.part(c, 'box', 'cloth', o.colour || '#e83a2a', [.25, -.12, 0], [.5, .32, .01]); b.part(n, 'cylinder', 'matte', '#0a0a0a', [0, .002, 0], [.07, .004, .07]); return 2.2; },
+  // Stadium terracing under a `stands` swarm: give it the swarm's at, face, members, cols and spacing and every row has a step to stand on
+  // (the renderer lifts row r by .55 spacings and sets it back 1.1). Seats in the club colour, a roof and a back wall.
+  terrace(b, n, o) { const sp = o.spacing ?? .62, rows = Math.ceil((o.members ?? 3000) / (o.cols ?? 100)), w = (o.cols ?? 100) * sp + 2, h = .55 * sp, d = 1.1 * sp;
+    for (let r = 1; r <= rows; r++) { b.part(n, 'box', 'matte', '#8a8c90', [0, r * h / 2, -r * d], [w, r * h, d]); b.part(n, 'box', 'enamel', o.colour || '#c8282a', [0, r * h + .12, -r * d - d * .3], [w, .24, .08]); }
+    b.part(n, 'box', 'matte', '#5a5c62', [0, (rows * h + 5) / 2, -rows * d - d], [w, rows * h + 5, .4]);
+    b.part(n, 'box', 'metal', '#c8ccd2', [0, rows * h + 4.6, -rows * d / 2 - d], [w, .25, rows * d + 3], [-.08, 0, 0]);
+    b.part(n, 'box', 'enamel', '#f4f4ee', [0, .55, 1.2], [w, 1.1, .12]); return rows * h + 5; },
+  tee(b, n, o) { b.part(n, 'cylinder', 'wood', o.colour || '#f4f0e8', [0, .025, 0], [.008, .05, .008]); b.part(n, 'cylinder', 'wood', o.colour || '#f4f0e8', [0, .052, 0], [.02, .008, .02]); return .06; },
+  'golf-ball'(b, n, o) { b.part(n, 'sphere', 'enamel', o.colour || '#f8f8f4', [0, .021, 0], [.021, .021, .021]); return .045; },
+  bunker(b, n, o) { b.part(n, 'cylinder', 'stone', '#e8d8a8', [0, .002, 0], [o.radius || 3, .01, (o.radius || 3) * .6]); return .02; },
+  'golf-cart'(b, n, o) { const c = o.colour || '#f4f0e8'; b.part(n, 'box', 'lacquer', c, [0, .45, 0], [1.1, .35, 2]); b.part(n, 'box', 'cloth', '#2a4a3a', [0, .75, .1], [1, .3, .5]); b.part(n, 'box', 'lacquer', c, [0, 1.8, 0], [1.2, .06, 1.8]); for (const x of [-.5, .5]) for (const z of [-.8, .8]) { b.part(n, 'cylinder', 'metal', '#c8ccd0', [x, 1.3, z * .9], [.02, 1, .02]); b.part(n, 'cylinder', 'lacquer', '#141414', [x * 1.05, .2, z], [.2, .12, .2], [0, 0, PI / 2]); } return 1.85; },
+  // A removal van; its back doors swing open on hinge (do: open) to show the load.
+  van(b, n, o) { const c = o.colour || '#e8e8e4';
+    b.part(n, 'box', 'lacquer', c, [0, 1.35, -.4], [2, 2.2, 3.6]); b.part(n, 'box', 'lacquer', c, [0, 1, 2.2], [2, 1.5, 1.6]); b.part(n, 'box', 'glass', '#2a3a4a', [0, 1.45, 3.01], [1.8, .6, .02]);
+    b.part(n, 'box', 'lacquer', '#2a6a4a', [1.01, 1.6, -.4], [.02, .5, 3]);
+    for (const [x, z] of [[-.95, 2], [.95, 2], [-.95, -1.4], [.95, -1.4]]) b.part(n, 'cylinder', 'lacquer', '#1a1a1a', [x, .36, z], [.36, .24, .36], [0, 0, Math.PI / 2]);
+    b.part(n, 'box', 'matte', '#1a1a1a', [0, 1.3, -2.15], [1.9, 2, .02]);
+    for (const [x, y, z, w, h] of [[-.5, .55, -1.6, .6, .5], [.3, .55, -1.5, .7, .5], [-.4, 1.05, -1.7, .5, .5], [.5, 1.05, -1.2, .5, .4], [0, 1.55, -1.5, .6, .5]]) b.part(n, 'box', 'paper', '#c8a070', [x, y, z], [w, h, .5]);
+    b.part(n, 'box', 'cloth', '#5a6a8a', [0, .7, -.6], [1.7, .5, .7]);
+    for (const sd of [-1, 1]) { const d = b.node(n, t => M([sd * .99, 0, -2.2], [0, sd * 1.9 * (o.hinge ? o.hinge(t) : 0), 0])); b.part(d, 'box', 'lacquer', c, [-sd * .49, 1.35, -.02], [.98, 2.1, .05]); }
+    return 2.5; },
+  truck(b, n, o) { const c = o.colour || '#c8322a'; b.part(n, 'box', 'lacquer', c, [0, 1.6, 4.2], [2.4, 2.4, 2.2]); b.part(n, 'box', 'glass', '#1c2630', [0, 2.2, 5.31], [2.2, .9, .02]); b.part(n, 'box', 'metal', '#c8ccd0', [0, .9, 5.35], [2.2, .6, .06]); for (const s of [-1, 1]) b.part(n, 'cylinder', 'metal', '#c8ccd0', [s * 1.1, 2.6, 3.3], [.07, 2.2, .07]); b.part(n, 'box', 'metal', o.trailer || '#e8e8e4', [0, 2.1, -2.4], [2.5, 3, 10]); b.part(n, 'box', 'metal', '#3a3a3e', [0, .6, 0], [1.2, .3, 13]); for (const z of [4.6, 3, -5, -6.4]) for (const s of [-1, 1]) b.part(n, 'cylinder', 'lacquer', '#141414', [s * 1.1, .5, z], [.5, .32, .5], [0, 0, PI / 2]); for (const s of [-1, 1]) b.part(n, 'sphere', 'matte', '#fff4c8', [s * .9, 1.1, 5.36], [.14, .1, .04], undefined, t => 2 + 3 * o.on(t)); return 3.6; },
+  guardrail(b, n, o) { const l = o.length || 20; b.part(n, 'box', 'metal', '#b8bcc2', [0, .6, 0], [.05, .3, l]); for (let z = -l / 2; z <= l / 2; z += 2) b.part(n, 'box', 'metal', '#8a8e96', [-.08, .35, z], [.1, .7, .1]); return .75; },
+  'road-sign'(b, n, o) { for (const s of [-1, 1]) b.part(n, 'cylinder', 'metal', '#8a8e96', [s * 1.2, 2, 0], [.06, 4, .06]); b.part(n, 'box', 'enamel', o.colour || '#1a6a3a', [0, 3.6, .05], [3.2, 1.4, .06]); b.part(n, 'box', 'enamel', '#f4f4f0', [0, 3.6, .09], [3, 1.2, .01]); b.part(n, 'box', 'enamel', o.colour || '#1a6a3a', [0, 3.6, .1], [2.9, 1.1, .01]); b.part(n, 'box', 'matte', '#f4f4f0', [-.6, 3.85, .11], [1.4, .14, .01]); b.part(n, 'box', 'matte', '#f4f4f0', [-.4, 3.5, .11], [1.8, .14, .01]); b.part(n, 'box', 'matte', '#f4f4f0', [1.1, 3.6, .11], [.5, .1, .01]); return 4.3; },
+  smoke(b, n, o) { for (let i = 0; i < 9; i++) { const p = b.node(n, t => { const u = ((t * (o.rate ?? .5) + i / 9) % 1); return M([.3 * sin(i * 2.1 + u * 3), u * (o.height || 3), .2 * cos(i * 1.7)], [0, 0, 0], [.2 + u * .9, .2 + u * .9, .2 + u * .9]); }); b.part(p, 'sphere', 'matte', o.colour || '#8a8a8a', [0, 0, 0], [.5, .5, .5]).opacity = .5; } return o.height || 3; },
+  'bunk-bed'(b, n, o) { for (const x of [-.95, .95]) for (const z of [-.45, .45]) b.part(n, 'box', 'metal', '#5a6068', [x, .95, z], [.06, 1.9, .06]); for (const y of [.4, 1.45]) { b.part(n, 'box', 'metal', '#5a6068', [0, y, 0], [1.96, .06, .96]); b.part(n, 'box', 'cloth', y < 1 ? (o.colour || '#3a5a8a') : (o.top || '#8a3a3a'), [0, y + .1, 0], [1.9, .14, .9]); b.part(n, 'box', 'cloth', '#f2ece0', [-.75, y + .22, 0], [.35, .1, .6]); } return 1.9; },
+  poster(b, n, o) { b.part(n, 'box', 'paper', o.colour || '#e8a23a', [0, 0, 0], [o.width || .8, (o.width || .8) * 1.4, .01]); b.part(n, 'box', 'paper', o.ink || '#1a1a2a', [0, .1, .006], [(o.width || .8) * .7, (o.width || .8) * .5, .01]); return (o.width || .8) * 1.4; },
+  fryer(b, n, o) { b.part(n, 'box', 'metal', '#b8bcc2', [0, .5, 0], [.9, 1, .7]); b.part(n, 'box', 'metal', '#3a2a14', [0, 1.0, 0], [.7, .02, .5]); for (const x of [-.18, .18]) { b.part(n, 'box', 'metal', '#c8ccd0', [x, 1.08, 0], [.3, .14, .4]); b.part(n, 'cylinder', 'lacquer', '#1a1a1a', [x, 1.2, .3], [.02, .3, .02], [.5, 0, 0]); } return 1.2; },
+  grill(b, n, o) { b.part(n, 'box', 'metal', '#9aa0a8', [0, .45, 0], [1.4, .9, .8]); b.part(n, 'box', 'metal', '#1a1a1c', [0, .91, 0], [1.3, .02, .7]); for (let i = 0; i < 4; i++) { b.part(n, 'cylinder', 'cloth', '#6a3a1e', [-.45 + i * .3, .94, (i % 2) * .2 - .1], [.1, .03, .1]); } b.part(n, 'box', 'matte', '#ff7a2a', [0, .89, 0], [1.2, .01, .6], undefined, t => 1 + .3 * sin(t * 5)); return .95; },
+  'menu-board'(b, n, o) { b.part(n, 'box', 'lacquer', '#141416', [0, 0, 0], [o.width || 4, 1.2, .08]); for (let i = 0; i < 3; i++) { b.part(n, 'box', 'matte', ['#ffd24a', '#ff6a3a', '#7affb0'][i], [(i - 1) * (o.width || 4) / 3, .2, .05], [(o.width || 4) / 3.6, .45, .01], undefined, 1.6); b.part(n, 'box', 'matte', '#f4f4f0', [(i - 1) * (o.width || 4) / 3, -.35, .05], [(o.width || 4) / 4.5, .08, .01], undefined, 1.2); } return 1.2; },
+  burger(b, n, o) { const s = o.size || 1; for (const [y, h, r, c] of [[0, .03, .09, '#d89a4a'], [.03, .03, .1, '#5a2a14'], [.055, .01, .105, '#f2c23a'], [.065, .012, .1, '#5a9a2a'], [.077, .05, .095, '#e0a254']]) b.part(n, 'cylinder', 'matte', c, [0, (y + h / 2) * s, 0], [r * s, h * s, r * s]); return .13 * s; },
+  fries(b, n, o) { b.part(n, 'lathe', 'paper', '#c82a2a', [0, 0, 0], [.07, .14, .05], undefined, 0, [[0, 0], [.8, 0], [1, 1], [0, 1]]); for (let i = 0; i < 9; i++) b.part(n, 'box', 'matte', '#f2c24a', [(i % 3 - 1) * .025, .16 + (i % 2) * .02, (Math.floor(i / 3) - 1) * .015], [.012, .09, .012], [(i % 3 - 1) * .2, 0, 0]); return .22; },
+  ufo(b, n, o) { const hover = b.node(n, t => M([0, (o.lift ?? 6) + .3 * sin(t * 1.4), 0], [0, t * .6, 0])); b.part(hover, 'lathe', 'metal', o.colour || '#b8c0cc', [0, 0, 0], [2.6, .7, 2.6], undefined, 0, [[0, -.4], [.4, -.5], [1, -.1], [1, .05], [.45, .3], [0, .35]]); b.part(hover, 'sphere', 'glass', '#7affd8', [0, .3, 0], [.9, .6, .9]); for (let i = 0; i < 10; i++) b.part(hover, 'sphere', 'matte', ['#ff4a6a', '#ffd24a', '#7affb0'][i % 3], [2.45 * cos(i * PI / 5), -.05, 2.45 * sin(i * PI / 5)], [.09, .09, .09], undefined, t => 3 + 3 * (Math.floor(t * 6 + i) % 3 === 0)); const beam = b.part(n, 'lathe', 'matte', o.beam || '#aaffe0', [0, 0, 0], [1.6, (o.lift ?? 6) - .4, 1.6], undefined, t => 1.6 * o.on(t), [[1, 0], [.35, 1], [0, 1], [0, 0]]); beam.opacity = .18; b.lamp(n, [0, (o.lift ?? 6) - 1, 0], [1.4, 2.6, 2.2], o.power ?? 14, 9, o.on); return (o.lift ?? 6) + .7; },
+  // Up to a million members in one draw: the GPU places, varies and animates each one.
+  swarm(b, n, o) {
+    const fig = SWARM_FIGURES[o.figure || 'person'];
+    if (!fig) throw Error(`swarm.figure must be one of ${Object.keys(SWARM_FIGURES).join(', ')}`);
+    if (!Number.isInteger(o.members) || o.members < 1 || o.members > 1048576) throw Error('swarm.members must be 1 to 1048576');
+    const layout = ['field', 'stands', 'stream', 'cloud', 'heap'].indexOf(o.layout || 'field');
+    if (layout < 0) throw Error('swarm.layout must be field, stands, stream, cloud or heap');
+    const s = o.size ?? 1;
+    // The model matrix stays unscaled, so member spacing is in metres; the figure's size goes into its triangles.
+    const part = b.part(n, fig.shape, fig.material, o.colour || fig.colour, [0, 0, 0], [1, 1, 1], undefined, o.glow || 0, fig.profile);
+    part.segments = fig.segments;
+    part.size = fig.size.map(v => v * s);
+    part.figure = o.figure || 'person';
+    part.crowd = { count: o.members, layout, spacing: (o.spacing ?? fig.spacing) * s, extent: o.cols ?? o.lanes ?? 1, length: o.length ?? 20,
+      seed: Math.floor(hash(o.id) * 997), variation: o.variation ?? .6, bob: o.bob ?? 0, speed: o.speed ?? 1 };
+    part.shown = o.shown;
+    part.bob = o.bobAt;
+    if (fig.at) part.local = { at: fig.at.map(v => v * s) };
+    const kit = o.kit ?? fig.kit ?? (o.figure === 'soldier' ? 'spear' : null);
+    if (kit && !SWARM_KITS[kit]) throw Error(`swarm.kit must be one of ${Object.keys(SWARM_KITS).join(', ')}`);
+    const body = fig.head ? BODY(fig.size[1]) : [];
+    for (const k of [...body, ...(kit ? SWARM_KITS[kit] : [])]) {
+      const q = b.part(n, k.shape, k.material, k.colour || o.colour || fig.colour, [0, 0, 0], [1, 1, 1], undefined, k.glow || 0, k.profile);
+      Object.assign(q, { segments: 10, size: k.size.map(v => v * s), local: { at: k.at.map(v => v * s), rot: k.rot }, figure: k.head ? 'head' : 'kit',
+        crowd: part.crowd, shown: o.shown, bob: o.bobAt });
+    }
+    return fig.size[1] * s;
   },
   'phone-flash'(b, n, o) { b.part(n, 'box', 'lacquer', '#1a1a1e', [0, 0, 0], [.08, .15, .015]); b.part(n, 'sphere', 'matte', '#ffffff', [0, .05, .01], [.02, .02, .02], undefined, t => (Math.floor(t * 7 + hash(o.id) * 9) % 9 === 0 ? 8 : 0)); return .15; },
   turret(b, n, o) { const aim = b.node(n, t => M([0, 1.4, 0], [-.5 - .15 * sin(t * .7 + hash(o.id || 't') * 6), .6 * sin(t * .4 + hash(o.id || 't') * 6), 0])); b.part(n, 'cylinder', 'metal', '#5a5e66', [0, .5, 0], [1.4, 1, 1.4]); b.part(n, 'cylinder', 'metal', '#7a7e86', [0, 1.1, 0], [.9, .4, .9]); b.part(aim, 'box', 'metal', '#8a8e96', [0, 0, 0], [1.2, .8, 1.2]); for (const x of [-.3, .3]) { b.part(aim, 'cylinder', 'metal', '#3a3e46', [x, 0, 1.4], [.12, 2, .12], [PI / 2, 0, 0]); b.part(aim, 'sphere', 'matte', o.glow || '#5ad8ff', [x, 0, 2.42], [.1, .1, .1], undefined, 4); } return 2; },

@@ -1,0 +1,371 @@
+{
+  "title": "Only Me",
+  "pr": "resize: move behind a flag to rust-resizer",
+  "hook": "The door was open. It always is now.",
+  "coldOpen": false,
+  "look": "studio",
+  "scenario": {
+    "world": "home",
+    "genre": "neighbour",
+    "variant": "cup-of-tea",
+    "set": "home"
+  },
+  "music": {
+    "style": "funk",
+    "emotion": [
+      "calm",
+      "playful",
+      "warm"
+    ],
+    "arrangement": "refrain",
+    "colour": "pizz",
+    "ending": "button"
+  },
+  "scenes": [
+    {
+      "type": "frame",
+      "id": "neighbour",
+      "voice": "am_adam",
+      "hold": 1.2,
+      "world": {
+        "play": {
+          "rehearse": true,
+          "eyelines": true,
+          "set": "home",
+          "mood": "interior",
+          "cast": [
+            {
+              "id": "host",
+              "kind": "person",
+              "at": [
+                3.2,
+                1.2
+              ],
+              "face": -60,
+              "voice": "am_adam",
+              "outfit": "#6a3a3a"
+            },
+            {
+              "id": "nbr",
+              "kind": "person",
+              "at": [
+                -7.7,
+                2.5
+              ],
+              "face": 90,
+              "voice": "bf_emma",
+              "outfit": "#3a6a8a",
+              "hairStyle": "curly"
+            }
+          ],
+          "props": [],
+          "action": [
+            {
+              "at": {
+                "line": 0
+              },
+              "who": "host",
+              "do": "turn",
+              "face": -90
+            },
+            {
+              "at": {
+                "line": 0
+              },
+              "who": "door",
+              "do": "open"
+            },
+            {
+              "at": {
+                "line": 0,
+                "word": "is"
+              },
+              "who": "nbr",
+              "do": "walk",
+              "to": [
+                -5.6,
+                2.3
+              ],
+              "face": 90
+            },
+            {
+              "at": {
+                "line": 1
+              },
+              "who": "nbr",
+              "do": "walk",
+              "to": [
+                3.4,
+                -3
+              ],
+              "face": 180
+            },
+            {
+              "at": {
+                "line": 1
+              },
+              "who": "host",
+              "do": "double-take",
+              "target": "nbr"
+            },
+            {
+              "at": {
+                "line": 2
+              },
+              "who": "host",
+              "do": "walk",
+              "to": [
+                1.8,
+                -2.2
+              ],
+              "face": 150
+            },
+            {
+              "at": {
+                "line": 2,
+                "word": "RESIZED"
+              },
+              "who": "host",
+              "do": "point",
+              "target": "nbr"
+            },
+            {
+              "at": {
+                "line": 3
+              },
+              "who": "nbr",
+              "do": "turn",
+              "face": -60
+            },
+            {
+              "at": {
+                "line": 3,
+                "word": "height"
+              },
+              "who": "nbr",
+              "do": "shrug"
+            },
+            {
+              "at": {
+                "line": 4
+              },
+              "who": "host",
+              "do": "think"
+            },
+            {
+              "at": {
+                "line": 5
+              },
+              "who": "nbr",
+              "do": "walk",
+              "to": [
+                -2.5,
+                -0.9
+              ],
+              "face": 0
+            },
+            {
+              "at": {
+                "line": 5,
+                "word": "sugars"
+              },
+              "who": "nbr",
+              "do": "sit"
+            },
+            {
+              "at": {
+                "line": 6
+              },
+              "who": "host",
+              "do": "slump"
+            },
+            {
+              "at": {
+                "line": 7
+              },
+              "who": "nbr",
+              "do": "wave"
+            },
+            {
+              "at": {
+                "line": 7
+              },
+              "who": "host",
+              "do": "facepalm"
+            },
+            {
+              "at": {
+                "line": 6
+              },
+              "who": "host",
+              "do": "turn",
+              "face": -110
+            }
+          ],
+          "shots": [
+            {
+              "at": {
+                "line": 0
+              },
+              "on": "host",
+              "size": "full",
+              "lens": 35,
+              "from": [
+                -1,
+                1.6,
+                4
+              ],
+              "move": "push"
+            },
+            {
+              "at": {
+                "line": 0,
+                "word": "it"
+              },
+              "on": "nbr",
+              "size": "full",
+              "lens": 40,
+              "from": [
+                -2.5,
+                1.6,
+                4.2
+              ]
+            },
+            {
+              "at": {
+                "line": 1
+              },
+              "on": "nbr",
+              "size": "wide",
+              "lens": 28,
+              "from": [
+                -2.4,
+                2.9,
+                5.4
+              ],
+              "move": "pan"
+            },
+            {
+              "at": {
+                "line": 2
+              },
+              "on": [
+                2.5,
+                1,
+                -1
+              ],
+              "size": "full",
+              "lens": 30,
+              "from": [
+                -1.5,
+                1.7,
+                3.5
+              ]
+            },
+            {
+              "at": {
+                "line": 3
+              },
+              "on": [
+                "nbr",
+                "host"
+              ],
+              "size": "full",
+              "lens": 35,
+              "from": [
+                1.2,
+                1.6,
+                1.5
+              ]
+            },
+            {
+              "at": {
+                "line": 5
+              },
+              "on": [
+                -2.5,
+                0.8,
+                -0.9
+              ],
+              "size": "wide",
+              "lens": 30,
+              "from": [
+                0.5,
+                1.8,
+                4.2
+              ]
+            },
+            {
+              "at": {
+                "line": 6
+              },
+              "on": "host",
+              "size": "close",
+              "lens": 60,
+              "from": [
+                -0.3,
+                1.6,
+                -1.4
+              ]
+            },
+            {
+              "at": {
+                "line": 7
+              },
+              "on": "nbr",
+              "size": "medium",
+              "lens": 45,
+              "from": [
+                -0.6,
+                1.3,
+                1.6
+              ],
+              "aimY": 0.6
+            }
+          ]
+        }
+      },
+      "lines": [
+        {
+          "who": "host",
+          "say": "Who is it?"
+        },
+        {
+          "who": "nbr",
+          "say": "Only me! The resize feature flag is on, so I do the resizes now."
+        },
+        {
+          "who": "host",
+          "say": "Those are my resizes. I save the status. RESIZED."
+        },
+        {
+          "who": "nbr",
+          "say": "Not any more. The saga sends me the image ID, the width and the height."
+        },
+        {
+          "who": "host",
+          "say": "And what do you send back?"
+        },
+        {
+          "who": "nbr",
+          "say": "Nothing. Two sugars, please.",
+          "pause": 0.4
+        },
+        {
+          "who": "host",
+          "say": "I still do the crops.",
+          "pause": 0.7
+        },
+        {
+          "who": "nbr",
+          "say": "Lovely. If the flag goes off, I will go home."
+        }
+      ]
+    },
+    {
+      "type": "card",
+      "text": "Only me.",
+      "sub": "Flag on: rust-resizer. Flag off: Media BFF. Crops: always Media BFF."
+    }
+  ]
+}

@@ -25,7 +25,7 @@ from scipy.ndimage import maximum_filter1d, uniform_filter1d
 
 SR = 44100
 STYLES = ["jazz", "lofi", "garage", "fighter", "rocksteady", "rumba", "powermetal", "deephouse", "techno",
-          "pop", "funk", "arcade"]
+          "pop", "funk", "arcade", "medieval"]
 TAKES = ("warm", "tight", "open")
 ap = argparse.ArgumentParser()
 ap.add_argument("style", choices=STYLES)
@@ -39,7 +39,13 @@ ap.add_argument("--analysis", help="write stereo band levels of the dry parts, p
 ap.add_argument("--soundfont", default="", help="a General MIDI SoundFont to play the piece on")
 ap.add_argument("--synth", action="store_true", help="synthesise every instrument, even when a SoundFont is given")
 ap.add_argument("--take", choices=TAKES, help="override the seeded performance without changing the score")
+ap.add_argument("--arc", default="", help="the story as JSON: scenes with energy and emotion, speech spans, and the music brief")
 A = ap.parse_args()
+# The story, when the build gives one. Without it a piece plays its seeded song form, as before.
+ARC = None
+if A.arc:
+    with open(A.arc, encoding="utf-8") as f:
+        ARC = json.load(f)
 # One stream per job, so a change to the drums never reshuffles the tune, and noise textures never shift either.
 # var_rng is the player's hand: which cymbal sample a hit gets and how long it rings. It was added last, so the six
 # streams before it, and every piece they write, are unchanged.
@@ -48,6 +54,11 @@ spec_rng, drum_rng, lead_rng, keys_rng, hum_rng, noise_rng, var_rng = [
     np.random.default_rng(s) for s in np.random.SeedSequence(int.from_bytes(seed[:4], "big")).spawn(7)]
 # Choose a whole ensemble once, using different bytes from the score. All take tables run warm, tight, open.
 take = TAKES.index(A.take) if A.take else seed[4] % len(TAKES)
+# Medieval rides the rumba's dance form (a lively strophic tune over a plucked accompaniment), re-dressed after
+# Bayeux Brawlers: Dorian mode, no jazz chords, lute and harp, recorder and bagpipe, tabor and tambourine, a drone.
+MEDIEVAL = A.style == "medieval"
+if MEDIEVAL:
+    A.style = "rumba"
 N = int((A.seconds + 0.5) * SR)
 cues = [(float(t), float(d or 0)) for t, _, d in (c.strip().partition(":") for c in A.cues.split(",") if c.strip())]
 
@@ -430,6 +441,21 @@ def clave(vel=0.3):
     return vel * (np.sin(2 * np.pi * 2500 * t) + 0.3 * np.sin(2 * np.pi * 5100 * t)) * np.exp(-t / 0.018)
 
 
+if MEDIEVAL:
+    def conga(f=260, vel=0.3, slap=False):
+        """A tabor: a low rope-tensioned skin with a snare string buzzing across it."""
+        t = tvec(0.4)
+        body = np.sin(np.cumsum(2 * np.pi * f * 0.55 * (1 + 0.2 * np.exp(-t / 0.012)) / SR)) * np.exp(-t / (0.07 if slap else 0.14))
+        buzz = sg.sosfilt(SN_BP, noise_rng.standard_normal(len(t))) * np.exp(-t / 0.05) * (0.35 if slap else 0.18)
+        return vel * 1.2 * (body + buzz)
+
+    def clave(vel=0.3):
+        """A tambourine: a shake of small jingles."""
+        t = tvec(0.18)
+        j = sum(np.sin(2 * np.pi * f * t) * np.exp(-t / 0.05) for f in (5200, 6900, 8300))
+        return vel * 0.5 * (j / 3 + 0.4 * sg.sosfilt(sos_hp(6000), noise_rng.standard_normal(len(t))) * np.exp(-t / 0.04))
+
+
 def dist_bass(f, dur, vel=0.6):
     t = tvec(dur + 0.03)
     tone = np.tanh(3 * (saw(f, t) + 0.7 * saw(f * 1.006, t)))
@@ -702,6 +728,14 @@ VOICES = {
     "funk": song_voices((36, 33, 37)[take], (7, 28, 7)[take], 61, (0, 4)),
     "arcade": song_voices((38, 34, 39)[take], (80, 28, 81)[take], (62, 61, 48)[take]),
 }[A.style]
+if MEDIEVAL:
+    # General MIDI: acoustic bass, nylon (the lute), harp, bagpipe.
+    VOICES = {
+        "ebass": (0, 32, 90, 0.08, 0.21, 0.0),
+        ("guitar", "keys"): (0, 46, 84, 0.10, 0.21, 0.0),
+        ("guitar", "fx"): (0, 109, 70, 0.10, 0.22, 0.0),
+        "guitar": (0, 24, 92, 0.09, 0.26, 0.0),
+    }
 
 # Drum kits in bank 120: never use kit 24 (Simmons 1980s electronic toms/snare) or kit 25 keys 41-50 / 62-64
 # (mapped to 187 Hz / 750 Hz test-tone sines in GeneralUser GS). Acoustic percussion routes cleanly to PERC_KIT.
@@ -1011,8 +1045,8 @@ def balance(x):
     return sg.sosfilt(sos, x, axis=0)
 
 
-def master(x):
-    """BS.1770 K-weighted loudness normalisation to -14 LUFS with gentle micro-peak soft ceiling at -1.0 dBFS."""
+def lufs(x):
+    """BS.1770 integrated loudness of a stereo signal, gated, in LUFS."""
     weight = [[1.53084123, -2.65098000, 1.16907908, 1, -1.66365511, 0.71259543],
               [1, -2, 1, 1, -1.98916967, 0.98919904]]
     step = SR // 10
@@ -1024,16 +1058,48 @@ def master(x):
         blocks = np.array([energy.mean()])
     active = blocks[blocks > 10 ** ((-70 + 0.691) / 10)]
     if not len(active):
-        return x
+        return -70.0
     gated = active[active > active.mean() / 10]
-    gain = float(np.sqrt(10 ** ((-14 + 0.691) / 10) / gated.mean()))
+    return float(-0.691 + 10 * np.log10(gated.mean()))
+
+
+def smooth_gain(g, attack, release):
+    """Follow a gain curve down in `attack` seconds and back up in `release`, at a 1 ms step (one pole each way)."""
+    step = SR // 1000
+    n = -(-len(g) // step)
+    blocks = np.pad(g, (0, n * step - len(g)), constant_values=1).reshape(n, step).min(axis=1)
+    a, r = np.exp(-1 / (attack * 1000)), np.exp(-1 / (release * 1000))
+    out, y = np.empty(n), 1.0
+    for k, v in enumerate(blocks):
+        y = a * y + (1 - a) * v if v < y else r * y + (1 - r) * v
+        out[k] = y
+    return np.interp(np.arange(len(g)), np.arange(n) * step + step / 2, out)
+
+
+def master(x, target=-14.0, ceiling_db=-1.0):
+    """Mastering for a bed that sits under a voice: a 28 Hz high-pass, the bass made mono below 120 Hz so it survives
+    phone speakers, gentle glue compression (2:1, at most 3 dB), loudness to -14 LUFS, then a look-ahead limiter that
+    holds true peaks (4x oversampled) under -1 dBTP. No clipping or saturation of the whole mix."""
+    x = sg.sosfilt(sos_hp(28, 2), x, axis=0)
+    mid, side = (x[:, 0] + x[:, 1]) / 2, sg.sosfilt(sos_hp(120, 2), (x[:, 0] - x[:, 1]) / 2)
+    x = np.stack([mid + side, mid - side], axis=1)
+    level = 10 * np.log10(uniform_filter1d(np.mean(x ** 2, axis=1), int(0.05 * SR)) + 1e-12)
+    loud = level[level > level.max() - 30]
+    if len(loud):
+        thr = float(np.percentile(loud, 70))
+        cut = np.minimum(3.0, np.maximum(0.0, level - thr) * 0.5)
+        x = x * smooth_gain(10 ** (-cut / 20), 0.03, 0.25)[:, None]
+    gain = 10 ** ((target - lufs(x)) / 20) if lufs(x) > -69 else 1.0
     y = x * gain
-    # Transparent soft-knee peak taming above 0.76 so stray transients never clamp overall loudness or clip 0 dBFS.
-    mag = np.abs(y)
-    knee = 0.76
-    ceiling = 0.89
-    over = np.maximum(0.0, mag - knee)
-    y = np.sign(y) * np.where(mag > knee, knee + (ceiling - knee) * np.tanh(over / (ceiling - knee)), mag)
+    ceiling = 10 ** (ceiling_db / 20)
+    for _ in range(2):  # a second pass catches inter-sample peaks the first gain curve left behind
+        over = sg.resample_poly(y, 4, 1, axis=0)
+        peak = np.abs(over).max(axis=1).reshape(-1, 4).max(axis=1)[:len(y)]
+        need = np.minimum(1.0, ceiling / np.maximum(peak, 1e-9))
+        look = int(0.005 * SR)
+        need = np.concatenate([need[look:], np.ones(look)])  # look ahead: start pulling down before the peak arrives
+        need = -maximum_filter1d(-need, look * 2 + 1)
+        y = y * smooth_gain(need, 0.002, 0.08)[:, None]
     return np.clip(y, -ceiling, ceiling)
 
 
@@ -1206,7 +1272,9 @@ key = int(spec_rng.choice({"jazz": [53, 58, 51, 55, 50, 56, 48], "lofi": [53, 55
                            "powermetal": [40, 38, 42, 43, 45, 39], "deephouse": [48, 50, 52, 53, 55, 46],
                            "techno": [45, 43, 41, 46, 48, 40], "pop": [48, 50, 52, 53, 55, 57],
                            "funk": [50, 52, 53, 55, 48, 57], "arcade": [48, 50, 52, 53, 55]}[ST]))
-TEMPO_RANGE = {"jazz": (98, 118), "lofi": (70, 86), "garage": (128, 136), "fighter": (138, 154),
+if MEDIEVAL:
+    SCALE["rumba"], TONIC["rumba"], DOM_Q["rumba"] = DORIAN, (0, "min"), "min"
+TEMPO_RANGE = (92, 108) if MEDIEVAL else {"jazz": (98, 118), "lofi": (70, 86), "garage": (128, 136), "fighter": (138, 154),
                "rocksteady": (72, 84), "rumba": (112, 125), "powermetal": (160, 180),
                "deephouse": (122, 126), "techno": (127, 134), "pop": (104, 122), "funk": (102, 116),
                "arcade": (136, 158)}[ST]
@@ -1246,10 +1314,47 @@ def song_form(k):
     return half.replace("CC", "AC")
 
 
+EMOTIONS = ("calm", "warm", "curious", "playful", "tense", "triumphant")
+
+
+def arc_energy(t):
+    """The story's energy at time t, 0 to 1: each scene's level, eased across its edges so the bed never jumps."""
+    if not ARC or not ARC.get("scenes"):
+        return 0.6
+    total = w = 0.0
+    for s in ARC["scenes"]:
+        mid, half = (s["t0"] + s["t1"]) / 2, max(0.3, (s["t1"] - s["t0"]) / 2)
+        k = float(np.exp(-max(0.0, abs(t - mid) - half) ** 2 / 0.8))
+        total, w = total + k * s["energy"], w + k
+    return float(np.clip(total / max(w, 1e-9), 0, 1))
+
+
+def arc_emotion(t):
+    if not ARC or not ARC.get("scenes"):
+        return None
+    s = min(ARC["scenes"], key=lambda s: 0 if s["t0"] <= t < s["t1"] else min(abs(t - s["t0"]), abs(t - s["t1"])))
+    return s.get("emotion")
+
+
+def form_from_arc(k, first):
+    """One letter per four-bar section from the story's energy: a hook where it peaks, a break where it rests, verses
+    between. Short-form rules win over the story: the hook arrives by the second section, and the song ends on it."""
+    e = [arc_energy((first + 4 * i + 2) * bar) for i in range(k)]
+    hi, lo = max(0.6, float(np.median(e)) + 0.08), min(0.34, float(np.median(e)) - 0.12)
+    out = ["B" if x >= hi else "C" if x <= lo and 0 < i < k - 1 else "A" for i, x in enumerate(e)]
+    out[-1] = "B"
+    if k >= 3 and "B" not in out[:2]:
+        out[int(np.argmax(e[:2]))] = "B"
+    form_ = "".join(out).replace("CC", "AC")
+    return form_ if form_[0] != "C" else "A" + form_[1:]
+
+
 song = home - 1
 form = song_form(song // 4) if song >= 4 else "B"
 # Odd bars left over become a longer intro, and a two-bar breath before the last hook or, after a break, a tag on its end.
 spare = song % 4 if song >= 4 else 0
+if ARC and song >= 8:
+    form = form_from_arc(song // 4, spare + 1)
 breath = spare // 2 * 2 if len(form) > 1 else 0
 tag = breath and form[-2] == "C"
 plan = [(form[0].replace("C", "B"), "intro", 3 - (spare - breath - i) % 4) for i in range(spare - breath + 1)]
@@ -1287,6 +1392,29 @@ def loop(b):
     return plan[b][2] if b < len(plan) else (b - home) % 4
 
 
+def energy(b):
+    """The story's energy over bar b. Without a story, 0.6 everywhere: no part thins or opens."""
+    return arc_energy((b + 0.5) * bar) if ARC else 0.6
+
+
+# The ending: everything stops on the downbeat of bar `home` except what is struck on it, which rings out.
+T_END = home * bar
+BRIEF = (ARC or {})
+EMO_END = (arc_emotion(T_END - 0.1) if ARC else None) or BRIEF.get("emotion_end") or {
+    "jazz": "calm", "lofi": "calm", "garage": "curious", "fighter": "tense", "rocksteady": "warm", "rumba": "playful",
+    "powermetal": "triumphant", "deephouse": "calm", "techno": "tense", "pop": "warm", "funk": "playful",
+    "arcade": "triumphant"}[ST]
+ENDING = BRIEF.get("ending") or {"calm": "ring", "warm": "ring", "curious": "stinger", "playful": "stinger",
+                                 "tense": "button", "triumphant": "button"}[EMO_END]
+# A last hook up a whole tone: only where every part follows chord() and the melody, never a fixed key.
+LIFT = 2 if BRIEF.get("lift") and ST in ("pop", "funk", "arcade", "jazz", "rocksteady") else 0
+LIFT_FROM = next((b for b in range(1, home) if plan[b][1] == "final" and plan[b][2] == 0), None) if LIFT else None
+
+
+def lift_at(b):
+    return LIFT if LIFT_FROM is not None and b >= LIFT_FROM else 0
+
+
 def section_end(b):
     return b + 1 < home and loop(b) == 3 and (loop(b + 1) != 3 or stage(b) != stage(b + 1))
 
@@ -1296,16 +1424,17 @@ def chord(b, i=0):
     """Return (root_midi, voicing_intervals); applies a V7 cadential turnaround on beats 3-4 of section ends."""
     if tech_mode == "dub":
         return (key + 5, VOICING["m7"]) if 0 < b < home and (b - 1) % 8 >= 6 else (key, VOICING["m9"])
+    k = key + lift_at(b)
     if b >= home:
         root, q = TONIC[ST]
-        return key + root, VOICING[q]
+        return k + root, VOICING[q]
     root, q = PROG[letter(b)][loop(b)]
     if TURNAROUND and i >= 8 and section_end(b) and ST not in ("fighter", "funk", "deephouse"):
         nr_abs, _ = chord(b + 1, 0)
-        dom = (nr_abs - key + 7) % 12
+        dom = (nr_abs - k + 7) % 12
         if dom != root:
-            return key + dom, VOICING[DOM_Q[ST]]
-    return key + root, VOICING[q]
+            return k + dom, VOICING[DOM_Q[ST]]
+    return k + root, VOICING[q]
 
 
 def voice_lead(prev, root, intervals, floor=53, ceiling=77):
@@ -1376,6 +1505,8 @@ POCKET = {"funk": 0.008, "rocksteady": 0.009, "garage": 0.006, "deephouse": 0.00
 
 
 def hit(fn, t, gain=1.0, pan=0.0, *a):
+    if t > T_END + 0.02:
+        return  # the kit stops with the last chord
     slot = (fn.__name__, round(t / 0.018))
     if slot in placed:
         return
@@ -1423,7 +1554,11 @@ def phrasing(t, midi):
 
 
 def play(bus, part, sig, t, midi, gain=1.0, pan=0.0, layer=None, voices=1):
+    if t > T_END + 0.08:
+        return  # after the last downbeat only what was struck on it rings on (a rolled chord takes up to 80 ms)
     b = int((t + 0.02) / bar)
+    if ARC and part == "lead":
+        gain *= 0.88 + 0.24 * energy(b)
     if part == "bass" and stage(b) == "break" and not (loop(b) == 3 and (t + 0.02) / bar % 1 >= 0.5):
         return  # the bass drops out of a break and walks back in over its last two beats
     if A.analysis:
@@ -1586,7 +1721,8 @@ for b in range(1, home - 1):
             accent(at(b + 1, 0))
 if home < bars and (home - 1, 3) not in muted:
     fill(home - 1, 0.8)
-    accent(at(home, 0))
+if home < bars and all(abs(x - T_END) > 0.05 for x in accents):
+    accent(T_END)
 
 
 def pickup_bar0():
@@ -1771,12 +1907,16 @@ def groove(b):
 
 
 pickup_bar0()
-for b in range(1, bars):
+for b in range(1, home):
+    e = energy(b)
     for fn, i, g, pan, a, ks in groove(b):
         if (ks and (b, i // 4) in muted) or (stage(b) == "break" and ks and not (loop(b) == 3 and i >= 8)):
             continue
-        hit(fn, at(b, i), g * (0.72 if stage(b) == "break" else 1), pan, *a)
-    if stage(b) == "final":  # one more layer than any bar before it
+        # A quiet stretch of story keeps the backbeat and loses the cymbals; the quietest keeps one kick a bar.
+        if ARC and stage(b) != "final" and (e < 0.3 and not ks or e < 0.16 and not (fn in (kick, kick_tight, kick_hard) and i == 0)):
+            continue
+        hit(fn, at(b, i), g * (0.72 if stage(b) == "break" else 1) * (0.82 if ARC and e < 0.3 else 1), pan, *a)
+    if stage(b) == "final" or ARC and e >= 0.8:  # one more layer than any bar before it
         for i in range(2, 16, 4):
             hit(shaker, at(b, i), 0.95, 0.4, 0.16)
 
@@ -1839,7 +1979,7 @@ def inflect(m, b, on):
     pcs = chord_pcs(b, on)
     if m % 12 not in pcs and L == 7:
         for step in (1, -1):
-            if (m + step) % 12 in pcs and (m + step - key) % 12 not in SCALE[ST]:
+            if (m + step) % 12 in pcs and (m + step - key - lift_at(b)) % 12 not in SCALE[ST]:
                 return m + step
     if ST == "deephouse" and m % 12 not in pcs:  # a held voice may not rub against a bare triad
         return next((m + step for step in (1, -1) if (m + step) % 12 in pcs), m)
@@ -1888,7 +2028,7 @@ def awkwardness(notes, starts, middle):
     for k, on, ln, d in notes:
         strong = on % 8 == 0 or ln >= 4
         for s0 in starts:
-            pcs, pc = chord_pcs(s0 + k, on), inflect(deg_midi(d), s0 + k, on) % 12
+            pcs, pc = chord_pcs(s0 + k, on), inflect(deg_midi(d) + lift_at(s0 + k), s0 + k, on) % 12
             if pc not in pcs:
                 rub = (pc + 1) % 12 in pcs or (pc - 1) % 12 in pcs
                 cost += (0.5 if strong else 0.15) * ln * (1 + 2 * rub) / len(starts)
@@ -1909,11 +2049,28 @@ def awkwardness(notes, starts, middle):
     return cost
 
 
+def hookiness(notes):
+    """What makes a short hook stick after one hearing: a single high point, struck on a strong beat in its second or
+    third bar; a motif with one leap to recognise it by; a first note that is not the key note, so it leans somewhere;
+    and a last note on the key note, so it closes."""
+    degs = [d for *_, d in notes]
+    top = max(degs)
+    peaks = [(k, on) for k, on, _, d in notes if d == top]
+    cost = 1.4 * (len(peaks) != 1)
+    cost += 1.0 * (not any(k in (1, 2) and on % 4 == 0 for k, on in peaks))
+    bar0 = [d for k, _, _, d in notes if k == 0]
+    cost += 0.8 * (not any(abs(x - y) >= LEAP for x, y in zip(bar0, bar0[1:])))
+    cost += 0.6 * (degs[0] % L == 0)
+    cost += 0.8 * (degs[-1] % L != 0)
+    return cost
+
+
 def write_phrase(cell, starts, closed, middle):
-    """Draft many phrases and keep the most singable. One random draw is a lottery; the best of many is a tune."""
+    """Draft many phrases and keep the most singable. One random draw is a lottery; the best of many is a tune.
+    The hook (closed) is also scored for how well it sticks."""
     land = chord_pcs(starts[0] + 3, 4)
     drafts = [draft(cell, closed, land) for _ in range(1500)]
-    return min(drafts, key=lambda x: awkwardness(x, starts, middle) + 0.6 * lead_rng.random())
+    return min(drafts, key=lambda x: awkwardness(x, starts, middle) + (hookiness(x) if closed else 0) + 0.6 * lead_rng.random())
 
 
 def compose_melody():
@@ -1927,7 +2084,7 @@ def compose_melody():
     out = []
 
     def lay(b, on, ln, d, role):
-        out.append((b, on, ln, inflect(deg_midi(d), b, on), role))
+        out.append((b, on, ln, inflect(deg_midi(d) + lift_at(b), b, on), role))
 
     hook = write_phrase(cell, starts["B"] or [1], True, 5 * L / 7)
     pickup = bool(lead_rng.random() < 0.6) and hook[0][1] == 0
@@ -1938,7 +2095,7 @@ def compose_melody():
             side = -1 if hook[0][3] > 2 else 1
             for j in (2, 1):
                 r0 = b0 - 1
-                out.append((r0, 16 - 2 * j, 2, inflect(deg_midi(hook[0][3] + side * j), r0, 16 - 2 * j), "call"))
+                out.append((r0, 16 - 2 * j, 2, inflect(deg_midi(hook[0][3] + side * j) + lift_at(b0), r0, 16 - 2 * j), "call"))
     for b in range(1, home):  # a break keeps only the motif, so the hook is missed and then comes back
         if stage(b) == "break" and loop(b) in (0, 2):
             for k, on, ln, d in hook:
@@ -2067,7 +2224,29 @@ def figure(name):
 
 
 melody = compose_melody()
-TOP = max((m for *_, m, _ in melody), default=72)  # move a whole tune by octaves, never single notes: that breaks its shape
+SPEECH = [(float(a), float(b)) for a, b in (ARC or {}).get("speech", [])]
+
+
+def spoken(t):
+    return any(a - 0.05 <= t <= b + 0.15 for a, b in SPEECH)
+
+
+if melody:
+    # Under narration only one voice plays the tune: the answers drop out of verses and of the octave doubling, and the
+    # rests they leave are where the words sit. A break keeps its motif, which is the only tune it has.
+    melody = [n for n in melody if not (n[4] == "ans" and stage(n[0]) != "break" and spoken(at(n[0], n[1])))]
+    # The tune lands: the key note, near where the last phrase ended, struck with the final chord.
+    last = [m for b, on, ln, m, role in melody if role == "call" and b < home] or [72]
+    tonic = key + lift_at(home)
+    land = min((tonic + 12 * k for k in range(3, 8)), key=lambda m: abs(m - last[-1]))
+    if ENDING == "stinger":  # two steps up into the key note, an octave above where the tune sat
+        melody = [n for n in melody if not (n[0] == home - 1 and n[1] >= 12)]
+        land += 12 if land + 12 <= max(m for *_, m, _ in melody) + 2 else 0  # never past the tune's own top
+        steps = [deg_midi(d) + lift_at(home) for d in range(-4, 30) if (deg_midi(d) + lift_at(home)) < land][-2:]
+        melody += [(home - 1, 12, 2, steps[0], "call"), (home - 1, 14, 2, steps[1], "call")]
+    melody.append((home, 0, 12 if ENDING == "ring" else 6, land, "call"))
+    melody.sort(key=lambda n: (n[0], n[1]))
+TOP =max((m for *_, m, _ in melody), default=72)  # move a whole tune by octaves, never single notes: that breaks its shape
 voice = None
 
 if ST == "jazz":
@@ -2684,13 +2863,208 @@ else:
         space += tape_delay(lead.x, s16 * 2, 0.34, 0.24, True, 400, 4500) * 0.68
     mix = drums.x * 0.98 + rumble + duck((bass.x + acid_bus.x) * 0.78, kicks, 0.42, 0.12) + space * 1.12
 
+# ---- the story layer ---------------------------------------------------------------------------------------
+# Colour parts after the casts of a band: each emotion gives a job (counter-melody, pad, tension ostinato, stabs, the
+# hook's teaser and the last chord) to an instrument, and each style allows only the instruments that belong in it.
+# An arrangement form decides which sections each job plays in. A stream of its own, so every earlier draw is unchanged.
+story_rng = np.random.default_rng(int.from_bytes(seed[8:12], "big"))
+GM = {"glock": 9, "celesta": 8, "musicbox": 10, "bells": 14, "marimba": 12, "harp": 46, "pizz": 45, "strings": 48,
+      "slowstrings": 49, "tremolo": 44, "brass": 61, "horn": 60, "mutetrumpet": 59, "choir": 52, "flute": 73,
+      "warmpad": 89, "timpani": 47, "organ": 16}
+COLOURS = tuple(GM)
+CAST = {  # job -> instrument, by emotion
+    "calm": {"pad": "slowstrings", "counter": "harp", "tease": "musicbox", "end": "slowstrings"},
+    "warm": {"pad": "strings", "counter": "flute", "tease": "celesta", "end": "strings"},
+    "curious": {"pad": "warmpad", "counter": "celesta", "tease": "celesta", "end": "harp"},
+    "playful": {"counter": "pizz", "tease": "glock", "end": "glock"},
+    "tense": {"pad": "tremolo", "ostinato": "pizz", "tease": "bells", "end": "brass"},
+    "triumphant": {"pad": "strings", "counter": "horn", "stab": "brass", "tease": "glock", "end": "brass"},
+}
+ALLOW = {
+    "pop": set(COLOURS), "funk": {"strings", "brass", "horn", "glock", "pizz", "warmpad", "flute", "celesta", "slowstrings"},
+    "arcade": {"glock", "brass", "choir", "strings", "pizz", "tremolo", "bells", "celesta", "horn", "timpani", "musicbox"},
+    "jazz": {"slowstrings", "strings", "flute", "harp", "celesta", "mutetrumpet", "warmpad", "musicbox"},
+    "lofi": {"musicbox", "celesta", "warmpad", "flute", "harp", "slowstrings", "bells"},
+    "garage": {"warmpad", "choir", "slowstrings", "bells", "celesta", "harp"},
+    "fighter": {"brass", "choir", "tremolo", "strings", "timpani", "bells", "horn", "glock"},
+    "rocksteady": {"brass", "horn", "flute", "organ", "marimba", "strings", "glock"},
+    "rumba": {"marimba", "flute", "brass", "horn", "strings", "glock", "harp"},
+    "powermetal": {"choir", "strings", "tremolo", "brass", "horn", "timpani", "bells"},
+    "deephouse": {"warmpad", "choir", "bells", "slowstrings"},
+    "techno": {"warmpad", "choir", "bells"},
+}[ST]
+FALLBACK = {"slowstrings": ["strings", "warmpad", "choir"], "strings": ["slowstrings", "warmpad", "choir"],
+            "tremolo": ["strings", "choir", "warmpad"], "pizz": ["marimba", "glock", "harp", "bells", "celesta"],
+            "harp": ["celesta", "marimba", "musicbox", "bells"], "flute": ["celesta", "warmpad", "bells", "mutetrumpet"],
+            "horn": ["brass", "choir", "strings", "warmpad"], "brass": ["horn", "choir", "strings", "warmpad"],
+            "celesta": ["glock", "musicbox", "bells"], "glock": ["celesta", "bells", "marimba"],
+            "musicbox": ["celesta", "glock", "bells"], "mutetrumpet": ["flute", "horn"], "marimba": ["glock", "celesta"],
+            "bells": ["celesta", "glock"], "choir": ["warmpad", "strings"], "warmpad": ["choir", "slowstrings"],
+            "organ": ["strings"], "timpani": []}
+
+
+def cast(job, emotion):
+    want = (BRIEF.get("colour") if job in ("counter", "tease") else None) or CAST.get(emotion or EMO_END, {}).get(job)
+    # An ostinato is a low pulse: it never falls back to a bell, which would be one more tune over the lead.
+    options = ([want] + FALLBACK.get(want, []) if want else []) if job != "ostinato" else [want, "strings", "tremolo"] if want else []
+    for x in options:
+        if x in ALLOW:
+            return x
+    return None
+
+
+ARRANGEMENT = BRIEF.get("arrangement") or str(story_rng.choice(["through", "refrain", "build", "breath"]))
+sections = [b for b in range(1, home) if loop(b) == 0 and (b == 1 or loop(b - 1) == 3 or stage(b) != stage(b - 1))]
+before_final = max((b for b in sections if b < (LIFT_FROM or next((x for x in sections if stage(x) == "final"), home))), default=None)
+
+
+def plays(job, b):
+    """Whether a colour job plays in bar b under the arrangement form and the story's energy."""
+    st, e = stage(b), energy(b)
+    if st in ("intro", "out") or b >= home:
+        return False
+    s0 = max((x for x in sections if x <= b), default=1)
+    if ARRANGEMENT == "breath" and s0 == before_final and st != "final":
+        return False
+    if ARRANGEMENT == "build":
+        k = sections.index(s0) / max(1, len(sections) - 1)
+        if k < {"pad": 0.2, "ostinato": 0.2, "counter": 0.45, "stab": 0.7}.get(job, 0):
+            return False
+    if job == "pad":
+        return (st in ("verse", "break") or ARRANGEMENT == "through") and (not ARC or e < 0.82)
+    if job == "counter":
+        return (st in ("hook", "final") or ARRANGEMENT in ("through", "build")) and st != "break" and (not ARC or e >= 0.42)
+    if job == "ostinato":  # tension that builds: verses, or where the story is mid-climb
+        return st == "verse" if not ARC else st != "break" and 0.28 <= e <= 0.78
+    if job == "stab":
+        return st in ("hook", "final") and (e >= 0.75 if ARC else st == "final")
+    return False
+
+
+story = Bus()
+
+
+def colour(name, midi, t, dur, level, pan=0.0):
+    """One note of a colour instrument: recorded from the SoundFont, else a stand-in synthesised from code."""
+    if not name or t > T_END + 0.08 or not 21 <= midi <= 108:
+        return
+    events.append({"t": round(t, 4), "part": "colour", "midi": int(midi), "kind": name})
+    if SF:
+        preset, base = GM[name], 88
+        vel = float(np.clip(base * np.sqrt(max(0.03, level / 0.2)) + var_rng.normal(0, 1.5), 16, 124))
+        trim = float(np.clip(0.22 * 0.20 / preset_rms(0, preset, base), 0.05, 14))
+        story.record([(t, 0, preset, False, float(np.clip(pan, -1, 1)), int(midi), vel, max(0.08, dur), trim)])
+        return
+    f = hz(midi)
+    sig = (pad([f], dur, 0.3) if name in ("strings", "slowstrings", "tremolo", "warmpad", "organ") else
+           choir([f], dur, 0.3) if name == "choir" else arcade_brass(f, dur, 0.22) if name in ("brass", "horn", "mutetrumpet") else
+           pluck(f, dur, 0.4) if name in ("pizz", "harp") else sub(f, dur, vel=0.6) if name == "timpani" else vibes(f, dur, 0.5))
+    story.add(np.asarray(sig), t, level * 4, pan)
+
+
+prev_c = None
+for b in range(1, home):
+    r, v = chord(b, 0)
+    emo = arc_emotion((b + 0.5) * bar) if ARC else None
+    e = energy(b)
+    if plays("pad", b) and (job := cast("pad", emo)):
+        prev_c = voice_lead(prev_c, r, v[:3], 55, 72)
+        for k, m in enumerate(prev_c):
+            colour(job, m, at(b, 0) + 0.01 * k, bar * 0.98, 0.10 + 0.06 * e, -0.3 + 0.3 * k)
+    if plays("ostinato", b) and (job := cast("ostinato", emo)):
+        lo_r = low(r, 48)
+        for i in range(0, 16, 2):  # quavers on the root and fifth, growing through each four bars
+            cr, _ = chord(b, i)
+            colour(job, low(cr, 48) + (7 if i % 4 else 0), at(b, i), s16 * 1.6, (0.08 + 0.03 * loop(b)) * (0.7 + 0.5 * e), 0.35)
+    if plays("counter", b) and (job := cast("counter", emo)):
+        for i in (0, 8):  # a chord tone under the tune each half bar, so it follows the melody without crossing it
+            mel = [m for bb, on, ln, m, role in melody if bb == b and on <= i + 2 and role == "call"] or \
+                  [m for bb, on, ln, m, role in melody if bb == b - 1 and role == "call"][-1:]
+            if not mel:
+                continue
+            cr, cv = chord(b, i)
+            pcs = {(cr + x) % 12 for x in (0, *cv)}
+            m = mel[-1] - 3
+            while m % 12 not in pcs:
+                m -= 1
+            level = 0.11 * (0.6 if spoken(at(b, i)) else 1)
+            colour(job, m, at(b, i), s16 * 7.2, level, -0.35)
+    if plays("stab", b) and (job := cast("stab", emo)) and loop(b) in (0, 2):
+        for k, m in enumerate(voice_lead(None, r, v[:3], 58, 76)):
+            colour(job, m, at(b, 0), s16 * 1.5, 0.13, 0.25)
+
+# The hook's opening bar, teased on a bell-like voice in the bar before the first hook, when no tune plays there.
+first_hook = next((b for b in range(1, home) if stage(b) in ("hook", "final") and loop(b) == 0), None)
+tease = cast("tease", arc_emotion(0.5) if ARC else None)
+if first_hook and tease and ST != "techno":
+    tb = first_hook - 1
+    busy = {on for bb, on, *_ in melody if bb == tb}
+    for bb, on, ln, m, role in melody:
+        if bb == first_hook and role == "call" and on < 12 and not (busy and on >= min(busy)):
+            colour(tease, m + 12 if m < 84 else m, at(tb, on), ln * s16 * 0.9, 0.12, 0.3)
+
+# The last chord, struck on the final downbeat.
+if home < bars:
+    r, v = chord(home, 0)
+    end_job = cast("end", EMO_END)
+    for k, m in enumerate(voice_lead(None, r, v[:3], 55, 76)):
+        colour(end_job, m, T_END + 0.006 * k, (bar * 1.2) if ENDING == "ring" else beat * 0.9, 0.16, -0.25 + 0.25 * k)
+    if ENDING == "ring" and (bell := cast("tease", EMO_END)):  # a bell arpeggio over it, as a carol ends
+        for k, x in enumerate((0, 4 if SCALE[ST][2] == 4 else 3, 7, 12)):
+            colour(bell, low(r, 72) + x, T_END + 0.09 * k, bar, 0.09, 0.3)
+    if ENDING == "button" and "timpani" in ALLOW:
+        colour("timpani", low(r, 40), T_END, beat * 1.5, 0.2)
+
+if np.any(story.x):
+    sx = reverb(story.x, 1.6, 0.24, 6200)
+    if ST in ("garage", "deephouse", "techno"):
+        sx = duck(sx, kicks, 0.3, 0.16)
+    on_ = np.max(np.abs(sx), axis=1) > 1e-4
+    # Sit the colour parts about 13 dB under the band where both play, whatever the style's own levels.
+    sx *= 10 ** (-13 / 20) * rms(mix[on_]) / (rms(sx[on_]) + 1e-12)
+    mix = mix + sx
+
+if ARC:
+    # Quieter story, darker bed: the top end opens with the energy and closes where the story rests.
+    e_t = np.interp(np.arange(N) / SR, (np.arange(bars + 1) + 0.5) * bar, [energy(b) for b in range(bars + 1)])
+    dark = sg.sosfiltfilt(sos_lp(1900, 2), mix, axis=0)
+    mix = dark + (0.55 + 0.45 * e_t)[:, None] * (mix - dark)
+if MEDIEVAL:
+    # The drone: a bagpipe's tonic and fifth under everything, breathing slowly, swelling in and out with the piece.
+    t = np.arange(N) / SR
+    d = np.zeros(N)
+    for m, g in ((key - 12, 1.0), (key - 5, 0.6)):
+        f = hz(m) * (1 + 0.002 * np.sin(2 * np.pi * 4.8 * t))
+        ph = np.cumsum(2 * np.pi * f / SR)
+        d += g * sum(np.sin(k * ph) / k ** 1.3 for k in range(1, 9))
+    d = sg.sosfilt(sos_lp(1800), d) * (0.85 + 0.15 * np.sin(2 * np.pi * 0.11 * t))
+    d *= np.clip(t / 2.5, 0, 1) * np.clip((N / SR - t) / 2.0, 0, 1)
+    mix = mix + (0.16 * rms(mix) / max(rms(d), 1e-9)) * d[:, None]
+if SPEECH:
+    # Make room for the words: the bed dips about 5 dB in the voice's band while someone speaks, nowhere else.
+    g = np.zeros(N)
+    for a, b in SPEECH:
+        g[int(max(0, a - 0.06) * SR):int(min(N / SR, b + 0.12) * SR)] = 1
+    g = uniform_filter1d(g, int(0.12 * SR))
+    band = sg.sosfiltfilt(sos_bp(900, 4200), mix, axis=0)
+    mix = mix - 0.44 * g[:, None] * band
+
 # Catch transients before setting the integrated level; don't clip or saturate the whole mix.
 mix = limit(balance(mix), 4.5, 0.03)
 
-# Crisp cold-open fade-in (180 ms) so Bar-0 hooks speak immediately, and smooth 2-second ending fade-out.
+# Crisp cold-open fade-in (180 ms) so Bar-0 hooks speak immediately. The piece ends itself: a button chokes the last
+# chord after a beat and leaves its tail, a ring lets it die away; only the last quarter-second is faded, for safety.
 t = np.arange(N) / SR
 mix *= np.clip(t / min(0.18, A.seconds / 8), 0, 1)[:, None]
-mix *= np.clip((A.seconds - t) / 2.0, 0, 1)[:, None]
+if T_END < A.seconds - 0.3:
+    if ENDING == "ring":
+        t0 = T_END + bar * 0.5
+        env = np.where(t < t0, 1.0, np.exp(-(t - t0) / max(0.25, (A.seconds - t0) / 3)))
+    else:
+        t0 = T_END + beat * 0.75
+        env = np.where(t < t0, 1.0, np.where(t < t0 + 0.12, 1 - 0.78 * (t - t0) / 0.12, 0.22 * np.exp(-(t - t0 - 0.12) / 0.6)))
+    mix *= env[:, None]
+mix *= np.clip((A.seconds - t) / 0.25, 0, 1)[:, None]
 mix = mix[:int(A.seconds * SR)]
 if A.analysis:
     from music_analysis import measure
@@ -2708,5 +3082,5 @@ if A.events:
         json.dump({"style": ST, "bpm": bpm, "key": key, "third": SCALE[ST][2], "swing": float(SWING), "home": home, "bars": bars,
                    "form": form, "stages": [x[1] for x in plan],
                    "accents": accents, "events": sorted(events, key=lambda e: e["t"])}, f)
-print(f"{A.out}: {ST}, {bpm:.1f} bpm, key {key}, form {form}, lead {voice}, {TAKES[take]} take, {'recorded' if SF else 'synthesised'} instruments, "
+print(f"{A.out}: {'medieval' if MEDIEVAL else ST}, {bpm:.1f} bpm, key {key}, form {form}, lead {voice}, {TAKES[take]} take, {'recorded' if SF else 'synthesised'} instruments, "
       f"{on_beat}/{len(cues)} cuts on the beat, {A.seconds:.1f}s")

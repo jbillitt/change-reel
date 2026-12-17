@@ -15,7 +15,7 @@ export const FILM = join(here, 'native', 'target', 'release', win ? 'film.exe' :
 // Older binaries silently ignore native character surfaces and their joint poses.
 export function hasFilm() {
   const probe = spawnSync(FILM, ['--scene-api'], { input: '', encoding: 'utf8', timeout: 5000 });
-  return probe.status === 0 && probe.stdout.trim() === '3';
+  return probe.status === 0 && probe.stdout.trim() === '4';
 }
 export const VENV_PY = join(CACHE, 'venv', win ? 'Scripts/python.exe' : 'bin/python');
 // Optional natural voices: Chatterbox-Turbo (MIT) in its own venv, because it pins an older torch.

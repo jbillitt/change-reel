@@ -65,7 +65,7 @@ export function shotPlan(sc, spec, seed) {
       const reveal = line.do?.[0]?.at ?? .22;
       const at = snap(line.start + line.len * reveal, i % 2 ? 'bass' : undefined);
       const last = i === lines.length - 1;
-      const readable = ['code', 'board', 'story'].includes(sc.type) || line.carry || sc.humour;
+      const readable = ['code', 'board', 'story'].includes(sc.type) || line.carry;
       const amount = readable ? .033 : style.depth * (.84 + .05 * ((seed + i) % 4));
       const zoom = last && lines.length > 1 && x === 960 ? 1 : 1 + amount;
       const cut = style.cut && !readable && i > 0 && !last && x !== shots.at(-1)?.x && (i + seed) % 2 === 0;

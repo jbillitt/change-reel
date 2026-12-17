@@ -1,0 +1,490 @@
+{
+  "title": "Enhance",
+  "pr": "resize: move behind a flag to rust-resizer",
+  "hook": "The lab. Two in the morning. One screen, and a detective who will not stop shouting at it.",
+  "coldOpen": false,
+  "look": "studio",
+  "scenario": {
+    "world": "crime-lab",
+    "genre": "noir",
+    "set": "lab"
+  },
+  "music": {
+    "style": "techno",
+    "emotion": [
+      "tense",
+      "tense",
+      "playful"
+    ],
+    "arrangement": "build",
+    "colour": "tremolo",
+    "ending": "stinger"
+  },
+  "scenes": [
+    {
+      "type": "frame",
+      "id": "enhance",
+      "voice": "bm_george",
+      "hold": 1.2,
+      "world": {
+        "play": {
+          "rehearse": true,
+          "eyelines": true,
+          "set": "lab",
+          "mood": "lab",
+          "cast": [
+            {
+              "id": "det",
+              "kind": "detective",
+              "at": [
+                -6,
+                3
+              ],
+              "face": 90,
+              "voice": "bm_george"
+            },
+            {
+              "id": "tech",
+              "kind": "person",
+              "at": [
+                0.9,
+                0.5
+              ],
+              "face": 180,
+              "voice": "af_nova",
+              "outfit": "#2a3a4a",
+              "glasses": true
+            },
+            {
+              "id": "hack",
+              "kind": "person",
+              "at": [
+                6.5,
+                3
+              ],
+              "face": -90,
+              "voice": "am_michael",
+              "outfit": "#141414",
+              "hidden": true
+            }
+          ],
+          "props": [
+            {
+              "id": "desk",
+              "kind": "table",
+              "at": [
+                0,
+                -0.6
+              ],
+              "width": 2.4,
+              "depth": 0.9,
+              "colour": "#1a1e24"
+            },
+            {
+              "id": "screen",
+              "kind": "tv",
+              "at": [
+                0,
+                0.77,
+                -0.9
+              ],
+              "face": 0,
+              "picture": "street"
+            },
+            {
+              "id": "keys",
+              "kind": "keyboard",
+              "at": [
+                0,
+                0.77,
+                -0.35
+              ],
+              "face": 0
+            }
+          ],
+          "action": [
+            {
+              "at": {
+                "line": 0
+              },
+              "who": "det",
+              "do": "walk",
+              "to": [
+                -0.9,
+                0.9
+              ],
+              "face": 170
+            },
+            {
+              "at": {
+                "line": 1
+              },
+              "who": "tech",
+              "do": "type",
+              "until": {
+                "line": 1,
+                "word": "rust-resizer"
+              }
+            },
+            {
+              "at": {
+                "line": 1,
+                "word": "rust-resizer"
+              },
+              "who": "tech",
+              "do": "turn",
+              "face": 150
+            },
+            {
+              "at": {
+                "line": 2
+              },
+              "who": "det",
+              "do": "lean-in"
+            },
+            {
+              "at": {
+                "line": 2
+              },
+              "who": "screen",
+              "do": "glow"
+            },
+            {
+              "at": {
+                "line": 2
+              },
+              "who": "lights",
+              "do": "flash",
+              "to": 1.3
+            },
+            {
+              "at": {
+                "line": 3
+              },
+              "who": "tech",
+              "do": "shrug"
+            },
+            {
+              "at": {
+                "line": 4
+              },
+              "who": "det",
+              "do": "stomp"
+            },
+            {
+              "at": {
+                "line": 4
+              },
+              "who": "lights",
+              "do": "flash",
+              "to": 1.6
+            },
+            {
+              "at": {
+                "line": 5
+              },
+              "who": "tech",
+              "do": "facepalm"
+            },
+            {
+              "at": {
+                "line": 6
+              },
+              "who": "hack",
+              "do": "pop"
+            },
+            {
+              "at": {
+                "line": 7
+              },
+              "who": "tech",
+              "do": "turn",
+              "face": 120
+            },
+            {
+              "at": {
+                "line": 7,
+                "word": "RESIZED"
+              },
+              "who": "hack",
+              "do": "finger-guns"
+            },
+            {
+              "at": {
+                "line": 8
+              },
+              "who": "det",
+              "do": "double-take",
+              "target": "screen"
+            },
+            {
+              "at": {
+                "line": 9
+              },
+              "who": "tech",
+              "do": "slump"
+            },
+            {
+              "at": {
+                "line": 9
+              },
+              "who": "hack",
+              "do": "shrug"
+            },
+            {
+              "at": {
+                "line": 6
+              },
+              "who": "tech",
+              "do": "walk",
+              "to": [
+                0.34,
+                0.32
+              ],
+              "face": 180,
+              "for": 0.7
+            },
+            {
+              "at": {
+                "line": 6
+              },
+              "who": "hack",
+              "do": "run",
+              "to": [
+                -0.34,
+                0.32
+              ],
+              "face": 180
+            },
+            {
+              "at": {
+                "line": 6,
+                "word": "keyboard"
+              },
+              "who": "hack",
+              "do": "type",
+              "until": {
+                "line": 7,
+                "word": "RESIZED"
+              }
+            },
+            {
+              "at": {
+                "line": 6,
+                "word": "keyboard"
+              },
+              "who": "tech",
+              "do": "type",
+              "until": {
+                "line": 7,
+                "end": true
+              }
+            }
+          ],
+          "shots": [
+            {
+              "at": {
+                "line": 0
+              },
+              "on": [
+                0,
+                1,
+                0
+              ],
+              "size": "wide",
+              "lens": 28,
+              "from": [
+                0,
+                2.2,
+                4.5
+              ],
+              "move": "push"
+            },
+            {
+              "at": {
+                "line": 1
+              },
+              "on": "tech",
+              "size": "medium-close",
+              "lens": 50,
+              "from": [
+                1.9,
+                1.5,
+                -2.2
+              ]
+            },
+            {
+              "at": {
+                "line": 2
+              },
+              "on": "screen",
+              "size": "insert",
+              "lens": 40,
+              "from": [
+                0,
+                1.3,
+                0.9
+              ],
+              "move": "snap-zoom",
+              "aimY": 0.5
+            },
+            {
+              "at": {
+                "line": 3
+              },
+              "on": "det",
+              "size": "medium-close",
+              "lens": 60,
+              "from": [
+                -1.9,
+                1.5,
+                -2.2
+              ]
+            },
+            {
+              "at": {
+                "line": 4
+              },
+              "on": "screen",
+              "size": "extreme-close",
+              "lens": 70,
+              "from": [
+                0,
+                1.25,
+                0.3
+              ],
+              "move": "snap-zoom",
+              "aimY": 0.5
+            },
+            {
+              "at": {
+                "line": 5
+              },
+              "on": "tech",
+              "size": "close",
+              "lens": 70,
+              "from": [
+                1.6,
+                1.5,
+                -2
+              ]
+            },
+            {
+              "at": {
+                "line": 6
+              },
+              "on": [
+                0.6,
+                1,
+                0.5
+              ],
+              "size": "wide",
+              "lens": 30,
+              "from": [
+                3.5,
+                1.8,
+                4
+              ]
+            },
+            {
+              "at": {
+                "line": 7
+              },
+              "on": [
+                "tech",
+                "hack"
+              ],
+              "size": "full",
+              "lens": 32,
+              "from": [
+                4.4,
+                1.7,
+                -2.8
+              ]
+            },
+            {
+              "at": {
+                "line": 8
+              },
+              "on": "det",
+              "size": "close",
+              "lens": 75,
+              "from": [
+                -1.8,
+                1.5,
+                -1.9
+              ],
+              "move": "push"
+            },
+            {
+              "at": {
+                "line": 9
+              },
+              "on": [
+                "det",
+                "tech",
+                "hack"
+              ],
+              "size": "full",
+              "lens": 30,
+              "from": [
+                -2.8,
+                1.7,
+                -2.2
+              ]
+            }
+          ]
+        }
+      },
+      "lines": [
+        {
+          "who": "det",
+          "say": "What have we got?"
+        },
+        {
+          "who": "tech",
+          "say": "A resize. The feature flag is on, so it went to rust-resizer."
+        },
+        {
+          "who": "det",
+          "say": "Enhance."
+        },
+        {
+          "who": "tech",
+          "say": "The saga sent the image ID, the width and the height."
+        },
+        {
+          "who": "det",
+          "say": "ENHANCE!",
+          "pause": 0.4
+        },
+        {
+          "who": "tech",
+          "say": "That is all of it. Rust-resizer sent back nothing."
+        },
+        {
+          "who": "hack",
+          "say": "Move over. Two of us, one keyboard. I'm in."
+        },
+        {
+          "who": "tech",
+          "say": "You are in the saga. It writes the ID and the status itself. RESIZED."
+        },
+        {
+          "who": "det",
+          "say": "Enhance the crops.",
+          "pause": 0.6
+        },
+        {
+          "who": "tech",
+          "say": "The crops still go to the Media BFF. There is nothing to enhance."
+        }
+      ]
+    },
+    {
+      "type": "card",
+      "text": "Nothing to enhance.",
+      "sub": "Flag on: rust-resizer. Flag off: Media BFF. Crops: always Media BFF."
+    }
+  ]
+}

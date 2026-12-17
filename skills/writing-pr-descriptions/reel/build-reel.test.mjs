@@ -1,7 +1,7 @@
 // node --test reel/
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { budgetCues, pickEngine, sfxGain, validate, wordTimes } from './build-reel.mjs';
+import { budgetCues, pickEngine, sfxGain, storyArc, validate, wordTimes } from './build-reel.mjs';
 
 test('aligned words retain pauses even when the spoken spelling differs', () => {
   const points = [[0,0],[0,.12],[.6,.4],[.6,.8],[1,1.2]];
@@ -65,4 +65,32 @@ test('a checklist panel brings its own checks, each cued on a spoken word', () =
   assert.deepEqual(errs([{ word: 'expiry', name: 'Expiry', detail: 'Answers leave after five minutes' }]), []);
   assert.match(errs([{ word: 'write', name: 'Writes', detail: 'Clear the cache' }]).join(), /spoken in lines\[0\]/);
   assert.match(errs([{ word: 'miss', name: 'A miss', detail: 'x'.repeat(49) }]).join(), /at most 48/);
+});
+test('the story arc reads energy from what each scene is, and speech from its lines', () => {
+  const play = (extra = {}) => ({ type: 'frame', world: { play: { set: 'office', ...extra } } });
+  const spec = { title: 't', music: { style: 'pop', emotion: ['curious', 'tense', 'warm'], ending: 'button' }, scenes: [
+    { ...play(), start: 0, end: 6, lines: [{ start: 0.5, len: 3 }] },
+    { ...play({ action: [{ at: 1, who: 'lights', do: 'dim' }] }), start: 6, end: 12 },
+    { type: 'frame', native: 'code', start: 12, end: 18 },
+    { ...play({ props: [{ kind: 'box', count: 40, appear: { at: 0, until: 3, curve: 'exponential' } }] }), start: 18, end: 24 },
+    { ...play(), start: 24, end: 30, music: { energy: 0.95, emotion: 'triumphant' } },
+  ] };
+  const arc = storyArc(spec, 30, 1.7);
+  const e = arc.scenes.map((s) => s.energy);
+  assert.equal(arc.scenes[0].t1, 1.7);
+  assert.ok(e[2] < e[1] && e[3] < e[4], `blackout and code panel sit low: ${e}`);
+  assert.ok(e[4] > e[1], `a crowd arriving lifts the scene: ${e}`);
+  assert.equal(e[5], 0.95);
+  assert.deepEqual(arc.scenes.map((s) => s.emotion), ['curious', 'curious', 'curious', 'tense', 'warm', 'triumphant']);
+  assert.deepEqual(arc.speech, [[0.5, 3.5]]);
+  assert.equal(arc.ending, 'button');
+});
+
+test('the music brief is checked', () => {
+  const base = { title: 't', scenes: [{ type: 'card', title: 'x' }] };
+  const errs = (music, scene) => validate({ ...base, music, scenes: [{ ...base.scenes[0], ...(scene ? { music: scene } : {}) }] }).filter((x) => x.includes('music'));
+  assert.deepEqual(errs({ style: 'pop', emotion: ['calm', 'triumphant'], arrangement: 'build', ending: 'ring', colour: 'glock', lift: true }), []);
+  assert.ok(errs({ style: 'pop', emotion: 'sad' }).length);
+  assert.ok(errs({ style: 'pop', ending: 'fade' }).length);
+  assert.ok(errs({ style: 'pop' }, { energy: 2 }).length);
 });
