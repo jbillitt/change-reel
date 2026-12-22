@@ -23,7 +23,7 @@ import scipy.io.wavfile as wavfile
 import scipy.signal as sg
 from scipy.ndimage import maximum_filter1d, uniform_filter1d
 
-from tunes import pick_tune, strain
+from tunes import compose, pick_tune, strain
 
 SR = 44100
 STYLES = ["jazz", "lofi", "garage", "fighter", "rocksteady", "rumba", "powermetal", "deephouse", "techno",
@@ -42,7 +42,7 @@ ap.add_argument("--soundfont", default="", help="a General MIDI SoundFont to pla
 ap.add_argument("--synth", action="store_true", help="synthesise every instrument, even when a SoundFont is given")
 ap.add_argument("--take", choices=TAKES, help="override the seeded performance without changing the score")
 ap.add_argument("--arc", default="", help="the story as JSON: scenes with energy and emotion, speech spans, and the music brief")
-ap.add_argument("--tune", default="", help="play this tune from the songbook in tunes.py; none for a generated one")
+ap.add_argument("--tune", default="", help="play this tune from the songbook in tunes.py as written; none for the phrase generator")
 A = ap.parse_args()
 # The story, when the build gives one. Without it a piece plays its seeded song form, as before.
 ARC = None
@@ -1301,14 +1301,19 @@ hook_progs = [x for x in PROGRESSIONS[ST] if x[0][0] != 0] or verse_progs
 PROG = {"A": verse_progs[int(spec_rng.integers(len(verse_progs)))]}
 hook_progs = [x for x in hook_progs if x != PROG["A"]]
 PROG["B"] = PROG["A"] if ST == "deephouse" else hook_progs[int(spec_rng.integers(len(hook_progs)))]
-# A written tune brings its own chords. It is drawn from unused bytes of the seed, so no other part changes with it.
-WRITTEN = None if A.tune == "none" else pick_tune("medieval" if MEDIEVAL else ST, int.from_bytes(seed[8:12], "big") / 2 ** 32, A.tune)
-if A.tune not in ("", "none") and not WRITTEN:
-    ap.error(f"no tune called {A.tune} for this style")
+# A new tune every time: three reels in four get one composed from the songbook's rhythms, shapes and chords, the rest one
+# from the phrase generator. It brings its own chords, and draws on unused bytes of the seed, so no other part changes.
+BOOK = "medieval" if MEDIEVAL else ST
+if A.tune not in ("", "none"):
+    WRITTEN = pick_tune(A.tune, BOOK)
+    if not WRITTEN:
+        ap.error(f"no tune called {A.tune} for this style")
+    WRITTEN = [strain(WRITTEN[1]), strain(WRITTEN[2])]
+else:
+    WRITTEN = compose(BOOK, seed[8:].hex(), SCALE[ST]) if A.tune == "" and seed[7] < 192 else None
 SUNG = {}
 if WRITTEN:
-    PROG["B"], SUNG["B"] = strain(WRITTEN[1])
-    PROG["A"], SUNG["A"] = strain(WRITTEN[2])
+    (PROG["B"], SUNG["B"]), (PROG["A"], SUNG["A"]) = WRITTEN
 
 # The song, in four-bar sections: A verse, B hook, C break. The last section is always the hook.
 FORMS = {1: ["B"], 2: ["AB"], 3: ["BAB", "ABB"], 4: ["ABAB", "BABB", "BACB"], 5: ["ABABB", "BABCB", "ABACB"],

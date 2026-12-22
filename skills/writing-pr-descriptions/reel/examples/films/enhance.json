@@ -20,6 +20,7 @@
     "colour": "tremolo",
     "ending": "stinger"
   },
+  "story": {"want": "The detective wants a hidden clue.", "obstacle": "There are three values and an empty reply.", "turn": "The hacker breaks in, to the wrong place.", "button": "The crops did nothing wrong."},
   "scenes": [
     {
       "type": "frame",
@@ -439,11 +440,11 @@
       "lines": [
         {
           "who": "det",
-          "say": "What have we got?"
+          "say": "Talk to me."
         },
         {
           "who": "tech",
-          "say": "A resize. The feature flag is on, so it went to rust-resizer."
+          "say": "One resize. The resize feature flag is on, so it went to rust-resizer."
         },
         {
           "who": "det",
@@ -451,7 +452,7 @@
         },
         {
           "who": "tech",
-          "say": "The saga sent the image ID, the width and the height."
+          "say": "The saga sent three things. The image ID, the width and the height."
         },
         {
           "who": "det",
@@ -460,7 +461,7 @@
         },
         {
           "who": "tech",
-          "say": "That is all of it. Rust-resizer sent back nothing."
+          "say": "That is the whole message, sir. And the reply is empty."
         },
         {
           "who": "hack",
@@ -468,16 +469,16 @@
         },
         {
           "who": "tech",
-          "say": "You are in the saga. It writes the ID and the status itself. RESIZED."
+          "say": "You are in the saga. It writes the image ID and the status itself. RESIZED."
         },
         {
           "who": "det",
-          "say": "Enhance the crops.",
+          "say": "Then who touched the crops?",
           "pause": 0.6
         },
         {
           "who": "tech",
-          "say": "The crops still go to the Media BFF. There is nothing to enhance."
+          "say": "The Media BFF. It always does the crops. Turn the flag off, and it does the resizes too."
         }
       ]
     },

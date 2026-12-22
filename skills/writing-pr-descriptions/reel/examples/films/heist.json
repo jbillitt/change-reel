@@ -21,6 +21,7 @@
   "ending": "stinger",
   "lift": true
  },
+ "story": {"want": "The crew wants the price list.", "obstacle": "The vault makes them work for it every time.", "turn": "Sparky keeps a copy.", "button": "The copy expires, so they still have jobs."},
  "scenes": [
   {
    "type": "frame",

@@ -24,6 +24,7 @@
     "ending": "button",
     "lift": true
   },
+  "story": {"want": "Barry wants drama.", "obstacle": "Nova has read the notes.", "turn": "The goal is real; the silence after it is the point.", "button": "The old play still works."},
   "scenes": [
     {
       "type": "frame",
@@ -857,23 +858,23 @@
       "lines": [
         {
           "who": "barry",
-          "say": "And the saga has the resize. It looks for the usual pass."
+          "say": "The saga has the resize. It looks up. It looks for the usual pass."
         },
         {
           "who": "barry",
-          "say": "Out wide to the Media BFF, a save with status RESIZED!"
+          "say": "Out wide to the Media BFF! It saves it! RESIZED! The same move every week!"
         },
         {
           "who": "barry",
-          "say": "But wait! The referee says the resize feature flag is on!"
+          "say": "But wait! The resize feature flag is on!"
         },
         {
           "who": "nova",
-          "say": "So the resize goes to rust-resizer instead."
+          "say": "So it goes to rust-resizer, Barry. It was in the notes."
         },
         {
           "who": "barry",
-          "say": "Here comes rust! It takes the image id, the width and the height!"
+          "say": "Here comes rust-resizer! Image ID! Width! Height!"
         },
         {
           "who": "barry",
@@ -881,19 +882,19 @@
         },
         {
           "who": "nova",
-          "say": "It sends back nothing. An empty reply."
+          "say": "And not a word to the press. It sends back nothing."
         },
         {
           "who": "nova",
-          "say": "The saga adds the image id and the status itself."
+          "say": "The saga adds the image ID and the status itself."
         },
         {
           "who": "barry",
-          "say": "Spare a thought for the Media BFF, Nova."
+          "say": "You have to feel for the Media BFF, Nova."
         },
         {
           "who": "nova",
-          "say": "It still does every crop. It is fine."
+          "say": "It does every crop, Barry. It is busy."
         },
         {
           "who": "barry",

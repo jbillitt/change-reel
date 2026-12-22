@@ -1,0 +1,984 @@
+{
+"afro": {
+"kind": "hair",
+"triangles": 2192,
+"picture": "wear/afro",
+"dye": {
+"0": [
+0.0059,
+0.0018,
+0.0017
+]
+}
+},
+"beard": {
+"kind": "beard",
+"triangles": 5682,
+"picture": "wear/beard",
+"dye": {
+"0": [
+0.1159,
+0.0858,
+0.0581
+]
+}
+},
+"blouse": {
+"kind": "suit",
+"triangles": 4192,
+"picture": "wear/blouse",
+"dye": {
+"0": [
+0.087,
+0.0373,
+0.0427
+],
+"1": [
+0.0577,
+0.0656,
+0.0562
+]
+},
+"relief": "wear/blouse_relief"
+},
+"bob": {
+"kind": "hair",
+"triangles": 8474,
+"picture": "wear/bob",
+"dye": {
+"0": [
+0.0255,
+0.018,
+0.0196
+]
+}
+},
+"bobble": {
+"kind": "hat",
+"triangles": 2016,
+"picture": "wear/bobble",
+"dye": {
+"0": [
+0.8086,
+0.3448,
+0.383
+],
+"1": [
+0.9991,
+0.9991,
+0.9991
+]
+}
+},
+"boots": {
+"kind": "suit",
+"triangles": 4120,
+"picture": "wear/boots",
+"dye": {
+"0": [
+0.1253,
+0.0612,
+0.0278
+]
+},
+"relief": "wear/boots_relief"
+},
+"bowl": {
+"kind": "hair",
+"triangles": 3344,
+"picture": "wear/bowl",
+"dye": {
+"0": [
+0.0733,
+0.047,
+0.033
+]
+}
+},
+"brogues": {
+"kind": "suit",
+"triangles": 3320,
+"picture": "wear/brogues",
+"dye": {
+"0": [
+0.2325,
+0.0945,
+0.0599
+]
+},
+"relief": "wear/brogues_relief"
+},
+"brow_1": {
+"kind": "brow",
+"triangles": 192,
+"picture": "wear/brow_1",
+"dye": {
+"0": [
+0.0047,
+0.002,
+0.0018
+]
+}
+},
+"brow_10": {
+"kind": "brow",
+"triangles": 192,
+"picture": "wear/brow_10",
+"dye": {
+"0": [
+0.0035,
+0.0,
+0.0
+]
+}
+},
+"brow_12": {
+"kind": "brow",
+"triangles": 192,
+"picture": "wear/brow_12",
+"dye": {
+"0": [
+0.0021,
+0.0002,
+0.0002
+]
+}
+},
+"brow_2": {
+"kind": "brow",
+"triangles": 192,
+"picture": "wear/brow_2",
+"dye": {
+"0": [
+0.0049,
+0.0024,
+0.0019
+]
+}
+},
+"brow_3": {
+"kind": "brow",
+"triangles": 192,
+"picture": "wear/brow_3",
+"dye": {
+"0": [
+0.0037,
+0.0019,
+0.0014
+]
+}
+},
+"brow_5": {
+"kind": "brow",
+"triangles": 192,
+"picture": "wear/brow_5",
+"dye": {
+"0": [
+0.005,
+0.0021,
+0.0018
+]
+}
+},
+"cargo": {
+"kind": "suit",
+"triangles": 392,
+"picture": "wear/cargo",
+"dye": {
+"0": [
+0.0142,
+0.0139,
+0.0098
+]
+},
+"relief": "wear/cargo_relief"
+},
+"cloche": {
+"kind": "hat",
+"triangles": 771,
+"picture": "wear/cloche",
+"dye": {
+"0": [
+0.0742,
+0.1589,
+0.0849
+],
+"1": [
+0.011,
+0.0194,
+0.0116
+]
+}
+},
+"crop": {
+"kind": "hair",
+"triangles": 3678,
+"picture": "wear/crop",
+"dye": {
+"0": [
+0.0108,
+0.0108,
+0.0108
+]
+}
+},
+"derbies": {
+"kind": "suit",
+"triangles": 3320,
+"picture": "wear/derbies",
+"dye": {
+"0": [
+0.0386,
+0.0375,
+0.0437
+]
+},
+"relief": "wear/derbies_relief"
+},
+"dinner": {
+"kind": "suit",
+"triangles": 24654,
+"picture": "wear/dinner",
+"dye": {
+"0": [
+0.049,
+0.0507,
+0.0535
+],
+"1": [
+0.049,
+0.0507,
+0.0535
+],
+"2": [
+0.5831,
+0.5967,
+0.6335
+],
+"3": [
+0.1428,
+0.1155,
+0.2291
+],
+"4": [
+0.1432,
+0.1159,
+0.2295
+],
+"5": [
+0.1411,
+0.1169,
+0.2343
+],
+"6": [
+0.0579,
+0.0579,
+0.0579
+],
+"7": [
+0.3181,
+0.3021,
+0.2658
+]
+}
+},
+"double": {
+"kind": "suit",
+"triangles": 10062,
+"picture": "wear/double",
+"dye": {
+"0": [
+0.035,
+0.0382,
+0.0763
+],
+"1": [
+0.035,
+0.0382,
+0.0763
+],
+"2": [
+0.5693,
+0.7008,
+0.5239
+],
+"3": [
+0.2182,
+0.2804,
+0.2232
+],
+"4": [
+0.569,
+0.7003,
+0.5236
+],
+"5": [
+0.5697,
+0.7014,
+0.5241
+],
+"6": [
+0.5686,
+0.6995,
+0.5233
+],
+"7": [
+0.0249,
+0.0275,
+0.0535
+]
+},
+"relief": "wear/double_relief"
+},
+"dress": {
+"kind": "suit",
+"triangles": 13568,
+"picture": "wear/dress",
+"dye": {
+"0": [
+0.0241,
+0.0241,
+0.0241
+]
+}
+},
+"fedora": {
+"kind": "hat",
+"triangles": 1244,
+"picture": "wear/fedora",
+"dye": {
+"0": [
+0.1823,
+0.1621,
+0.1599
+]
+},
+"relief": "wear/fedora_relief"
+},
+"field": {
+"kind": "suit",
+"triangles": 5996,
+"picture": "wear/field",
+"dye": {
+"0": [
+0.0469,
+0.0535,
+0.0456
+],
+"1": [
+0.0707,
+0.1331,
+0.2128
+],
+"2": [
+0.0915,
+0.0388,
+0.0447
+],
+"3": [
+0.0535,
+0.061,
+0.0521
+]
+},
+"relief": "wear/field_relief"
+},
+"flats": {
+"kind": "suit",
+"triangles": 8960,
+"picture": "wear/flats",
+"dye": {
+"0": [
+0.147,
+0.0777,
+0.0479
+]
+},
+"relief": "wear/flats_relief"
+},
+"fringe": {
+"kind": "hair",
+"triangles": 1128,
+"picture": "wear/fringe",
+"dye": {
+"0": [
+0.0314,
+0.02,
+0.0431
+]
+}
+},
+"glasses": {
+"kind": "glasses",
+"triangles": 808,
+"picture": "wear/glasses",
+"dye": {
+"0": [
+0.008,
+0.0086,
+0.0152
+]
+}
+},
+"gloves": {
+"kind": "suit",
+"triangles": 4544,
+"picture": "wear/gloves",
+"dye": {
+"0": [
+0.0244,
+0.0244,
+0.0244
+]
+}
+},
+"goatee": {
+"kind": "beard",
+"triangles": 10432,
+"picture": "wear/goatee",
+"dye": {
+"0": [
+0.0296,
+0.0025,
+0.0
+]
+}
+},
+"hood": {
+"kind": "snug",
+"triangles": 7500
+},
+"lace-ups": {
+"kind": "suit",
+"triangles": 4128,
+"picture": "wear/lace-ups",
+"dye": {
+"0": [
+0.0065,
+0.0055,
+0.0067
+]
+}
+},
+"lashes": {
+"kind": "lash",
+"triangles": 368,
+"picture": "wear/lashes",
+"dye": {
+"0": [
+0.0025,
+0.0008,
+0.0003
+]
+}
+},
+"lob": {
+"kind": "hair",
+"triangles": 2852,
+"picture": "wear/lob",
+"dye": {
+"0": [
+0.3027,
+0.1124,
+0.0478
+]
+}
+},
+"long": {
+"kind": "hair",
+"triangles": 4108,
+"picture": "wear/long",
+"dye": {
+"0": [
+0.0526,
+0.0213,
+0.0126
+]
+}
+},
+"mask": {
+"kind": "snug",
+"triangles": 1546
+},
+"moustache": {
+"kind": "beard",
+"triangles": 1364,
+"picture": "wear/moustache",
+"dye": {
+"0": [
+0.0949,
+0.0753,
+0.0543
+]
+}
+},
+"overalls": {
+"kind": "suit",
+"triangles": 6986,
+"picture": "wear/overalls",
+"dye": {
+"0": [
+0.1271,
+0.272,
+0.6033
+],
+"1": [
+1.0,
+1.0,
+1.0
+],
+"2": [
+0.0716,
+0.0922,
+0.228
+],
+"3": [
+0.0716,
+0.0922,
+0.2281
+],
+"4": [
+0.0716,
+0.0922,
+0.2281
+],
+"5": [
+0.396,
+0.396,
+0.396
+]
+},
+"relief": "wear/overalls_relief"
+},
+"polo": {
+"kind": "suit",
+"triangles": 4106,
+"picture": "wear/polo",
+"dye": {
+"0": [
+0.2857,
+0.2857,
+0.2857
+],
+"1": [
+0.2856,
+0.2856,
+0.2856
+],
+"2": [
+0.2857,
+0.2857,
+0.2857
+],
+"3": [
+0.0008,
+0.0008,
+0.0008
+],
+"4": [
+0.0003,
+0.0003,
+0.0003
+]
+}
+},
+"ponytail": {
+"kind": "hair",
+"triangles": 5352,
+"picture": "wear/ponytail",
+"dye": {
+"0": [
+0.1134,
+0.0518,
+0.0262
+]
+}
+},
+"quiff": {
+"kind": "hair",
+"triangles": 4948,
+"picture": "wear/quiff",
+"dye": {
+"0": [
+0.0497,
+0.0232,
+0.0033
+]
+}
+},
+"robe": {
+"kind": "suit",
+"triangles": 6922,
+"picture": "wear/robe",
+"dye": {
+"0": [
+0.6677,
+0.2993,
+0.2467
+],
+"1": [
+0.7635,
+0.4846,
+0.4341
+]
+},
+"relief": "wear/robe_relief"
+},
+"shag": {
+"kind": "hair",
+"triangles": 14688,
+"picture": "wear/shag",
+"dye": {
+"0": [
+0.4382,
+0.0197,
+0.0883
+]
+}
+},
+"shirt": {
+"kind": "suit",
+"triangles": 16672,
+"picture": "wear/shirt",
+"dye": {
+"0": [
+0.0476,
+0.0639,
+0.1163
+],
+"1": [
+0.0623,
+0.075,
+0.0978
+]
+},
+"relief": "wear/shirt_relief"
+},
+"shorts": {
+"kind": "suit",
+"triangles": 1586,
+"picture": "wear/shorts",
+"dye": {
+"0": [
+0.0489,
+0.0505,
+0.0534
+]
+}
+},
+"skirt": {
+"kind": "suit",
+"triangles": 5848,
+"picture": "wear/skirt",
+"dye": {
+"0": [
+0.0865,
+0.1012,
+0.1013
+]
+}
+},
+"skirtsuit": {
+"kind": "suit",
+"triangles": 27938,
+"picture": "wear/skirtsuit",
+"dye": {
+"0": [
+0.033,
+0.033,
+0.033
+],
+"1": [
+0.4707,
+0.3757,
+0.1957
+],
+"2": [
+0.033,
+0.033,
+0.033
+],
+"3": [
+0.8842,
+0.8642,
+0.8642
+],
+"4": [
+0.0235,
+0.0235,
+0.0235
+],
+"5": [
+0.0234,
+0.0234,
+0.0234
+],
+"6": [
+0.6167,
+0.5914,
+0.5121
+],
+"7": [
+0.6177,
+0.5929,
+0.514
+]
+}
+},
+"slick": {
+"kind": "hair",
+"triangles": 1050,
+"picture": "wear/slick",
+"dye": {
+"0": [
+0.0187,
+0.0191,
+0.0191
+]
+}
+},
+"slim": {
+"kind": "suit",
+"triangles": 16250,
+"picture": "wear/slim",
+"dye": {
+"0": [
+0.0122,
+0.0178,
+0.0392
+],
+"1": [
+0.0107,
+0.0157,
+0.037
+],
+"2": [
+0.5255,
+0.6831,
+0.7673
+],
+"3": [
+0.6159,
+0.0885,
+0.0997
+],
+"4": [
+0.5247,
+0.6825,
+0.7667
+],
+"5": [
+0.5264,
+0.6831,
+0.767
+],
+"6": [
+0.0138,
+0.0138,
+0.0138
+],
+"7": [
+0.0138,
+0.0138,
+0.0138
+]
+},
+"relief": "wear/slim_relief"
+},
+"socks": {
+"kind": "snug",
+"triangles": 860
+},
+"stripes": {
+"kind": "suit",
+"triangles": 4800,
+"picture": "wear/stripes",
+"dye": {
+"0": [
+0.0869,
+0.037,
+0.0424
+],
+"1": [
+0.0708,
+0.1333,
+0.2129
+]
+},
+"relief": "wear/stripes_relief"
+},
+"suit": {
+"kind": "suit",
+"triangles": 19202,
+"picture": "wear/suit",
+"dye": {
+"0": [
+0.033,
+0.033,
+0.033
+],
+"1": [
+0.033,
+0.033,
+0.033
+],
+"2": [
+0.4244,
+0.2119,
+0.0962
+],
+"3": [
+0.7584,
+0.7584,
+0.7584
+],
+"4": [
+0.4205,
+0.2167,
+0.0883
+],
+"5": [
+0.0162,
+0.0162,
+0.0162
+],
+"6": [
+0.0161,
+0.0161,
+0.0161
+]
+}
+},
+"sweater": {
+"kind": "suit",
+"triangles": 4164,
+"picture": "wear/sweater",
+"dye": {
+"0": [
+0.2801,
+0.0295,
+0.0295
+]
+}
+},
+"sweep": {
+"kind": "hair",
+"triangles": 1922,
+"picture": "wear/sweep",
+"dye": {
+"0": [
+0.0857,
+0.0377,
+0.028
+]
+}
+},
+"tee": {
+"kind": "suit",
+"triangles": 2700,
+"picture": "wear/tee",
+"dye": {
+"0": [
+0.2257,
+0.2257,
+0.2257
+]
+}
+},
+"teeth": {
+"kind": "mouth",
+"triangles": 7120,
+"picture": "wear/teeth",
+"dye": {
+"0": [
+0.2338,
+0.1286,
+0.1313
+]
+}
+},
+"tongue": {
+"kind": "mouth",
+"triangles": 448,
+"picture": "wear/tongue",
+"dye": {
+"0": [
+0.6755,
+0.2717,
+0.2564
+]
+}
+},
+"trainers": {
+"kind": "suit",
+"triangles": 3064,
+"picture": "wear/trainers",
+"dye": {
+"0": [
+0.1556,
+0.1451,
+0.1451
+]
+}
+},
+"trousers": {
+"kind": "suit",
+"triangles": 2674,
+"picture": "wear/trousers",
+"dye": {
+"0": [
+0.0489,
+0.0505,
+0.0533
+]
+}
+},
+"trousersuit": {
+"kind": "suit",
+"triangles": 16214,
+"picture": "wear/trousersuit",
+"dye": {
+"0": [
+0.6207,
+0.0882,
+0.5436
+],
+"1": [
+0.6207,
+0.0867,
+0.5439
+],
+"2": [
+0.8535,
+0.8475,
+0.8451
+],
+"3": [
+0.5942,
+0.5565,
+0.4672
+],
+"4": [
+0.8066,
+0.8009,
+0.7953
+],
+"5": [
+0.8894,
+0.8869,
+0.8836
+],
+"6": [
+0.1796,
+0.0202,
+0.1232
+],
+"7": [
+0.1798,
+0.0202,
+0.1232
+]
+},
+"relief": "wear/trousersuit_relief"
+}
+}

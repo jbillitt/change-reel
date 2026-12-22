@@ -3,6 +3,7 @@
 import { STANCES, gesticulate, stanceFor, talkingHands, weight } from './acting.mjs';
 import { cueTime } from './direction.mjs';
 import { builder, character, dress, humanEyeLine, humanHeight, M, PROPS, wardrobe } from './native-cast.mjs';
+import { RIG } from './people.mjs';
 import { SETS, STYLES, moodLight } from './native-sets.mjs';
 import { multiply } from './motion.js';
 
@@ -107,7 +108,7 @@ const CAPTION_LINE = -1 + 2 * 165 / 1080;
 const FILL = { noir: .18, heist: .45, office: .45, noon: .35, overcast: .4, lab: .45, studio: .7, neon: .3, space: .3, night: .6 };
 const LIGHT_KEYS = ['key', 'key_color', 'rim', 'rim_color', 'ground', 'above', 'zenith', 'horizon', 'fog', 'sun', 'stars', 'studio', 'sky_reflect', 'exposure',
   'bloom', 'warmth', 'contrast', 'saturation', 'vignette', 'grain', 'outline', 'cel', 'palette', 'paper', 'ink', 'shade', 'mid', 'highlight',
-  'tilt', 'scanlines', 'ruled', 'halftone', 'misregister', 'occlusion', 'haze'];
+  'tilt', 'scanlines', 'ruled', 'halftone', 'misregister', 'occlusion', 'haze', 'clouds'];
 
 export function play(sc, clock) {
   const P = sc.world.play;
@@ -528,7 +529,7 @@ export function play(sc, clock) {
       for (const c of a.carries || []) if (c.target === e.id && c.until <= t && (!best || c.until > best.until)) best = { by: a, until: c.until };
     return best;
   }
-  const handsAt = (a, t) => { const c = state(a, t); return add(c.pos, [sin(c.face) * .42, .82 * (a.spec.scale ?? 1), cos(c.face) * .42]); };
+  const handsAt = (a, t) => { const c = state(a, t); return add(c.pos, [sin(c.face) * .4, .93 * (a.spec.scale ?? 1), cos(c.face) * .4]); };
   const memo = new Map();
   function state(e, t) {
     const cached = memo.get(e.id);
@@ -553,7 +554,7 @@ export function play(sc, clock) {
     if (prev) { const h = handsAt(prev.by, prev.until); s.pos = [h[0], s.pos[1], h[2]]; if (lift && prev.until >= lift.at - .05) s.pos = h; }
     if (lift) {
       const c = state(lift.by, t), u = smooth(min(1, (t - lift.at) / .25));
-      const hands = add(c.pos, [sin(c.face) * .42, .82 * (lift.by.spec.scale ?? 1), cos(c.face) * .42]);
+      const hands = add(c.pos, [sin(c.face) * .4, .93 * (lift.by.spec.scale ?? 1), cos(c.face) * .4]);
       s.pos = mixv(s.pos, hands, u); s.face = c.face;
     }
     // At rest: weight on one hip, the other knee soft, arms that do not match.
@@ -588,7 +589,7 @@ export function play(sc, clock) {
       if (e.contacts && seg.kind !== 'hop' && !seg.strafe) {
         const lift = seg.kind === 'march' ? .2 : seg.kind === 'run' ? .15 : .085;
         s.feet = [0, .5].map(offset => footfall(seg, t, ph / (2*PI) + offset, rate, ramp, size, lift));
-        const reach = max(0, ...s.feet.map(([z,h]) => .816 - h - sqrt(.82**2 - z*z)));
+        const reach = max(0, ...s.feet.map(([z,h]) => .866 - h - sqrt(.868**2 - z*z)));
         s.bob = -max(reach, ramp * (.018 + .023 * sin(ph) ** 2));
         s.support = cos(ph) * ramp;
       }
@@ -601,7 +602,7 @@ export function play(sc, clock) {
     // Sitting.
     const sit = keyed(e.keys.sit, t, e.spec.sitting ? 1 : 0);
     if (sit && natural) { s.support = 0; s.sway *= 1 - sit; }
-    if (sit) { s.feet = null; s.crouch += .42 * sit; s.legL += 1.45 * sit; s.legR += 1.45 * sit; s.kneeL += 1.45 * sit; s.kneeR += 1.45 * sit; }
+    if (sit) { s.feet = null; s.crouch += .39 * sit; s.legL += 1.45 * sit; s.legR += 1.45 * sit; s.kneeL += 1.45 * sit; s.kneeR += 1.45 * sit; }
     // Idle life: breathing, blinks.
     if (e.isActor) {
       const breath = .006 * sin(t * 2.1 + hash(e.id) * 6);
@@ -751,6 +752,8 @@ export function play(sc, clock) {
   const cast = [];
   const costumes = clock.costumes ?? wardrobe(P.cast || [], clock.castSeed);
   for (const e of entities.values()) {
+    // People are their own height, which their stride and the camera both use.
+    if (e.isActor) { const k = dress(e.spec, clock.castSeed, costumes); if (k.stature) e.spec = { ...e.spec, person: k.person, scale: (e.spec.scale ?? 1) * k.stature }; }
     compile(e);
     const st = t => state(e, t);
     const root = b.node(null, t => {
@@ -760,12 +763,13 @@ export function play(sc, clock) {
     const before = b.objects.length;
     if (e.isActor) {
       const k = dress(e.spec, clock.castSeed, costumes);
-      e.duck = k.body === 'blob' && k.beak;
+      e.duck = k.body === 'blob' && !!k.beak;
       cast.push(e);
-      if (k.body === 'person' || k.body === 'critter') {
+      if (['person', 'robot', 'critter'].includes(k.body)) {
         e.critter = k.body === 'critter';
         e.height = (e.critter ? 1.15 : humanHeight) * k.scale;
         if (!e.critter) e.eyeLine = humanEyeLine;
+        e.crown = ({ wizard: .36, chef: .2, top: .2, crown: .06, cowboy: .11, helmet: .1, 'hard-hat': .05, space: .08, fedora: .05 }[k.hat] || 0) * k.scale;
         // Wardrobe changes: each look is a whole dressing, shown from its `change` until the next.
         const looks = e.spec.looks ? [null, ...Object.keys(e.spec.looks)] : [null];
         const wearing = t => { let l = null, at = -Infinity; for (const c of e.changes) if (c.at <= t && c.at >= at) { l = c.look; at = c.at; } return l; };
@@ -873,6 +877,9 @@ export function play(sc, clock) {
       const margin = auto ? .55 * subj.height : 0;
       shown = max(shown, max(subj.span * 1.25, subj.span + margin) / (16 / 9));
     }
+    // A tall hat is part of the person: every size but a close-up makes room for it.
+    const crown = subj.single?.crown || 0, close = ['close', 'extreme-close'].includes(s.size);
+    if (crown && s.frame == null) shown += crown * (close ? .45 : .9);
     let d = s.distance ?? shown / (2 * tan(fov / 2) * (1 - 2 * bars));
     const [pitch0, roll0] = ANGLES[s.angle || 'eye'] || ANGLES.eye;
     // Lead backs away in front of a walker (walk-and-talk); steadicam follows behind. Both turn with them.
@@ -880,11 +887,15 @@ export function play(sc, clock) {
     // Headroom: the top of the subject sits just under the top of frame, unless the shot is wide.
     const aimAt = s.aimY != null ? s.aimY * subj.height : animalHead ? subj.height * (duck ? .62 : .79) :
       animal && s.size === 'full' ? subj.height * .53 :
-      subj.single?.eyeLine && ['close', 'extreme-close'].includes(s.size) ? subj.height * subj.single.eyeLine :
-      max(subj.height * .45, subj.height * 1.05 - shown * .45);
+      subj.single?.eyeLine && close ? subj.height * subj.single.eyeLine + crown * .2 :
+      // A wide stands its people on the lower third and gives the rest to the place behind them.
+      max(subj.height * .45, subj.height * 1.05 + crown - shown * .45, s.from || s.path || s.distance ? 0 : .22 * shown - max(0, subj.point[1]));
     let target = add(subj.point, [0, aimAt, 0]);
     if (animalHead) target = add(target, scale([sin(subj.face),0,cos(subj.face)], (duck ? .35 : .48) * subj.height));
     if (s.aimY == null && ['close', 'extreme-close', 'medium-close', 'medium'].includes(s.size ?? 'medium')) target[1] -= subj.drop;
+    // No shot is nailed down: an unmoving frame breathes in a little, or a wide slides, unless it is locked.
+    const breathes = s.move == null && s.hand == null && !P.hand && !s.locked && !s.from && !s.path && !s.pov && s.t1 - s.t0 > 1.6;
+    if (breathes) d *= 1 - .008 * min(5, s.t1 - s.t0) * u;
     if (mv.has('push')) d *= 1 - .22 * k * m;
     if (mv.has('pull')) d *= 1 + .45 * k * m;
     if (mv.has('orbit')) yaw += .55 * k * m;
@@ -928,6 +939,12 @@ export function play(sc, clock) {
         if (away > .5) target[1] = max(target[1], eye[1] + flat * tan(Math.atan2(top - eye[1], away) - half * .9));
       }
     }
+    // Looking room: someone in profile stands back from the edge they face. `place: "centre"` keeps them in the middle.
+    if (s.place == null && subj.single?.isActor && !s.from && !s.path && !s.ots && !s.pov && !s.locked && s.size !== 'insert' && !(auto && subj.span)) {
+      const sideways = sin(settled(s, anchor) - yaw), lead = Math.sign(sideways) * clamp((abs(sideways) - .25) / .6);
+      const off = scale(norm(cross([0, 1, 0], norm(sub(eye, target)))), 2 * d * tan(fov / 2) * 16 / 9 * .11 * lead);
+      target = add(target, off); eye = add(eye, off);
+    }
     // Composition: put the subject on a third.
     if (s.place === 'left' || s.place === 'right') {
       const side = norm(cross([0, 1, 0], norm(sub(eye, target))));
@@ -963,8 +980,8 @@ export function play(sc, clock) {
     }
     return { eye, target, fov, roll, focus: hypot(...sub(focusAt, eye)), aperture: s.aperture ?? apertureFor(s), subj };
   }
-  // Keep ordinary sets sharp. A focus cue or an explicit aperture opts into lens sampling.
-  const apertureFor = s => s.focus || s.rack ? apertureScale * (({ 'extreme-close': .02, close: .03, 'medium-close': .03, medium: .028, full: .022, wide: .012, 'extreme-wide': .006, insert: .025 })[s.size || 'medium'] ?? .025) : 0;
+  // A lens radius in metres: faces and inserts fall away from their backgrounds, wides hold. A focus cue opens it up.
+  const apertureFor = s => apertureScale * (s.focus || s.rack ? 2 : 1) * (({ 'extreme-close': .011, close: .009, 'medium-close': .009, medium: .0085, full: .006, wide: .0025, 'extreme-wide': 0, insert: .008 })[s.size || 'medium'] ?? .008);
   const shotAt = t => { let i = 0; while (i + 1 < shots.length && shots[i + 1].t0 <= t) i++; return i; };
   function rawPose(t) {
     const i = shotAt(t), s = shots[i];
@@ -976,7 +993,7 @@ export function play(sc, clock) {
     return pose;
   }
   cameraEye = t => rawPose(t).eye;
-  function pose(t, index = -1) {
+  function pose(t) {
     const r = rawPose(t), near = .08, far = 400, aspectRatio = 16 / 9;
     const back = norm(sub(r.eye, r.target));
     let h = cross([0, 1, 0], back);
@@ -984,18 +1001,14 @@ export function play(sc, clock) {
     const v = cross(back, h);
     const right = add(scale(h, cos(r.roll)), scale(v, sin(r.roll))), up = sub(scale(v, cos(r.roll)), scale(h, sin(r.roll)));
     const th = tan(r.fov / 2);
-    // A sparse ring of lens samples produces several sharp copies of distant
-    // edges. Limit the blur radius in output pixels and fill the disc in pairs.
-    const focus = max(near * 2, r.focus), pair = floor(index / 2);
-    const radius = focus * th / 540 * sqrt(samples / 2);
-    const theta = pair * 2.399963 + (index % 2) * PI + .4;
-    const lens = index >= 0 && samples > 1 ? min(r.aperture, radius) * sqrt((2 * pair + 1) / samples) : 0;
-    const dx = lens * cos(theta), dy = lens * sin(theta);
-    const eye = add(r.eye, add(scale(right, dx), scale(up, dy)));
+    // The renderer blurs from depth, so every sample shares one pinhole.
+    const focus = max(near * 2, r.focus), eye = r.eye, lens = r.aperture * 540 / th;
     const dot = axis => -axis.reduce((sum, value, j) => sum + value * eye[j], 0);
     const view = [0, 1, 2].flatMap(j => [right[j], up[j], back[j], 0]).concat(dot(right), dot(up), dot(back), 1);
-    const projection = [1 / (aspectRatio * th), 0, 0, 0, 0, 1 / th, 0, 0, -dx / (focus * th * aspectRatio), -dy / (focus * th), -(far + near) / (far - near), -1, 0, 0, -2 * far * near / (far - near), 0];
-    return { eye, camera: multiply(projection, view), target: r.target, subj: r.subj, fov: r.fov };
+    const projection = [1 / (aspectRatio * th), 0, 0, 0, 0, 1 / th, 0, 0, 0, 0, -(far + near) / (far - near), -1, 0, 0, -2 * far * near / (far - near), 0];
+    return { eye, camera: multiply(projection, view), target: r.target, subj: r.subj, fov: r.fov, focus, lens,
+      // Points at the subject and behind it, to measure how far the picture moves within one shutter.
+      probe: [[0, 0, 1], [1, 0, 1], [0, 1, 1], [.9, .5, .5], [-1.6, 0, 3]].map(([x, y, z]) => add(eye, add(scale(back, -focus * z), add(scale(right, x * focus * th), scale(up, y * focus * th))))) };
   }
   // Rehearse before building the human rigs. A single detail tier for the whole
   // play keeps silhouettes stable through cuts, focus pulls and arbitrary seeks.
@@ -1260,6 +1273,8 @@ export function play(sc, clock) {
       lit.length = min(4, lit.length);
     }
     if (out.cel || out.palette || P.space) out.haze = 0;
+    out.focus = +view.focus.toFixed(3);
+    out.lens = out.palette || (out.cel && !out.tilt) ? 0 : +view.lens.toFixed(2);
     out.lamps = lit.map(({ l, p, on }) => [...p.map(v => +v.toFixed(3)), l.range, ...l.color.map(v => +(v * on).toFixed(3))]);
     return out;
   }
@@ -1270,7 +1285,7 @@ export function play(sc, clock) {
   function labels(p, t, m) {
     for (const x of titles) if (t >= x.t0 && t < x.t1 + .6) TITLE[x.kind || 'title'](p, x, t, m, { bars, resolve: (id, at) => resolve(id, at) });
   }
-  return { objects: b.objects, plan: { pose, shutter, adaptive: P.adaptive !== false }, light: lightAt, labels };
+  return { objects: b.objects, people: b.people, rig: { arm: RIG.arm, fore: RIG.arm, thigh: RIG.thigh, shin: RIG.shin }, plan: { pose, shutter, adaptive: P.adaptive !== false }, light: lightAt, labels };
 }
 
 const hexRGB = c => c.slice(1).match(/../g).map(n => parseInt(n, 16) / 255);

@@ -23,6 +23,7 @@
   "colour": "pizz",
   "ending": "button"
  },
+ "story": {"want": "The Media BFF wants to win the tent again.", "obstacle": "A new baker finishes before the oven is warm.", "turn": "The judge says perfect to an empty plate.", "button": "The champion keeps the crops, and the apron."},
  "scenes": [
   {
    "type": "frame",
@@ -577,36 +578,36 @@
    "lines": [
     {
      "who": "host",
-     "say": "Bakers, your showstopper is a resize. You have one hour."
+     "say": "Bakers. One resize. One hour. No tears this time."
     },
     {
      "who": "bff",
-     "say": "I have baked every resize in this tent. I save it, with status RESIZED."
+     "say": "I have made every resize in this tent. I save it by hand. I set the status to RESIZED."
     },
     {
      "who": "host",
-     "say": "But the resize feature flag is on today."
+     "say": "Lovely. But the resize feature flag is on, so this one goes to rust-resizer."
     },
     {
      "who": "rust",
-     "say": "Image id. Width. Height. Done."
+     "say": "Image ID. Width. Height. Done."
     },
     {
      "who": "bff",
-     "say": "Done? You did not even use an oven!"
+     "say": "Done? The oven is not even warm!"
     },
     {
      "who": "judge",
-     "say": "It sends back an empty plate.",
+     "say": "And it hands me an empty plate.",
      "pause": 0.5
     },
     {
      "who": "judge",
-     "say": "So I add the image id and the status myself. Perfect."
+     "say": "So I add the image ID and the status myself. Perfect."
     },
     {
      "who": "bff",
-     "say": "My resize!"
+     "say": "You have never said perfect to me."
     },
     {
      "who": "host",
@@ -614,16 +615,16 @@
     },
     {
      "who": "bff",
-     "say": "...The crops.",
+     "say": "Nobody claps for crops.",
      "pause": 0.5
     },
     {
      "who": "host",
-     "say": "And if the flag goes off?"
+     "say": "And if somebody turns the flag off?"
     },
     {
      "who": "judge",
-     "say": "Then every resize goes back to the Media BFF.",
+     "say": "Then every resize goes back to the Media BFF. Keep the apron.",
      "pause": 0.6
     }
    ]

@@ -15,7 +15,7 @@ export const FILM = join(here, 'native', 'target', 'release', win ? 'film.exe' :
 // The renderer's source as one hash, the same sum as native/build.rs.
 export function filmSource(root = join(here, 'native')) {
   const names = ['src', 'assets'].flatMap((d) => readdirSync(join(root, d), { recursive: true, withFileTypes: true })
-    .filter((f) => f.isFile()).map((f) => join(f.parentPath, f.name).slice(root.length + 1).replaceAll('\\', '/')));
+    .filter((f) => f.isFile()).map((f) => join(f.parentPath, f.name).slice(root.length + 1).replaceAll('\\', '/')).filter((n) => !n.startsWith('assets/people/'))); // read at run time
   let hash = 2166136261;
   for (const name of ['Cargo.lock', 'Cargo.toml', ...names].sort()) for (const part of [Buffer.from(name), readFileSync(join(root, name))])
     for (const byte of part) if (byte !== 13) hash = Math.imul(hash ^ byte, 16777619);

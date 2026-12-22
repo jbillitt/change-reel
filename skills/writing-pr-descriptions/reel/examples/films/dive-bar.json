@@ -21,6 +21,7 @@
     "colour": "harp",
     "ending": "ring"
   },
+  "story": {"want": "The old regular wants his spot at the bar.", "obstacle": "The new one has the flag, and few words.", "turn": "The new one sends back nothing at all.", "button": "Same again?"},
   "scenes": [
     {
       "type": "frame",
@@ -386,19 +387,19 @@
       "lines": [
         {
           "who": "bff",
-          "say": "So. You do resizes now."
+          "say": "That is my spot."
         },
         {
           "who": "rust",
-          "say": "When the resize feature flag is on. Yes."
+          "say": "While the resize feature flag is on, it is mine. Yes."
         },
         {
           "who": "bff",
-          "say": "I used to do resizes. I saved the status every time. RESIZED."
+          "say": "Every resize came through me. I saved it. I set the status. RESIZED. Every time."
         },
         {
           "who": "rust",
-          "say": "I get the image ID, the width and the height."
+          "say": "I get the image ID, the width and the height. I do the work. I go home."
         },
         {
           "who": "barman",
@@ -407,16 +408,16 @@
         },
         {
           "who": "rust",
-          "say": "Nothing. The saga writes the ID and the status itself."
+          "say": "Nothing. The saga writes the image ID and the status."
         },
         {
           "who": "bff",
-          "say": "I still do the crops.",
+          "say": "Not a talker. Well, I still do the crops.",
           "pause": 0.7
         },
         {
           "who": "barman",
-          "say": "And if the flag goes off, you get the resizes back."
+          "say": "And if the flag goes off, you get the resizes back. Same again?"
         }
       ]
     },

@@ -13,6 +13,7 @@
  "music": {
   "style": "techno"
  },
+ "story": {"want": "Mission control wants a clean launch.", "obstacle": "Checkout stops after liftoff.", "turn": "The rocket flies backwards, but the database does not.", "button": "Nobody mention this at lunch."},
  "scenes": [
   {
    "type": "frame",

@@ -73,11 +73,25 @@ export function critique(spec, variant) {
       run = i && l.who && l.who === all[i - 1].who ? run + 1 : 1;
       if (run === 4 && !audience) notes.push(`${where(x)}: "${l.who}" has four lines in a row. Let somebody interrupt, ask or object.`);
     });
+    if (talkers.length > 1 && lines.length >= 5) {
+      // People do not take turns to answer a form: somebody dodges, objects or changes the subject.
+      const all = s.lines, text = l => (l.say || l.text || '').trim();
+      const asked = all.filter((l, j) => /^(and |so |then )?(what|who|how|where|when|why|which|does|do|is|are)\b.*\?$/i.test(text(l)) && all[j + 1]?.who && all[j + 1].who !== l.who).length;
+      if (asked >= 3 && asked * 3 >= lines.length)
+        notes.push(`${where(x)}: ${asked} plain questions, each answered in turn. That is an interview, not a scene. Turn some into a wrong guess, an objection or a boast that the other one corrects.`);
+      const long = lines.map(l => words(text(l)));
+      if (Math.min(...long) > 4 || Math.max(...long) < 7)
+        notes.push(`${where(x)}: every line is about the same length. Set a short line (four words or fewer) against a long one; the joke or the turn usually sits on the short one.`);
+    }
     for (const g of groups.values()) if (!of(g.id).length && g.count > 3)
       notes.push(`${where(x)}: the crowd "${g.id}" stands still. March it, scatter it, or make it react.`);
   }
 
   if (!plays.length) return notes;
+  // Drama is somebody who wants something and is stopped. Written down first, or the lines only recite the diff.
+  const spoken = plays.reduce((n, x) => n + (x.s.lines || []).filter(l => l.who).length, 0), missing = ['want', 'obstacle', 'turn', 'button'].filter(k => !spec.story?.[k]);
+  if (spoken >= 4 && missing.length)
+    notes.push(`The spec has no "story" ${missing.join(', ')}. Before the lines, write "story": { "want", "obstacle", "turn", "button" }, one sentence each: what the lead wants, who or what stops them, what changes, and the last laugh or look.`);
   // A narrator is a voice; the reel still needs two of them, and somebody on screen who talks.
   const narrators = spec.scenes.filter(s => (s.lines || []).some(l => !l.who)).map(s => s.voice || spec.voice).filter(Boolean);
   const voices = new Set([...[...speakers.values()].map(v => v.voice), ...narrators].filter(Boolean));

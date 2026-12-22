@@ -26,7 +26,7 @@ For native-only work run `cargo build --release --locked --bin film` and `cargo 
 ## Directing a scene
 
 - The picker suggests shot sequences, not finished scripts. Keep the visual metaphor faithful to the diff. `dispatch.json` shows a queue from parcel height, then overhead as nine jobs split into three lanes, then the workers and a close reaction. Keep counts and screen direction legible without narration.
-- Keep actor IDs, performer and overrides the same across scenes. `native-cast.mjs`, `portrait.mjs` and `costumes.mjs` govern appearance; the reel seed picks variations. The closest shot sets an actor's detail for that play; use `hero` or `extra` only when needed.
+- Keep actor IDs, performer and overrides the same across scenes. `people.mjs` casts and dresses people, `robots.mjs` and `animals.mjs` build the rest, and the reel seed picks variations.
 - `native-play.mjs` resolves shared marks and expands formations at scene set-up. Unplaced individuals in an ensemble turn on automatic blocking. Explicit positions and locked cameras win. Use `blocking: "manual"` for older staging.
 - Check the start, midpoint and end of every regroup. Slots follow input order, not shortest paths. Yaw rotates positions, not faces. Rehearsal warnings sample faces and footprints, not hands, walls or swept paths. Silent previews estimate word times; repeat with voices before delivery.
 - Brows respond to `sceptical` and `startled`, not to speech or blinking. In `dispatch.json`, the last line has a single asymmetric lift on "fourth".
@@ -42,7 +42,12 @@ For native-only work run `cargo build --release --locked --bin film` and `cargo 
 - Light shafts (`haze`, per mood) take ten shadow taps in the half-size occlusion pass. A soft lamp by the lens (`fill`) keeps faces readable. Both are off for cel and palette looks and in space.
 - Eyelines skip listeners further than `earshot` (12 m) from the speaker's mark. It uses marks, not live positions, because a speaker may not be compiled yet.
 - Scene API 3 adds ambient occlusion (`occlusion`, default 0.8 for plays, 0 for raw worlds): a half-size depth prepass and a twelve-tap pass, once a frame. It is screen-space: surfaces outside the frame cast none, and glass is not in the prepass.
-- Scene API 2 generates shared hands, sleeves, trousers and pelts in `native/src/anatomy.rs`. Joint angles drive the same dual quaternion deformation in the colour and shadow passes. Hand contact, seated compression and fur fins are local approximations, not a collision solver.
+- People are CC0 MakeHuman bodies, baked by `tools/bake_people.py` into `native/assets/people` (about 14 MB, committed). `people.mjs` picks the person, clothes and hair, and gives the rig; `people.rs` and `skin.wgsl` pose them on the GPU. The bake refuses a file whose own header is not CC0, and drops the skin under clothes. People and humanoid robots share one skeleton (`RIG`).
+- A garment has numbered colour regions (lapel, shirt, tie, buttons). A colour list shorter than its regions repeats the last colour, so name every region.
+- Surface finishes: 1 weave, 2 stone, 6 fur, 7 crowd skin, 12 skin, 13 eye, 14 garment, 15 hair, 16 teeth, 20 and up ground (grass, sand, asphalt, plaster, concrete, boards, carpet, tiles). Ground patterns are in world metres.
+- A bump map can tip a normal past the edge of sight, and rough surfaces must not mirror the sun's disc: `seen_from` and `sky_seen` in `lit.wgsl` stop both. Without them, cloth and noses get white specks.
+- Depth of field is one pass after the scene (`defocus`), so it costs no shutter samples. A quiet shot drops to two samples when nothing moves a third of a pixel.
+- `solids.mjs` has the shapes to build with: `shell` (rounded forms), `loft` (limbs, bodies, handles) and `crag` (rock). `scenery.mjs` has trees, rocks, mountains, houses and cars. Prefer these to boxes for anything the camera gets near.
 
 ## Performance
 
@@ -58,7 +63,8 @@ For native-only work run `cargo build --release --locked --bin film` and `cargo 
 - `pick-scenario.mjs` builds each pitch outwards from its event using `EVENT_STAGING`, `FRAMING_RULES` and `LOOK_RULES` in `scenarios.mjs`; add an event, composition or look there and give it a row. It also deals a `music` cue (style, emotion arc, lead and arrangement) from `MUSIC_RULES`.
 - The build logs every dealt axis to `~/.cache/pr-reel/history.json`; set `REEL_NO_HISTORY=1` for test and timing renders.
 - `music_procedural.py --arc` takes the story's energy and emotion per scene from `build-reel.mjs`, and `--speech` the narration spans. Without them a bed plays its seeded song form, as before.
-- `tunes.py` is the songbook: hand-written hooks and verses with their own chords, two or three a style (none for techno). About three seeds in four play one; `--tune NAME` or `--tune none` picks. Add a tune there and `test_music.py` checks it against its chords.
+- `tunes.py` is the songbook: hand-written hooks and verses with their own chords, two or three a style (none for techno). No reel plays one as written. About three seeds in four get a new tune (`compose`): the rhythm comes from one song in the style, the shape of the line from any song, the chords from another, snapped to chord tones, and the easiest to hum of sixteen drafts wins. The rest use the phrase generator. `--tune NAME` plays a song as written, `--tune none` forces the generator. `test_music.py` checks that seeds do not repeat a hook or copy the book.
+- `critique.mjs` reads the script as well as the staging: `story` (want, obstacle, turn, button), interviews, and lines of one length.
 - The skill trials in `../evals/evals.json` cover dialogue and creature direction; grade the play and the review instructions separately from visual quality.
 
 

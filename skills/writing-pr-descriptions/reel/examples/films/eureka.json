@@ -21,6 +21,12 @@
     "colour": "glock",
     "ending": "stinger"
   },
+  "story": {
+    "want": "The scientist wants somebody to share the triumph.",
+    "obstacle": "Her colleague wants to sleep.",
+    "turn": "The great result is nothing.",
+    "button": "Go to bed."
+  },
   "scenes": [
     {
       "type": "frame",
@@ -234,10 +240,11 @@
               "size": "medium",
               "lens": 50,
               "from": [
-                0.4,
+                0.2,
                 1.6,
-                3.2
-              ]
+                4
+              ],
+              "move": "pan"
             },
             {
               "at": {
@@ -268,7 +275,8 @@
                 1.6,
                 1.2
               ],
-              "zoom": 0.35, "move": "snap-zoom"
+              "zoom": 0.35,
+              "move": "snap-zoom"
             },
             {
               "at": {
@@ -319,36 +327,36 @@
       "lines": [
         {
           "who": "sci",
-          "say": "It works! The resize went to rust-resizer!"
+          "say": "It works! Wake up! The resize went to rust-resizer!"
         },
         {
           "who": "col",
-          "say": "Because the resize feature flag is on."
+          "say": "It is three in the morning. You turned the resize feature flag on."
         },
         {
           "who": "sci",
-          "say": "It needed only the image ID, the width and the height!"
+          "say": "Three inputs! The image ID, the width and the height!"
         },
         {
           "who": "col",
-          "say": "And what did it send back?"
+          "say": "And the output?"
         },
         {
           "who": "sci",
-          "say": "Nothing! Nothing at all!"
+          "say": "Nothing!"
         },
         {
           "who": "col",
-          "say": "So who wrote the status?",
+          "say": "You woke me up for nothing.",
           "pause": 0.5
         },
         {
           "who": "sci",
-          "say": "The saga did. The ID and RESIZED. By itself!"
+          "say": "A beautiful, empty nothing! The saga writes the image ID and the status by itself!"
         },
         {
           "who": "col",
-          "say": "And the crops still go to the Media BFF.",
+          "say": "The crops still go to the Media BFF. Turn the flag off, and the resizes do too. Go to bed.",
           "pause": 0.4
         }
       ]

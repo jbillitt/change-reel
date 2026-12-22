@@ -21,6 +21,7 @@
     "colour": "horn",
     "ending": "button"
   },
+  "story": {"want": "The golfer wants his old club.", "obstacle": "The caddie will not hand it over.", "turn": "The new club sinks it.", "button": "The caddie is not impressed."},
   "scenes": [
     {
       "type": "frame",
@@ -417,36 +418,36 @@
       "lines": [
         {
           "who": "golfer",
-          "say": "Right. Resize shot. Pass me the Media BFF, please."
+          "say": "Resize shot, into the wind. Give me the Media BFF."
         },
         {
           "who": "caddie",
-          "say": "The resize feature flag is on. Use rust-resizer."
+          "say": "You want rust-resizer. The resize feature flag is on."
         },
         {
           "who": "golfer",
-          "say": "Fine. What does it need?"
+          "say": "I have played the Media BFF for years. What does this thing even need?"
         },
         {
           "who": "caddie",
-          "say": "The image ID, the width and the height. Nothing else."
+          "say": "The image ID, the width and the height."
         },
         {
           "who": "golfer",
-          "say": "And what does it send back?"
+          "say": "And what comes back?"
         },
         {
           "who": "caddie",
-          "say": "Nothing.",
+          "say": "Nothing. The saga marks the card. Image ID, and status.",
           "pause": 1.9
         },
         {
           "who": "golfer",
-          "say": "Then the saga writes the ID and the status itself. RESIZED!"
+          "say": "RESIZED! Did you see that?"
         },
         {
           "who": "caddie",
-          "say": "Crops still go to the Media BFF.",
+          "say": "I saw it. Crops still go to the Media BFF. Turn the flag off, and resizes do too.",
           "pause": 0.4
         }
       ]

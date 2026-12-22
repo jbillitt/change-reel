@@ -26,6 +26,10 @@ Mistakes that real reels made. Read this before you write a frame, and add to it
 - **The frame is a blank wall of one colour on the `rooftop`.** The set is a house, and a ground-level `at` such as `[1, 0]` is inside it. Leave `at` out or use a mark (`centre`, `left`, `right`, `up-left`, `up-right`), which stand on the near slope. For another spot give a height: the slope is `5.2 + 0.71 * (3.5 - |z|)` plus the tiles, so `[-1.2, 6.15, 2.3]` stands on it and a lower value sinks the feet in.
 - **A crowd of props lands on the floor beside the furniture.** `layout` lays out at ground level. Place each prop on a surface with an `[x, y, z]` `at`.
 
+- **White specks on cloth or a nose.** A rough surface mirrored the sun. See the finishes note in `HANDOFF.md`.
+- **Buttons, cuffs or a tie in the wrong colour.** The garment's colour list was shorter than its regions, so the last colour ran on. Name every region in `people.mjs`.
+- **A prop detail is missing.** It is inside the thing behind it. The necks of the bar's bottles were buried in the back panel.
+
 ## Layout
 
 - **Text sits under the captions.** Captions are drawn in the bottom 165 pixels. Keep content above them, or set `"captions": false` on the scene.

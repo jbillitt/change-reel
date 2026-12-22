@@ -10,6 +10,7 @@ import { CACHE, CB_PY, LOCKDOWN, PHONON_REFS, SOUNDFONT, VENV_PY, hasNaturalVoic
 import { prepare, render } from './native-film.mjs';
 import { critique } from './critique.mjs';
 import { VARIANTS } from './variants.mjs';
+import { TAG, credit } from './credit.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const args = process.argv.slice(2);
@@ -337,6 +338,10 @@ async function main() {
   }
 
   prepare();
+  // Wall-clock seconds each stage took, for the credit under the video.
+  const began = performance.now(), took = {};
+  const timed = (stage, from) => { took[stage] = (took[stage] || 0) + (performance.now() - from) / 1000; };
+  let spokenBy = null, reused = 0;
   const env = { ...process.env, ...LOCKDOWN };
   // Hosted services must never see PR content: drop any keys that would switch them on.
   for (const k of ['GEMINI_API_KEY', 'GOOGLE_API_KEY', 'HEYGEN_API_KEY', 'HYPERFRAMES_API_KEY', 'ELEVENLABS_API_KEY', 'OPENAI_API_KEY']) delete env[k];
@@ -366,6 +371,8 @@ async function main() {
       const engine = pickEngine(process.env.REEL_TTS, { phonon: hasPhononVoices(), chatterbox: hasNaturalVoices(), refsReady: !missing.length });
       if (!process.env.REEL_TTS && engine !== 'phonon') console.warn(`reel: the Phonon voices are not set up, so this build uses ${engine}. Run: node setup.mjs`);
       writeFileSync(join(proj, 'tts.json'), JSON.stringify(jobs));
+      const from = performance.now();
+      spokenBy = engine;
       if (engine === 'http') await speakHttp(jobs);
       else {
         if (engine === 'chatterbox' && missing.length) {
@@ -376,7 +383,9 @@ async function main() {
         const said = engine === 'phonon' ? run(VENV_PY, [join(here, 'tts_phonon.py'), 'tts.json'], proj)
           : run(CB_PY, [join(here, 'tts_chatterbox.py'), 'tts.json'], proj);
         for (const l of said.split('\n')) if (l.includes('closest of')) console.warn('reel: check pronunciation: (closest' + l.split('(closest')[1]);
+        reused = said.split('\n').filter((l) => l.includes('cached verified take')).length;
       }
+      timed('voice', from);
     }
     // The cold open (hook) runs before the first scene, unless the reel opens on a frame of its own.
     const OPEN = spec.coldOpen === false ? 0 : 1.7;
@@ -432,6 +441,7 @@ async function main() {
 
     const musicSeed = String(spec.music?.seed ?? spec.seed ?? spec.pr ?? spec.title);
     if (!silent && spec.music) {
+      const from = performance.now();
       const dir = join(CACHE, 'music');
       mkdirSync(dir, { recursive: true });
       if (typeof spec.music === 'object') {
@@ -455,6 +465,7 @@ async function main() {
         musicIn = join(dir, createHash('sha1').update(spec.music + ':' + secs).digest('hex').slice(0, 12) + '.wav');
         if (!existsSync(musicIn)) run(VENV_PY, [join(here, 'music.py'), spec.music, String(secs), musicIn], dir);
       }
+      timed('music', from);
     }
 
     if (musicIn) {
@@ -520,8 +531,15 @@ async function main() {
     // Finished stems, all from t = 0: the renderer only sums and limits them.
     let stems = [voiceWav && { src: voiceWav }, kept.length && { src: 'audio/sfx.wav' }, musicIn && { src: 'audio/music.wav', volume: 0.3 }].filter(Boolean);
     if (stems.length && !snapAt) stems = [{ src: masterMix(stems, ffmpeg, proj, total) }];
+    const drawn = performance.now();
     await render({ spec, bed, look, proj, out: resolve(outPath), total, clips: stems, snapAt, run, env });
+    timed('picture', drawn); timed('all', began);
     console.log(`reel: ${total}s, ${n} lines, look ${look} -> ${outPath}`);
+    if (!snapAt) {
+      const note = credit({ length: total, took, engine: spokenBy, lines: lines.length, reused, composed: typeof spec.music === 'object' });
+      writeFileSync(resolve(outPath) + '.credit.md', note + '\n');
+      console.log(`Put this under the video in the PR:\n${note}\nand end the description with:\n${TAG}`);
+    }
     // Log every dealt axis, so pick-scenario.mjs deals something else next time. Snapshots are drafts, not logged,
     // and REEL_NO_HISTORY=1 keeps test and timing renders out of the log.
     if (!snapAt && spec.scenario && !process.env.REEL_NO_HISTORY) {

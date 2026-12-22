@@ -107,3 +107,10 @@ test('a changed renderer source is a stale binary, whatever the line endings', a
   assert.equal(write('a\r\nb\r\n'), unix);
   assert.notEqual(write('a\nc\n'), unix);
 });
+
+test('the credit states measured times, what was reused and which local tools ran', async () => {
+  const { credit } = await import('./credit.mjs');
+  const line = credit({ length: 41.8, took: { all: 131, voice: 22.4, music: 9.6, picture: 74 }, engine: 'phonon', lines: 9, reused: 3, composed: true });
+  assert.equal(line, '<sub>42 s video, made in 2 min 11 s on one computer · picture 74 s (Rust, GPU) · voices 22 s (Phonon, 3 of 9 lines reused) · music 10 s (composed in code) · no cloud rendering or voice service</sub>');
+  assert.ok(!credit({ length: 10, took: { all: 5, picture: 4 } }).includes('voices'));
+});

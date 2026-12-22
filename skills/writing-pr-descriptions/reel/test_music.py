@@ -11,7 +11,7 @@ from unittest.mock import patch
 import numpy as np
 
 from music_analysis import measure
-from tunes import TUNES, pick_tune
+from tunes import TUNES, awkward, compose, pick_tune, strain
 
 
 def render(style, take, seconds=12.25, extra=(), tune=""):
@@ -26,10 +26,24 @@ def render(style, take, seconds=12.25, extra=(), tune=""):
 
 
 class MusicTest(unittest.TestCase):
-    def test_most_reels_play_a_written_tune_and_the_rest_do_not(self):
-        picks = [pick_tune("pop", i / 1000) for i in range(1000)]
-        self.assertAlmostEqual(sum(p is not None for p in picks) / 1000, 0.75, delta=0.01)
-        self.assertEqual({p[0] for p in picks if p}, {t[0] for t in TUNES["pop"]})
+    def test_every_seed_writes_its_own_tune_and_never_a_songbook_one(self):
+        minor, dorian = {"garage", "fighter", "powermetal", "deephouse"}, {"funk", "medieval"}
+        for style, book in TUNES.items():
+            scale = [0, 2, 3, 5, 7, 8 + (style in dorian), 10] if style in minor | dorian else [0, 2, 4, 5, 7, 9, 11]
+            tunes = [compose(style, str(i), scale) for i in range(120)]
+            hooks = {tuple(hook[1]) for hook, _ in tunes}
+            # Under 20 repeats in 120 means two reels in the same style share a hook less than once in 350.
+            self.assertGreater(len(hooks), 100, style)
+            self.assertFalse(hooks & {tuple(strain(t[1])[1]) for t in book}, style)
+            self.assertEqual(tunes[7], compose(style, "7", scale))
+            # As easy to hum as the hand-written ones.
+            typical = sorted(awkward(hook[1], 7) for hook, _ in tunes)[60]
+            self.assertLess(typical, 1 + max(awkward(strain(t[1])[1], 7) for t in book), style)
+            for hook, verse in tunes:
+                for _, notes in (hook, verse):
+                    self.assertTrue(all(at + n <= 16 and -7 <= d <= 16 for _, at, n, d in notes), style)
+        self.assertIsNone(compose("techno", "1", [0]))
+        self.assertEqual(pick_tune("two sugars", "pop")[0], "Two Sugars")
 
     def test_these_tests_cover_every_style(self):
         score = render("pop", "warm")
@@ -133,7 +147,8 @@ def keeps_to_its_chords(case, score):
 
 def written_tune(case, style, name):
     score = render(style, "warm", 45, tune=name)
-    case.assertEqual(score["WRITTEN"][0], name)
+    _, hook, verse, *_ = pick_tune(name, style)
+    case.assertEqual(score["WRITTEN"], [strain(hook), strain(verse)])
     keeps_to_its_chords(case, score)
     notes = [m for *_, m, _ in score["melody"]]
     case.assertLess(max(notes) - min(notes), 34)

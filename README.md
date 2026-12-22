@@ -41,4 +41,4 @@ Version 2 draws reels without a browser. Frames written as HTML, scene scripts a
 
 ## Licence
 
-MIT. The design references in `references/hyperframes` are from [HyperFrames](https://github.com/heygen-com/hyperframes) (Apache-2.0). Set-up fetches the HyperFrames CLI, the Phonon voices (Apache-2.0) and the GeneralUser GS SoundFont (its licence is saved beside it); they are not bundled.
+MIT. The people in reels (bodies, skins, hair and clothes in `reel/native/assets/people`) are baked from [MakeHuman](https://github.com/makehumancommunity/makehuman) and its community asset packs, all CC0. The design references in `references/hyperframes` are from [HyperFrames](https://github.com/heygen-com/hyperframes) (Apache-2.0). Set-up fetches the HyperFrames CLI, the Phonon voices (Apache-2.0) and the GeneralUser GS SoundFont (its licence is saved beside it); they are not bundled.

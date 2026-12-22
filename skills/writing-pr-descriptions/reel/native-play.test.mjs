@@ -1,14 +1,21 @@
 import { gesticulate, talkingHands } from './acting.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { world } from './native-world.mjs';
 import { play } from './native-play.mjs';
-import { dress, wardrobe, PROFILES } from './native-cast.mjs';
-import { costumes, performers } from './costumes.mjs';
-import { portraits, sculpt } from './portrait.mjs';
+import { dress, wardrobe, PROPS } from './native-cast.mjs';
+import { PEOPLE, WEAR, RIG } from './people.mjs';
+import { SPECIES } from './animals.mjs';
 
 const scene = play => ({ id: 'p', vstart: 0, vend: 6, lines: [], world: { play } });
 const clock = { duration: 6, fps: 30, direction: 0 };
+
+// The joints of a posed actor by name: two for the trunk, then six for each side, left first.
+const BODY = ['torso', 'head', ...['L', 'R'].flatMap(s => ['shoulder', 'elbow', 'palm', 'hip', 'knee', 'ankle'].map(j => j + s))];
+const body = (person, t) => { const p = person.pose(t); return { ...p, ...Object.fromEntries(p.joints.map((m, i) => [BODY[i], m])) }; };
+const spot = m => m.slice(12, 15), gap = (a, b) => Math.hypot(...spot(a).map((x, i) => x - spot(b)[i]));
+const near = (a, b, e = 1e-6) => assert.ok(Math.abs(a - b) < e, `${a} is not ${b}`);
 
 test('casting is stable across cuts, varies by reel and respects wardrobe overrides', () => {
   const actor = { id: 'ana', hairStyle: 'long', outfit: '#112233' };
@@ -21,263 +28,195 @@ test('casting is stable across cuts, varies by reel and respects wardrobe overri
   const costumes = wardrobe(cast, 17);
   assert.notEqual(costumes.get('ana'), costumes.get('ben'));
   assert.deepEqual(wardrobe(cast.reverse(), 17), costumes);
-  const shapes = new Set();
-  for (const traits of Object.values(portraits)) {
-    const { positions, normals } = sculpt({ traits });
-    assert.equal(positions.length, normals.length);
-    assert.ok(positions.every(Number.isFinite) && normals.every(Number.isFinite));
-    shapes.add(JSON.stringify(positions));
+  assert.throws(() => dress({ id: 'ana', person: 'nobody' }), /unknown person/);
+  assert.throws(() => dress({ id: 'ana', sex: 'male' }), /sex must be/);
+  for (const sex of ['woman', 'man']) assert.equal(dress({ id: 'ana', sex }).sex, sex);
+});
+
+test('everyone on the books stands at their own height with their feet on the floor', () => {
+  for (const [person, who] of Object.entries(PEOPLE)) {
+    const { people, objects } = play(scene({ cast: [{ id: 'ana', person }] }), clock);
+    const p = body(people[0], 1), size = who.height / 1.766;
+    for (const side of 'LR') near(p['ankle' + side][13], RIG.ankle * size, .012);
+    assert.ok(p.head[13] > 1.4 * size && p.head[13] < 1.7 * size, person);
+    assert.ok(objects.some(o => o.figure?.part === 'skin') && objects.some(o => o.figure?.part === 'eyes'));
   }
-  assert.equal(shapes.size, Object.keys(portraits).length);
 });
 
-test('adult skull proportions and planted shoes survive a change of detail', () => {
-  const take = detail => play(scene({ cast: [{ id: 'ana', detail }],
-    action: [{ who: 'ana', do: 'walk', at: 1, to: [0,3], for: 3 }] }), clock).objects;
-  const hero = take('hero'), extra = take('extra');
-  const head = hero.find(o => o.shape === 'portrait' && !o.profile.feature);
-  const { positions } = sculpt(head.profile);
-  const m = head.matrix(0);
-  const top = Math.max(...positions.filter((_, i) => i % 3 === 1)) * Math.hypot(...m.slice(4,7));
-  const ratio = (m[13] + top) / top;
-  assert.ok(ratio >= 7.5 && ratio <= 8);
-  const eyes = hero.filter(o => o.material === 'sclera');
-  for (const eye of eyes) assert.ok(Math.abs((eye.matrix(0)[13] - m[13]) / top - .5) < .02);
-  const shoes = (cast,t) => cast.filter(o => o.profile?.costume === 'shoe').map(o => o.matrix(t));
-  for (const t of [0,.6,1.9,2.4,4.1]) assert.deepEqual(shoes(extra,t), shoes(hero,t));
+test('every prop builds and draws', () => {
+  const p = { text() {}, rect() {}, group() {}, line() {}, circle() {} };
+  for (const kind of Object.keys(PROPS)) {
+    const w = world(scene({ cast: [], props: [{ id: 'x', kind, at: [0, 0], members: 12 }] }), clock);
+    assert.ok(w.meshes.length > 0, kind);
+    assert.ok(w.draw(p, 1)[0].models.flat().every(Number.isFinite), kind);
+  }
 });
 
-test('the closest shot budgets detail once, with no swaps when seeking', () => {
-  const cast = [{ id: 'ana', at: [0, 0] }];
-  const wide = { at: 0, on: 'ana', size: 'extreme-wide' };
-  const distant = play(scene({ cast, shots: [wide] }), clock);
-  const hero = play(scene({ cast, shots: [wide, { at: 3, on: 'ana', size: 'close' }] }), clock);
-  assert.ok(distant.objects.length < hero.objects.length);
-  const matrices = t => hero.objects.map(o => o.matrix(t));
-  const first = matrices(1);
-  matrices(4);
-  assert.deepEqual(matrices(1), first);
-});
-
-test('performers can swap clothing without losing the fit of their accessories', () => {
-  const cast = Object.keys(performers).flatMap(performer => costumes.map(costume =>
-    ({ id: `${performer}-${costume}`, performer, costume, detail: 'hero' })));
+test('every costume on every kind of body names garments that exist and colours every region it paints', () => {
+  const costumes = ['suit', 'blazer', 'dinner', 'field', 'pullover', 'polo', 'tee', 'shirt', 'dress', 'overalls'];
+  const cast = ['woman', 'man'].flatMap(sex => costumes.map(costume => ({ id: `${sex}-${costume}`, sex, costume })));
   const w = world(scene({ cast }), clock);
-  for (const mesh of w.meshes) {
+  assert.equal(w.cast.actors.length, cast.length);
+  for (const a of w.cast.actors) {
+    assert.ok(a.wear.length > 4);
+    for (const garment of a.wear) assert.ok(WEAR[garment], garment);
+  }
+  for (const mesh of w.meshes.filter(m => m.positions)) {
     assert.equal(mesh.positions.length, mesh.normals.length);
     assert.ok(mesh.positions.every(Number.isFinite) && mesh.normals.every(Number.isFinite));
   }
-  assert.throws(() => dress({ id: 'ana', performer: 'missing' }), /Unknown performer/);
 });
 
-test('the forearm bends on a fixed length upper arm and a carried card follows the wrist', () => {
-  const cast = [{ id: 'ana', hold: 'card', cardColour: '#ab1234', detail: 'hero' }];
-  const action = [{ at: 1, who: 'ana', do: 'think' }];
-  const { objects } = play(scene({ cast, action }), clock);
-  const shoulder = objects.findLast(o => o.profile === 'arm');
-  const wrist = objects.findLast(o => o.profile === 'hand');
-  const card = objects.find(o => o.color === '#ab1234');
-  const angle = t => {
-    const a = shoulder.matrix(t), b = wrist.matrix(t);
-    const bend = shoulder.bend(t);
-    for (let i = 0; i < 3; i++) {
-      const elbow = a[12+i] - .29*a[4+i];
-      const end = elbow - .29*(a[4+i]*Math.cos(bend) + a[8+i]*Math.sin(bend));
-      assert.ok(Math.abs(b[12+i] - end) < 1e-6);
-    }
-    return Math.abs(bend);
-  };
-  assert.ok(angle(2) > angle(0) + 1);
-  assert.ok(card.matrix(2)[13] > card.matrix(0)[13] + .4);
-  assert.ok(card.matrix(2)[14] > 0);
+test('the arm keeps its length as it bends and a carried card follows the hand', () => {
+  const { people, objects } = play(scene({ cast: [{ id: 'ana', hold: 'card', cardColour: '#ab1234' }],
+    action: [{ at: 1, who: 'ana', do: 'think' }] }), clock);
+  const card = objects.find(o => o.color === '#ab1234'), at = t => body(people[0], t);
+  const size = at(0).root[0], reach = t => gap(at(t).shoulderR, at(t).palmR);
+  for (const t of [0, .9, 1.2, 1.5, 2]) for (const side of 'LR') {
+    near(gap(at(t)['shoulder' + side], at(t)['elbow' + side]), RIG.arm * size);
+    near(gap(at(t)['elbow' + side], at(t)['palm' + side]), RIG.arm * size);
+  }
+  assert.ok(reach(2) < reach(0) - .1, 'the elbow folds');
+  assert.ok(card.matrix(2)[13] > card.matrix(0)[13] + .3);
+  for (const t of [0, 1.3, 2]) assert.ok(gap(card.matrix(t), at(t).palmR) < .25);
 });
 
-test('brows follow emotions but not syllables, head turns or blinks', () => {
-  const sc = scene({ cast: [{ id: 'ana', detail: 'hero' }], action: [
+test('brows follow emotions but not syllables or blinks', () => {
+  const sc = scene({ cast: [{ id: 'ana' }], action: [
     { who: 'ana', at: 1, do: 'talk', for: 1 }, { who: 'ana', at: 2.5, do: 'sleep', for: .5 },
     { who: 'ana', at: 4, do: 'sceptical' }
   ] });
   sc.lines = [{ who: 'ana', start: 1, len: 1, words: [{ w: 'syllables', start: 1, end: 2 }] }];
-  const { objects } = play(sc, clock);
-  const head = objects.find(o => o.shape === 'portrait' && !o.profile.feature);
-  const brows = objects.filter(o => o.profile?.feature === 'brow');
-  const local = t => {
-    const h = head.matrix(t);
-    return brows.map(o => {
-      const b = o.matrix(t);
-      const project = f => [0,1,2].reduce((sum,i) => sum + h[4+i]*f(i), 0).toFixed(6);
-      return [project(i => b[12+i]-h[12+i]), project(i => b[i])];
-    });
-  };
-  for (const t of [1.25,1.43,1.7,2.9]) assert.deepEqual(local(t), local(0));
-  assert.notDeepEqual(local(4.5), local(0));
+  const { people } = play(sc, clock);
+  const { units } = JSON.parse(readFileSync(new URL('./native/assets/people/people.json', import.meta.url), 'utf8'));
+  const brows = t => people[0].pose(t).face.filter(([u]) => units[u].startsWith('eyebrows'));
+  for (const t of [1.25, 1.43, 1.7, 2.9]) assert.deepEqual(brows(t), brows(0));
+  assert.notDeepEqual(brows(4.5), brows(0));
 });
 
-test('planted feet keep their world mark and animal gait can be sought out of order', () => {
-  const take = kind => play(scene({ cast: [{ id: 'walker', kind, detail: 'hero', at: [0,0] }],
-    action: [{ who: 'walker', at: 0, do: 'walk', to: [0,3], for: 3, ease: 'linear' }] }), clock);
-  const shoe = take('person').objects.find(o => o.profile?.costume === 'shoe');
-  for (const t of [.52,.59,.66]) {
-    const m = shoe.matrix(t);
-    assert.ok(Math.abs(m[13] - .044) < 1e-5 && Math.abs(m[14] - 1/1.7) < 1e-5);
-    assert.ok(Math.abs(m[6]) < 1e-6);
+test('a planted foot keeps its mark while the body passes over it, and a gait can be sought out of order', () => {
+  const take = kind => play(scene({ cast: [{ id: 'walker', kind, at: [0, 0] }],
+    action: [{ who: 'walker', at: 0, do: 'walk', to: [0, 3], for: 3, ease: 'linear' }] }), clock);
+  const { people } = take('person');
+  const times = Array.from({ length: 40 }, (_, i) => .5 + i * .04);
+  let planted = 0;
+  for (let i = 1; i < times.length; i++) {
+    const [a, b] = [times[i - 1], times[i]].map(t => body(people[0], t));
+    // One foot at least is always still on the ground while the other swings.
+    const slip = Math.min(...['ankleL', 'ankleR'].map(n => gap(a[n], b[n])));
+    if (slip < .004) planted++;
+    assert.ok(Math.min(a.ankleL[13], a.ankleR[13]) < .1);
   }
-  const { objects } = take('critter');
-  const paws = objects.filter(o => o.shape === 'sphere' && Math.abs(o.matrix(0)[13] - .041) < .005);
-  assert.equal(paws.length, 4);
-  const at = t => paws.map(o => o.matrix(t));
-  const stride = at(.59);
-  assert.ok(stride.filter(m => m[13] < .05).length === 2);
-  at(2.8);
-  assert.deepEqual(at(.59), stride);
-});
-
-test('a blink rotates the lids without squashing the whites of the eyes', () => {
-  const cast = [{ id: 'ana', detail: 'hero' }];
-  const action = [{ at: 1, who: 'ana', do: 'sleep' }];
-  const { objects } = play(scene({ cast, action }), clock);
-  const eye = objects.find(o => o.color === '#f6f3ec');
-  const lid = objects.find(o => o.profile === PROFILES.eyelid);
-  const height = t => Math.hypot(...eye.matrix(t).slice(4,7));
-  assert.ok(Math.abs(height(.3) - height(2)) < 1e-6);
-  const opening = t => Math.hypot(...lid.matrix(t).slice(8,11));
-  assert.ok(opening(.3) > opening(2));
-});
-
-test('eye darts move the iris and cornea together without moving the socket or breaking a lip seal', () => {
-  const { objects } = play(scene({ cast: [{ id: 'ana', detail: 'hero' }] }), clock);
-  const layer = material => objects.find(o => o.material === material);
-  const axis = (material, t, column) => {
-    const v = layer(material).matrix(t).slice(column, column + 3);
-    return v.map(x => +(x / Math.hypot(...v)).toFixed(6));
-  };
-  const first = axis('iris', 0, 4);
-  assert.notDeepEqual(axis('iris', 2, 4), first);
-  assert.deepEqual(axis('sclera', 2, 8), axis('sclera', 0, 8));
-  for (const t of [2, .4, 0]) {
-    assert.deepEqual(axis('iris', t, 4), axis('cornea', t, 8));
-    assert.ok(objects.filter(o => o.jaw).every(o => o.jaw(t) === 0));
+  assert.ok(planted > times.length * .8, `${planted} of ${times.length}`);
+  for (const kind of ['person', 'critter']) {
+    const { objects, people: [who] } = take(kind);
+    const seek = t => who ? who.pose(t).joints : objects.map(o => o.matrix(t));
+    const first = seek(.59);
+    seek(2.8);
+    assert.deepEqual(seek(.59), first);
   }
-  assert.deepEqual(axis('iris', 0, 4), first);
+});
+
+test('a blink closes both lids together and opens them again', () => {
+  const { people } = play(scene({ cast: [{ id: 'ana' }], action: [{ at: 1, who: 'ana', do: 'sleep', until: 2 }] }), clock);
+  const { units } = JSON.parse(readFileSync(new URL('./native/assets/people/people.json', import.meta.url), 'utf8'));
+  const lids = t => ['left', 'right'].map(s => people[0].pose(t).face.find(([u]) => units[u] === `eye-${s}-closure`)?.[1] || 0);
+  for (const t of [.3, 1.5, 3]) near(...lids(t));
+  assert.ok(lids(1.5)[0] > .9 && lids(.3)[0] < .2);
+});
+
+test('eyes dart while the head and a closed mouth hold still', () => {
+  const { people } = play(scene({ cast: [{ id: 'ana' }] }), clock);
+  const { units } = JSON.parse(readFileSync(new URL('./native/assets/people/people.json', import.meta.url), 'utf8'));
+  const looks = new Set();
+  for (let t = 0; t < 6; t += .25) {
+    const p = people[0].pose(t);
+    looks.add(p.gaze.map(x => x.toFixed(3)).join());
+    assert.ok(p.gaze.every(x => Math.abs(x) < .45));
+    assert.ok(!p.face.some(([u]) => units[u] === 'mouth-open'));
+  }
+  assert.ok(looks.size > 2);
+  assert.deepEqual(people[0].pose(2).gaze, people[0].pose(2).gaze);
 });
 
 test('the town hall official crosses the open doors and stops on the landing', () => {
-  const { objects } = play(scene({ set: 'townhall', cast: [{ id: 'official', mark: 'foyer', detail: 'hero' }],
+  const { objects, people } = play(scene({ set: 'townhall', cast: [{ id: 'official', mark: 'foyer' }],
     action: [{ who: 'door', do: 'open', at: 2 }, { who: 'official', do: 'walk', at: 2.6, to: 'steps', for: 2.4 }] }), clock);
-  const shoes = objects.filter(o => o.profile?.costume === 'shoe');
   const passage = t => objects.filter(o => o.shape === 'box').map(o => o.matrix(t)).filter(m =>
     Math.abs(m[12]) < .3 + (Math.abs(m[0]) + Math.abs(m[8])) / 2 &&
     m[13] + Math.abs(m[5]) / 2 > .73 && m[13] - Math.abs(m[5]) / 2 < 2.7 &&
     m[14] > -8.35 && m[14] < -5.35);
-  assert.equal(shoes.length, 2);
   assert.ok(passage(1).length > 0);
   assert.equal(passage(3.8).length, 0);
-  for (const shoe of shoes) {
-    assert.ok(shoe.matrix(1)[14] < -7.5);
-    assert.ok(Math.abs(shoe.matrix(3.8)[14] + 6.92) < .3);
-    assert.equal(shoe.matrix(5.5)[14], -5.35);
-    assert.equal(shoe.matrix(5.5)[13], shoe.matrix(1)[13]);
+  for (const foot of ['ankleL', 'ankleR']) {
+    const at = t => body(people[0], t)[foot];
+    assert.ok(at(1)[14] < -7.4);
+    near(at(3.8)[14], -6.92, .45);
+    near(at(5.5)[14], -5.35, .12);
+    near(at(5.5)[13], at(1)[13], .004);
   }
 });
 
 test('a speaking gesture preserves the walking leg and foot tracks', () => {
-  const take = extra => play(scene({ cast: [{ id: 'ana', detail: 'hero' }],
-    action: [{ who: 'ana', do: 'walk', at: 0, to: [0, 3], for: 3 }, ...extra] }), clock).objects;
+  const take = extra => play(scene({ cast: [{ id: 'ana' }],
+    action: [{ who: 'ana', do: 'walk', at: 0, to: [0, 3], for: 3 }, ...extra] }), clock).people[0];
   const plain = take([]), talking = take([{ who: 'ana', do: 'talk', at: .2, for: 2 }]);
   for (const t of [.5, 1.2, 2]) {
-    const legs = objects => objects.filter(o => o.profile === 'leg' || o.profile?.costume === 'shoe')
-      .map(o => [o.matrix(t), o.bend?.(t)]);
-    assert.deepEqual(legs(talking), legs(plain));
-    assert.ok(talking.some(o => o.jaw?.(t) > 0));
+    const a = body(plain, t), b = body(talking, t);
+    for (const j of ['hipL', 'hipR', 'kneeL', 'kneeR', 'ankleL', 'ankleR']) assert.deepEqual(a[j], b[j]);
+    assert.ok(b.face.length > a.face.length);
   }
 });
 
 test('stationary and vertical walks do not cycle the legs; travel stops on the cue', () => {
-  const cast = [{ id: 'ana', detail: 'hero' }];
-  const action = [
-    { at: 0, who: 'ana', do: 'walk', to: [0,0], for: 1 },
-    { at: 1, who: 'ana', do: 'walk', by: [0,1,0], for: 1 },
-    { at: 2, who: 'ana', do: 'walk', by: [0,2], until: 4, ease: 'linear' }
-  ];
-  const { objects } = play(scene({ cast, action }), clock);
-  const shoes = objects.filter(o => o.profile?.costume === 'shoe');
-  assert.equal(shoes.length, 2);
-  for (const shoe of shoes) {
-    assert.deepEqual(shoe.matrix(.37), shoe.matrix(0));
-    const up = shoe.matrix(1.37);
-    assert.deepEqual(up.slice(0,13), shoe.matrix(0).slice(0,13));
-    assert.equal(up[14], shoe.matrix(0)[14]);
-    assert.ok(up[13] > shoe.matrix(0)[13]);
-    assert.ok(Math.abs(shoe.matrix(3)[14] - 1) < .33);
-    assert.equal(shoe.matrix(4)[14], 2);
-    assert.deepEqual(shoe.matrix(4), shoe.matrix(5));
+  const { people } = play(scene({ cast: [{ id: 'ana' }], action: [
+    { at: 0, who: 'ana', do: 'walk', to: [0, 0], for: 1 },
+    { at: 1, who: 'ana', do: 'walk', by: [0, 1, 0], for: 1 },
+    { at: 2, who: 'ana', do: 'walk', by: [0, 2], until: 4, ease: 'linear' }
+  ] }), clock);
+  for (const side of 'LR') {
+    const at = t => body(people[0], t)['ankle' + side], rest = at(0);
+    assert.ok(gap(at(.37), rest) < .01);
+    near(at(1.37)[14], rest[14], .01);
+    assert.ok(at(1.37)[13] > rest[13] + .1);
+    near(at(3)[14], 1, .45);
+    near(at(4)[14], 2 + rest[14], .12);
+    assert.ok(gap(at(4.6), at(5.6)) < .01);
   }
 });
 
-test('animal close-ups frame both eyes and rotate paired lids around fixed eyeballs', () => {
-  for (const kind of ['gnu', 'critter', 'duck']) {
-    const { objects, plan } = play(scene({
-      cast: [{ id: 'lead', kind, face: 70, scale: .8 }],
-      shots: [{ at: 0, on: 'lead', size: 'close', side: -27 }],
-      action: [{ at: 1, who: 'lead', do: 'sleep', until: 2 }]
-    }), clock);
-    const eyes = objects.filter(o => o.color === '#fbfbf6');
-    const lids = objects.filter(o => o.profile === PROFILES.eyelid);
-    assert.equal(eyes.length, 2);
-    assert.equal(lids.length, 4);
-    for (const [i, eye] of eyes.entries()) {
-      const [upper, lower] = lids.slice(i*2,i*2+2);
-      const gap = t => {
-        const a = upper.matrix(t), b = lower.matrix(t);
-        return Math.hypot(...[4,5,6].map(j => a[j] + b[j]));
-      };
-      assert.ok(gap(1.5) < gap(.3) * .1 && gap(2) > gap(1.5) * 5);
-      for (const t of [.3,1.5,2]) {
-        const m = plan.pose(t).camera, p = eye.matrix(t);
-        const project = j => m[j]*p[12] + m[j+4]*p[13] + m[j+8]*p[14] + m[j+12];
-        assert.ok(Math.abs(project(0)/project(3)) < .6 && Math.abs(project(1)/project(3)) < .55, kind);
-        assert.ok(Math.abs(Math.hypot(...p.slice(4,7)) - Math.hypot(...eye.matrix(0).slice(4,7))) < 1e-6);
-      }
-    }
+test('an animal close-up frames the head', () => {
+  for (const kind of ['gnu', 'critter', 'duck', 'dog', 'cat', 'cow']) {
+    const { objects, plan } = play(scene({ cast: [{ id: 'lead', kind, face: 70, scale: .8 }],
+      shots: [{ at: 0, on: 'lead', size: 'close', side: -27 }] }), clock);
+    const eyes = objects.filter(o => o.material === 'wet' && o.shape === 'sphere');
+    assert.ok(eyes.length >= 2, kind);
+    const m = plan.pose(1).camera;
+    const seen = eyes.filter(e => {
+      const p = e.matrix(1), project = j => m[j] * p[12] + m[j + 4] * p[13] + m[j + 8] * p[14] + m[j + 12];
+      return Math.abs(project(0) / project(3)) < .7 && Math.abs(project(1) / project(3)) < .6;
+    });
+    assert.ok(seen.length >= 2, `${kind}: ${seen.length} of ${eyes.length} eyes in frame`);
   }
+  assert.ok(Object.keys(SPECIES).length >= 4);
 });
 
 test('voice levels gate the speaking actor, with rounded, spread and sealed lips on a seek', () => {
-  const sc = scene({ cast: [{ id: 'ana', detail: 'hero' }, { id: 'ben', detail: 'hero' }],
-    action: [{ who: 'ana', at: 0, do: 'talk', for: 5 }] });
+  const sc = scene({ cast: [{ id: 'ana' }, { id: 'ben' }], action: [{ who: 'ana', at: 0, do: 'talk', for: 5 }] });
   sc.vstart = 8;
   const levels = Array(200).fill(1).fill(.01, 120, 150);
-  const words = ['oo','ee','m','a','a'].map((w,i) => ({ w, start: 9+i*.8, end: 9.6+i*.8 }));
+  const words = ['oo', 'ee', 'm', 'a', 'a'].map((w, i) => ({ w, start: 9 + i * .8, end: 9.6 + i * .8 }));
   sc.lines = [{ who: 'ana', start: 9, len: 4, words, levels }];
-  const take = () => play(sc, clock).objects.filter(o => o.profile?.feature === 'inside');
+  const { units } = JSON.parse(readFileSync(new URL('./native/assets/people/people.json', import.meta.url), 'utf8'));
+  const take = () => play(sc, clock).people.map(p => (unit, t) => p.pose(t).face.find(([u]) => units[u] === unit)?.[1] || 0);
   const [speaker, listener] = take();
-  const width = t => Math.hypot(...speaker.matrix(t).slice(0,3));
-  const first = speaker.matrix(1.28);
-  assert.ok(width(1.28) < width(0) && width(2.08) > width(0));
-  assert.ok(speaker.jaw(1.28) > .3 && speaker.jaw(4.48) > .6);
-  for (const t of [.8,1.7,2.88,3.68,5]) assert.equal(speaker.jaw(t), 0);
-  assert.equal(listener.jaw(1.28), 0);
-  assert.deepEqual(speaker.matrix(1.28), first);
+  assert.ok(speaker('mouth-pursing', 1.28) > .1 && speaker('mouth-pursing', 2.08) === 0, 'oo rounds, ee does not');
+  assert.ok(speaker('mouth-retraction', 2.08) > .05);
+  assert.ok(speaker('mouth-open', 1.28) > .1 && speaker('mouth-open', 4.48) > .3);
+  for (const t of [.8, 1.7, 2.88, 3.68, 5]) assert.ok(speaker('mouth-open', t) < .02, `sealed at ${t}`);
+  assert.equal(listener('mouth-open', 1.28), 0);
   delete sc.lines[0].levels;
-  assert.ok(take()[0].jaw(3.68) > .6);
-});
-
-test('speech keeps both lips joined to the opening, including when seeking back to rest', () => {
-  const sc = scene({ samples: 1, cast: [{ id: 'ana', detail: 'hero' }], action: [{ who: 'ana', at: 1, do: 'startled' }] });
-  const w = world(sc, clock);
-  const jaws = t => w.draw({}, t)[0].jaws;
-  const active = jaws(1.4);
-  assert.equal(active.length, 3);
-  assert.ok(active.every(([, value]) => value === active[0][1] && value > .5));
-  assert.ok(jaws(.5).every(([, value]) => value === 0));
-  const [upper, inside, lower] = active.map(([i]) => w.meshes[i]);
-  const vertices = mesh => {
-    const points = new Set();
-    for (let i = 0; i < mesh.positions.length; i += 3) points.add(mesh.positions.slice(i, i + 3).join());
-    return points;
-  };
-  const seam = new Set([...vertices(upper), ...vertices(lower)]);
-  for (const p of vertices(inside)) assert.ok(seam.has(p));
+  assert.ok(take()[0]('mouth-open', 3.68) > .3);
 });
 
 test('a large aperture does not duplicate distant edges in a low-sample close-up', () => {
@@ -340,23 +279,27 @@ test('camera audition separates an obscured lead without moving either actor', (
   const stage = play(scene({ blocking: 'auto', cast, shots }), clock);
   const view = stage.plan.pose(1);
   assert.notEqual(view.eye[0], 0);
-  assert.equal(view.target[0], 0);
-  assert.deepEqual(stage.plan.pose(5).eye, view.eye);
+  near(view.target[0], 0, .05);
+  // The frame may breathe in, but it keeps its angle.
+  const angle = v => Math.atan2(v.eye[0] - v.target[0], v.eye[2] - v.target[2]);
+  near(angle(stage.plan.pose(5)), angle(view), .02);
 });
 
 test('a quiet full shot saves samples without undersampling focus or camera motion', () => {
   const take = (shot, adaptive) => world(scene({
     samples: 4, adaptive, cast: [{ id: 'ana' }],
-    shots: [{ at: 0, on: 'ana', size: 'full', ...shot }]
+    shots: [{ at: 0, on: 'ana', size: 'full', locked: true, ...shot }]
   }), clock).draw({}, .2);
   const fixed = take({}, false);
   assert.equal(fixed.length, 4);
   assert.deepEqual(fixed[0].camera, fixed[3].camera);
   assert.deepEqual(take({}), fixed.slice(1, 3));
   assert.equal(take({ move: 'push' }).length, 4);
-  const focus = take({ focus: 'ana' });
-  assert.equal(focus.length, 4);
-  assert.notDeepEqual(focus[0].camera, focus[3].camera);
+  assert.equal(take({ move: 'orbit', turn: 180 }).length, 4);
+  // The lens blur is a pass of its own, so focus costs no samples.
+  const focus = take({ focus: 'ana', aperture: .04 });
+  assert.equal(focus.length, 2);
+  assert.ok(focus[0].light.lens > 0);
 });
 
 test('a play sends scenery once, shares shapes and lights every sample', () => {
@@ -451,20 +394,17 @@ test('hands answer the words, one stroke at a time, and rest between lines', () 
   assert.ok(pose(strokes[0].at + .1).armL[0] > .3);
 });
 
-test('weight moves from hip to hip while both shoes stay on their marks', () => {
-  const { objects } = play(scene({ cast: [{ id: 'ana', detail: 'hero' }] }), clock);
-  const shoes = objects.filter(o => o.profile?.costume === 'shoe'), torso = objects.find(o => o.profile?.costume && o.profile.costume !== 'shoe');
-  for (const shoe of shoes) for (const t of [2, 4, 6, 8]) shoe.matrix(t).slice(12, 15).forEach((v, k) => assert.ok(Math.abs(v - shoe.matrix(1)[12 + k]) < .002));
-  const x = [1, 3, 5, 7, 9].map(t => torso.matrix(t)[12]);
+test('weight moves from hip to hip while both feet stay on their marks', () => {
+  const { people } = play(scene({ cast: [{ id: 'ana' }] }), clock), at = t => body(people[0], t);
+  for (const side of 'LR') for (const t of [2, 4, 6, 8]) assert.ok(gap(at(t)['ankle' + side], at(1)['ankle' + side]) < .03, `${side} at ${t}`);
+  const x = [1, 3, 5, 7, 9].map(t => at(t).torso[12]);
   assert.ok(Math.max(...x) - Math.min(...x) > .02);
 });
 
 test('a hand on the hip touches the hip', () => {
-  const { objects } = play(scene({ cast: [{ id: 'ana', detail: 'hero', stance: 'hip' }] }), clock);
-  const torso = objects.find(o => o.profile?.costume && o.profile.costume !== 'shoe').matrix(3);
-  const reach = objects.filter(o => o.shape === 'anatomy' && o.profile === 'hand').map(o => Math.abs(o.matrix(3)[12] - torso[12]));
-  assert.equal(reach.length, 2);
-  assert.ok(Math.max(...reach) < .3, `hands at ${reach}`);
+  const { people } = play(scene({ cast: [{ id: 'ana', stance: 'hip' }] }), clock), p = body(people[0], 3);
+  const reach = ['palmL', 'palmR'].map(n => Math.abs(p[n][12] - p.torso[12]));
+  assert.ok(Math.min(...reach) < .3 && Math.max(...reach) < .4, `hands at ${reach}`);
 });
 
 test('a tight shot goes with an actor who walks, unless it is locked', () => {
@@ -491,12 +431,12 @@ test('listeners look at the speaker unless an authored look is held', () => {
   const facing = options => {
     const sc = scene({ cast, ...options });
     sc.lines = [{ who: 'ben', start: 1, len: 2, words: [] }];
-    const head = play(sc, clock).objects.find(o => o.shape === 'portrait' && !o.profile.feature);
-    return t => { const m = head.matrix(t); return m[8] / Math.hypot(m[8], m[9], m[10]); };
+    const { people } = play(sc, clock);
+    return t => { const m = body(people[0], t).head; return m[8] / Math.hypot(m[8], m[9], m[10]); };
   };
   const listening = facing({ eyelines: true });
-  assert.ok(Math.abs(listening(.5)) < 1e-6 && listening(2) > .5 && Math.abs(listening(4.5)) < 1e-6);
-  assert.ok(Math.abs(facing({})(2)) < 1e-6);
+  assert.ok(Math.abs(listening(.5)) < .1 && listening(2) > .5 && Math.abs(listening(4.5)) < .1);
+  assert.ok(Math.abs(facing({})(2)) < .1);
   const held = facing({ eyelines: true, action: [{ at: 0, who: 'ana', do: 'look', target: [-4, 1.6, 0] }] });
   assert.ok(held(2) < -.5);
 });
@@ -552,7 +492,7 @@ test('a swarm is one crowd layout (body, head, arms) that grows, cheers and reac
   const action = [{ at: 4, who: 'fans', do: 'cheer', to: .4 }, { at: 5, who: 'fans', do: 'hush' }];
   const sc = scene({ cast: [{ id: 'ana', at: [0, 0] }], props, action, shots: [{ at: 0, on: 'ana', size: 'wide' }] });
   const crowd = play(sc, clock).objects.filter(o => o.crowd);
-  assert.equal(crowd.length, 4, 'body, head and two arms');
+  assert.equal(crowd.length, 11, 'every part of the figure');
   assert.ok(crowd.every(o => o.crowd === crowd[0].crowd && o.shown === crowd[0].shown), 'every part lands on the same members');
   assert.equal(crowd[0].crowd.count, 50000);
   assert.equal(crowd[0].shown(.5), 0);

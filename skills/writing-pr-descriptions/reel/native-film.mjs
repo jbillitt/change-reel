@@ -115,9 +115,9 @@ export function prepare() {
 
 export function compose(spec, bed, fps, look) {
   spec.look = look;
-  const worlds = [], stages = new Map(), plans = new Map();
+  const worlds = [], casts = [], stages = new Map(), plans = new Map();
   const castSeed = spec.seed ?? spec.pr ?? spec.title;
-  const costumes = wardrobe(spec.scenes.flatMap(sc => sc.world?.play?.cast || []), castSeed);
+  const costumes = wardrobe(spec.scenes.flatMap(sc => sc.world?.play?.cast || []), castSeed, new Map(spec.scenes.flatMap(sc => (sc.cast || []).map(c => [c.id, c.voice]))));
   let direction = seed(spec.music?.seed ?? spec.seed ?? spec.pr ?? spec.title);
   for (const sc of spec.scenes) {
     sc.beats = musicWindow(bed, sc.vstart, sc.vend);
@@ -125,6 +125,7 @@ export function compose(spec, bed, fps, look) {
     if (sc.world?.play) {
       const stage = world(sc, { duration: sc.vend - sc.vstart, beats: sc.beats, direction: direction++, castSeed, costumes, fps, look });
       stages.set(sc, { ...stage, index: worlds.push(stage.meshes) - 1 });
+      casts.push(stage.cast ?? null);
     }
   }
   function layer(sc, t) {
@@ -163,7 +164,7 @@ export function compose(spec, bed, fps, look) {
     captions(p, sc, t);
     return result;
   }
-  return { worlds, at(t) {
+  return { worlds, casts, at(t) {
     const index = spec.scenes.findLastIndex(s => s.vstart <= t);
     const sc = spec.scenes[index];
     if (sc?.tin && t < sc.vstart + sc.tin) {
@@ -190,10 +191,10 @@ export async function render({ spec, bed, look, proj, out, total, clips, snapAt,
   // Stream scene data with backpressure. Raw pixels go straight from Rust to FFmpeg.
   const draw = async (encode = []) => {
     function* frames() {
-      yield JSON.stringify({ fonts, worlds: film.worlds, encode, yuv: encode.length > 0, lint: !!snapAt && process.env.REEL_LINT !== '0' }) + '\n';
+      yield JSON.stringify({ fonts, worlds: film.worlds, casts: film.casts, encode, yuv: encode.length > 0, lint: !!snapAt && process.env.REEL_LINT !== '0' }) + '\n';
       for (const t of times) yield JSON.stringify(film.at(t)) + '\n';
     }
-    const child = spawn(FILM, { env, cwd: proj, stdio: ['pipe', 'ignore', 'inherit'] });
+    const child = spawn(FILM, { env: { ...env, REEL_PEOPLE: env?.REEL_PEOPLE || join(here, 'native', 'assets', 'people') }, cwd: proj, stdio: ['pipe', 'ignore', 'inherit'] });
     const [exit, stream] = await Promise.allSettled([once(child, 'close'), pipeline(frames(), child.stdin)]);
     if (exit.status === 'rejected') throw exit.reason;
     if (stream.status === 'rejected' && stream.reason.code !== 'EPIPE') throw stream.reason;
@@ -240,7 +241,8 @@ export async function render({ spec, bed, look, proj, out, total, clips, snapAt,
     '-t', String(total), '-c:v', 'libx264', '-threads:v', fit ? halfThreads : threads, '-pix_fmt', 'yuv420p', ...BT709,
     ...(fit ? ['-preset', 'veryfast', '-crf', '10'] : ['-crf', '16']), '-movflags', '+faststart', 'film.mp4');
   await draw(['ffmpeg', ...args]);
-  if (fit) run('ffmpeg', ['-v', 'error', '-y', '-i', 'film.mp4', ...fit, '-pass', '2', '-c:a', 'aac', '-b:a', `${AUDIO_KBPS}k`,
+  // The renderer has finished by now, so the second pass takes its threads too.
+  if (fit) run('ffmpeg', ['-v', 'error', '-y', '-i', 'film.mp4', ...fit.map((v, i) => fit[i - 1] === '-threads:v' ? threads : v), '-pass', '2', '-c:a', 'aac', '-b:a', `${AUDIO_KBPS}k`,
     '-movflags', '+faststart', out], proj);
   else copyFileSync(join(proj, 'film.mp4'), out);
 }

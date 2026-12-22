@@ -23,6 +23,7 @@
     "colour": "harp",
     "ending": "button"
   },
+  "story": {"want": "The Media BFF wants a glorious last stand.", "obstacle": "His rival wants three values.", "turn": "He dies, and still has the crops.", "button": "Try not to die."},
   "scenes": [
     {
       "type": "frame",
@@ -659,19 +660,19 @@
         },
         {
           "who": "bff",
-          "say": "I will, as always. I save the image, and I set its status to RESIZED."
+          "say": "Who else? I save the image. I set its status to RESIZED. I weep a little."
         },
         {
           "who": "rust",
-          "say": "Not while the resize feature flag is on. Give me the image id, the width and the height."
+          "say": "Not while the resize feature flag is on. I need the image ID, the width and the height."
         },
         {
           "who": "bff",
-          "say": "Then we fight!"
+          "say": "You need a sword! We fight!"
         },
         {
           "who": "rust",
-          "say": "I need three numbers. That is all."
+          "say": "I need three values. That is all."
         },
         {
           "who": "bff",
@@ -680,7 +681,7 @@
         },
         {
           "who": "saga",
-          "say": "Rust takes the image. You still do the crops."
+          "say": "Get up. Rust-resizer takes the image. You still do the crops."
         },
         {
           "who": "bff",
@@ -688,15 +689,15 @@
         },
         {
           "who": "rust",
-          "say": "I send back nothing. An empty reply."
+          "say": "And I send back nothing. An empty reply."
         },
         {
           "who": "saga",
-          "say": "Then I add the image id and the status myself."
+          "say": "Then I add the image ID and the status myself."
         },
         {
           "who": "bff",
-          "say": "And the crops stay with me."
+          "say": "I died, and I still have the crops!"
         },
         {
           "who": "bff",
@@ -704,7 +705,7 @@
         },
         {
           "who": "saga",
-          "say": "Then every resize comes back to you.",
+          "say": "Then every resize comes back to you. Try not to die.",
           "pause": 0.6
         }
       ]

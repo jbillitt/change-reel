@@ -13,6 +13,7 @@
  "music": {
   "style": "powermetal"
  },
+ "story": {"want": "The wizard wants a proper farewell.", "obstacle": "The knight is not ready to let go.", "turn": "The last caller has already left.", "button": "Version control remembers."},
  "scenes": [
   {
    "type": "frame",

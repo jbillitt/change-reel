@@ -4,6 +4,10 @@ use std::{fs, path::Path};
 fn files(dir: &Path, out: &mut Vec<String>) {
     for entry in fs::read_dir(dir).unwrap() {
         let path = entry.unwrap().path();
+        // The people are read at run time.
+        if path.ends_with("people") {
+            continue;
+        }
         if path.is_dir() {
             files(&path, out);
         } else {
@@ -27,7 +31,7 @@ fn main() {
         }
     }
     println!("cargo:rustc-env=REEL_SOURCE={hash:08x}");
-    for path in ["src", "assets", "Cargo.lock", "Cargo.toml"] {
+    for path in ["src", "Cargo.lock", "Cargo.toml"] {
         println!("cargo:rerun-if-changed={path}");
     }
 }
