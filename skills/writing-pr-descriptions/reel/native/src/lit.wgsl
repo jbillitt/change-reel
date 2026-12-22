@@ -2,10 +2,12 @@ struct Object {
     model: mat4x4f,
     tint: vec4f,
     surface: vec4f, // metalness, roughness, clearcoat, wood
-    emission: vec4f, // glow, finish (1 weave, 2 stone, 3 skin, 4 face, 5 hair, 6 pelt, 7 crowd, 8 sclera, 9 iris, 10 cornea, 11 ear), pose, hinge distance
+    emission: vec4f, // glow, finish (1 weave, 2 stone, 6 pelt, 7 crowd, 12 skin, 13 eye, 14 garment, 15 hair, 16 wet, 20 and up ground), unused, unused
     crowd: vec4f,    // members, layout (0 field, 1 stands, 2 stream, 3 cloud, 4 heap), spacing, columns or lanes
     look: vec4f,     // seed, variation, bob, speed
     motion: vec4f,   // clock, members shown, stream length, 1 for a crowd
+    pictures: vec4f, // colour layer and relief layer (from 1, 0 for none), cut-out, bevel in metres
+    dye: vec4f,      // the picture's average colour (linear), and how far the tint replaces it
 }
 
 // A crowd draw sets the top bit of instance_index: 11 bits name the object, 20 bits the member.
@@ -109,7 +111,7 @@ struct Camera {
     lamps: array<vec4f, 8>,
     style: vec4f,     // outline, cel bands, palette mix, paper texture
     ink: vec4f,       // outline colour, w = tilt-shift blur
-    shade: vec4f,     // palette: dark stop
+    shade: vec4f,     // palette: dark stop, w = haze in the key light
     mid: vec4f,       // palette: middle stop
     light: vec4f,     // palette: light stop
     pattern: vec4f,   // scanlines, ruled lines, halftone, misregistration
@@ -122,10 +124,11 @@ struct Camera {
 @group(0) @binding(4) var image: texture_2d<f32>;
 @group(0) @binding(5) var bilinear: sampler;
 @group(0) @binding(6) var glow: texture_2d<f32>;
-@group(0) @binding(7) var skin_tile: texture_2d<f32>;
-@group(0) @binding(8) var skin_repeat: sampler;
 @group(0) @binding(9) var cavity: texture_2d<f32>;
 @group(0) @binding(10) var scene_depth: texture_depth_2d;
+@group(0) @binding(11) var skins: texture_2d_array<f32>;
+@group(0) @binding(12) var cloths: texture_2d_array<f32>;
+@group(0) @binding(13) var trilinear: sampler;
 
 // Orthographic key projection around a fixed centre keeps texels stable as the camera moves.
 fn light_clip(p: vec3f) -> vec3f {
@@ -139,12 +142,15 @@ fn light_clip(p: vec3f) -> vec3f {
     return vec3f(dot(d, right) / extent, dot(d, up) / extent, 0.5 - dot(d, k) / (extent * 4.3));
 }
 
-fn sky_color(dir: vec3f) -> vec3f {
+fn sky_color(dir: vec3f) -> vec3f { return sky_seen(dir, 1.0); }
+
+// `sharp` is how much of the sun's own disc shows: all of it to the eye or in chrome, none of it in cloth.
+fn sky_seen(dir: vec3f, sharp: f32) -> vec3f {
     let h = dir.y;
-    var c = mix(camera.horizon.rgb, camera.zenith.rgb, smoothstep(-0.02, 0.55, h));
+    var c = mix(camera.horizon.rgb, camera.zenith.rgb, pow(smoothstep(-0.02, 0.5, h), 0.75));
     c = mix(c, camera.horizon.rgb * 0.55, smoothstep(0.0, -0.3, h));
     let s = max(dot(dir, camera.key.xyz), 0.0);
-    c += camera.key_color.rgb * camera.ground.w * (pow(s, 1800.0) * 60.0 + pow(s, 24.0) * 0.4 + pow(s, 4.0) * 0.06);
+    c += camera.key_color.rgb * camera.ground.w * (sharp * (pow(s, 1800.0) * 60.0 + pow(s, 24.0) * 0.4) + pow(s, 4.0) * 0.06);
     if camera.above.w > 0.0 && h > -0.05 {
         let q = dir * 260.0;
         let cell = floor(q);
@@ -156,75 +162,11 @@ fn sky_color(dir: vec3f) -> vec3f {
     return c;
 }
 
-struct Surface {
-    p: vec3f,
-    n: vec3f,
-}
-
-fn rotate_x(p: vec3f, cs: vec2f) -> vec3f {
-    return vec3f(p.x, p.yz * cs.x + vec2f(-p.z, p.y) * cs.y);
-}
-
-fn posed(pos: vec3f, normal: vec3f, id: u32) -> Surface {
-    let params = objects[id].emission;
-    let open = params.z;
-    let hinge = params.w;
-    if hinge > 0.0 {
-        var p = pos;
-        var angle = open;
-        var width = 0.105;
-        if hinge < 0.1 {
-            width = 0.021;
-            let index = 1.0 - smoothstep(0.009, 0.018, abs(pos.x + 0.034));
-            let point = max(open, 0.0);
-            angle = min(open, -0.38) - point * (0.92 - 1.3 * index);
-            let thumb = smoothstep(0.039, 0.053, -pos.x) * smoothstep(0.0, 0.02, pos.z);
-            p.y += 0.044 * point * thumb;
-            angle *= 1.0 - thumb;
-        } else {
-            let flex = min(1.0, abs(angle) * 0.62);
-            let belly = 1.0 - smoothstep(0.0, 0.14, abs(pos.y + hinge * 0.53));
-            let inner = saturate(-sign(angle) * pos.z * 15.0);
-            let crease = 1.0 - smoothstep(0.0, 0.041, abs(pos.y + hinge));
-            p.z += flex * (0.011 * belly * saturate(pos.z * 14.0) + sign(angle) * 0.019 * inner * crease);
-            p.x *= 1.0 + flex * (0.055 * belly + 0.09 * crease);
-            if hinge > 0.4 {
-                // A folded, nearly horizontal thigh flattens against the seat.
-                let seated = flex * smoothstep(0.88,0.99,normalize(objects[id].model[2].xyz).y);
-                let contact = seated * belly * smoothstep(0.035,0.085,-pos.z);
-                p.z += 0.018 * contact;
-                p.x *= 1.0 + 0.12 * contact;
-            }
-        }
-        // Two-bone dual quaternion blend specialised to a local X hinge.
-        // Real (s,0,0,c), dual (0,0,hinge*s,0); angles stay in one hemisphere.
-        let w = smoothstep(hinge-width, hinge+width, -pos.y);
-        let q = normalize(vec2f(mix(1.0, cos(0.5*angle), w), w*sin(0.5*angle)));
-        let cs = vec2f(1.0 - 2.0*q.y*q.y, 2.0*q.x*q.y);
-        let translation = vec3f(0.0, -q.y, q.x) * (2.0 * hinge * q.y);
-        return Surface(rotate_x(p,cs) + translation, rotate_x(normal,cs));
-    }
-    if open > 0.0 {
-        let u = pos.x / 0.045;
-        let displacement = open * max(0.0, 1.0 - u*u*u*u);
-        let lift = select(0.006, -0.017, pos.y < 0.0) * displacement;
-        return Surface(vec3f(pos.x * (1.0 - 0.29 * open), pos.y + lift, pos.z + 0.12 * lift + 0.002 * open * u*u), normal);
-    }
-    if params.y == 4.0 && pos.z > 0.06 {
-        let pad = vec2f(abs(pos.x)-0.09,pos.y-0.15) / vec2f(0.054,0.051);
-        let m = objects[id].model;
-        let down = -vec3f(m[0].y,m[1].y,m[2].y);
-        let gravity = down * inverseSqrt(max(1e-8,dot(down,down)));
-        return Surface(pos + gravity * (0.0025 * saturate(1.0-dot(pad,pad))),normal);
-    }
-    return Surface(pos,normal);
-}
-
 @vertex
 fn shadow_vs(@location(0) pos: vec3f, @builtin(instance_index) instance: u32) -> @builtin(position) vec4f {
     let id = object_of(instance);
     let who = member(id, instance);
-    let local = rotate_y(posed(pos, vec3f(0.0), id).p * who.scale, who.yaw) + who.offset;
+    let local = rotate_y(pos * who.scale, who.yaw) + who.offset;
     return vec4f(light_clip((objects[id].model * vec4f(local, 1.0)).xyz), 1.0);
 }
 
@@ -235,15 +177,41 @@ struct Vertex {
     @location(2) local: vec3f,
     @location(3) @interpolate(flat) id: u32,
     @location(4) @interpolate(flat) variety: vec3f,
+    @location(5) uv: vec2f,
+    @location(6) paint: vec4f,
+}
+
+struct Cut {
+    @builtin(position) clip: vec4f,
+    @location(0) uv: vec2f,
+    @location(1) @interpolate(flat) id: u32,
+}
+
+// Hair and lashes in the shadow map and the depth prepass: the picture's alpha cuts them out.
+@vertex
+fn shadow_cut_vs(@location(0) pos: vec3f, @location(2) uv: vec2f, @builtin(instance_index) id: u32) -> Cut {
+    return Cut(vec4f(light_clip((objects[id].model * vec4f(pos, 1.0)).xyz), 1.0), uv, id);
 }
 
 @vertex
-fn vs(@location(0) pos: vec3f, @location(1) normal: vec3f, @builtin(instance_index) instance: u32) -> Vertex {
+fn cut_vs(@location(0) pos: vec3f, @location(2) uv: vec2f, @builtin(instance_index) id: u32) -> Cut {
+    var clip = camera.projection_view * (objects[id].model * vec4f(pos, 1.0));
+    clip.z = (clip.z + clip.w) * 0.5;
+    return Cut(clip, uv, id);
+}
+
+@fragment
+fn cut(input: Cut) {
+    let layer = i32(objects[input.id].pictures.x) - 1;
+    if textureSample(cloths, trilinear, input.uv, layer).a < 0.4 { discard; }
+}
+
+@vertex
+fn vs(@location(0) pos: vec3f, @location(1) normal: vec3f, @location(2) uv: vec2f, @location(3) paint: vec4f, @builtin(instance_index) instance: u32) -> Vertex {
     let id = object_of(instance);
     let m = objects[id].model;
     let who = member(id, instance);
-    let skin = posed(pos, normal, id);
-    let p = m * vec4f(rotate_y(skin.p * who.scale, who.yaw) + who.offset, 1.0);
+    let p = m * vec4f(rotate_y(pos * who.scale, who.yaw) + who.offset, 1.0);
     var clip = camera.projection_view * p;
     clip.z = (clip.z + clip.w) * 0.5; // WebGL [-w,w] to WebGPU [0,w].
     let a = m[0].xyz;
@@ -251,22 +219,36 @@ fn vs(@location(0) pos: vec3f, @location(1) normal: vec3f, @builtin(instance_ind
     let c = m[2].xyz;
     // Inverse transpose up to sign; the fragment normal is face-forwarded.
     let transform = mat3x3f(cross(b,c), cross(c,a), cross(a,b));
-    return Vertex(clip, p.xyz, normalize(transform * rotate_y(skin.n, who.yaw)), pos, id, who.variety);
+    return Vertex(clip, p.xyz, normalize(transform * rotate_y(normal, who.yaw)), pos, id, who.variety, uv, paint);
 }
 
 fn visibility(p: vec3f, n: vec3f) -> f32 {
-    let q = light_clip(p + n * 0.016);
+    // Where light grazes a surface a texel covers more depth, so the sample stands further off it.
+    let q = light_clip(p + n * mix(0.034, 0.012, saturate(dot(n, camera.key.xyz))));
     let uv = q.xy * vec2f(0.5, -0.5) + 0.5;
     let edge = max(abs(q.x), abs(q.y));
     if edge >= 1.0 || q.z < 0.0 || q.z > 1.0 { return 1.0; }
-    var lit = 0.0;
-    for (var y = -1; y <= 1; y++) {
-        for (var x = -1; x <= 1; x++) {
-            let offset = vec2f(f32(x), f32(y)) * (1.4 / 2048.0);
-            lit += textureSampleCompareLevel(shadows, pcf, uv + offset, q.z - 0.00022);
+    // Contact-hardening: the further the caster is from what it shades, the wider the soft edge.
+    let size = 2048.0;
+    let here = vec2i(uv * size);
+    var casters = 0.0;
+    var gap = 0.0;
+    for (var y = -2; y <= 2; y++) {
+        for (var x = -2; x <= 2; x++) {
+            let z = textureLoad(shadows, clamp(here + vec2i(x, y) * 4, vec2i(0), vec2i(2047)), 0);
+            if z < q.z - 0.0008 { casters += 1.0; gap += q.z - z; }
         }
     }
-    return mix(lit / 9.0, 1.0, smoothstep(0.94, 1.0, edge));
+    // Depth and width of the map are in the same proportion at any extent.
+    let spread = clamp(gap / max(casters, 1.0) * 90.0, 1.5, 5.5);
+    var lit = 0.0;
+    for (var y = -2; y <= 2; y++) {
+        for (var x = -2; x <= 2; x++) {
+            let offset = vec2f(f32(x), f32(y)) * spread * (0.8 / size);
+            lit += textureSampleCompareLevel(shadows, pcf, uv + offset, q.z - 0.00018 - 0.00007 * spread);
+        }
+    }
+    return mix(lit / 25.0, 1.0, smoothstep(0.94, 1.0, edge));
 }
 
 fn hash(p: vec2f) -> f32 {
@@ -306,13 +288,19 @@ fn studio_env(r: vec3f, rough: f32) -> vec3f {
 }
 
 fn studio(r: vec3f, rough: f32) -> vec3f {
-    let soft = sky_color(normalize(r + vec3f(0.0, rough * 0.5, 0.0))) * (1.0 - 0.6 * rough);
+    let soft = sky_seen(normalize(r + vec3f(0.0, rough * 0.5, 0.0)), 1.0 - smoothstep(0.1, 0.4, rough)) * (1.0 - 0.6 * rough);
     return studio_env(r, rough) * camera.rim.w + soft * camera.rim_color.w;
 }
 
 fn fresnel(f0: vec3f, cosine: f32) -> vec3f {
     let x = 1.0 - saturate(cosine);
     return f0 + (1.0 - f0) * (x*x*x*x*x);
+}
+
+// A rough surface has no mirror edge: its grazing reflectance is capped.
+fn soft_fresnel(f0: vec3f, cosine: f32, rough: f32) -> vec3f {
+    let x = 1.0 - saturate(cosine);
+    return f0 + (max(vec3f(1.0 - rough), f0) - f0) * (x*x*x*x*x);
 }
 
 fn ggx(nh: f32, nv: f32, nl: f32, rough: f32) -> f32 {
@@ -348,42 +336,190 @@ fn direct(n: vec3f, v: vec3f, l: vec3f, diffuse: vec3f, f0: vec3f, rough: f32, c
     let nl = saturate(dot(n, l));
     let nv = saturate(dot(n, v));
     let nh = saturate(dot(n, h));
-    let f = fresnel(f0, dot(v, h));
+    let f = soft_fresnel(f0, dot(v, h), rough);
     let spec = f * ggx(nh, nv, nl, max(0.17, rough));
     let varnish = coat * fresnel(vec3f(0.04), dot(v, h));
     var light = vec3f(nl);
     if tissue > 0.0 {
         // Approximate subsurface diffusion with a wider terminator for red light.
-        let width = vec3f(0.44,0.20,0.11);
+        let width = vec3f(0.30,0.16,0.10);
         let scatter = saturate((dot(n,l) + width) / (1.0 + width));
-        light = mix(light, scatter * scatter * (2.0 - scatter), vec3f(0.74,0.54,0.4));
+        light = mix(light, scatter * scatter * (2.0 - scatter), vec3f(0.62,0.5,0.4));
         light += vec3f(0.28,0.064,0.028) * (tissue-1.0) * saturate(-dot(n,l));
     }
     return (light*(1.0-f)*diffuse + nl*spec) * (1.0-varnish) + nl*varnish*ggx(nh,nv,nl,0.21);
 }
 
+fn ambient_light(n: vec3f) -> vec3f { return mix(camera.ground.rgb, camera.above.rgb, 0.5 + 0.5 * n.y); }
+fn from_srgb(c: vec3f) -> vec3f { return c * (c * (c * 0.305306011 + 0.682171111) + 0.012522878); }
+
+// World directions of growing u and v on this surface, from screen derivatives.
+struct Weave { t: vec3f, b: vec3f }
+struct Ground { tint: vec3f, rough: f32, bump: vec2f }
+
+// One octave, gone before it is finer than a pixel.
+fn octave(q: vec2f, freq: f32, pixel: f32) -> f32 {
+    return (noise(q * freq) - 0.5) * (1.0 - smoothstep(0.22, 0.6, pixel * freq));
+}
+fn relief_at(kind: i32, q: vec2f, px: f32) -> f32 {
+    switch kind {
+        case 20: { return 0.008 * octave(q, 14.0, px) + 0.004 * octave(q * vec2f(1.0, 0.4), 90.0, px); }
+        case 21: {
+            let wave = sin(q.y * 34.0 + 3.0 * noise(q * 0.9) * 6.0 + 2.0 * noise(q * 3.0)) * (1.0 - smoothstep(0.02, 0.07, px));
+            return 0.0035 * wave * smoothstep(0.35, 0.7, noise(q * 0.31)) + 0.02 * octave(q, 3.0, px) + 0.0018 * octave(q, 260.0, px);
+        }
+        case 22: { return 0.0035 * octave(q, 170.0, px) + 0.002 * octave(q, 420.0, px); }
+        case 23: { return 0.0007 * octave(q, 120.0, px) + 0.0016 * octave(q, 9.0, px); }
+        case 24: { return 0.0015 * octave(q, 60.0, px) + 0.0012 * octave(q, 240.0, px); }
+        case 26: { return 0.0022 * octave(q, 380.0, px) + 0.0016 * octave(q, 90.0, px); }
+        default: { return 0.0; }
+    }
+}
+
+// What large plain surfaces are made of, in metres, so a lawn or a wall holds up beside a face.
+fn ground_of(kind: i32, world: vec3f, n: vec3f, px: f32) -> Ground {
+    var q = world.xz;
+    if abs(n.x) > 0.7 { q = world.zy; } else if abs(n.z) > 0.7 { q = world.xy; }
+    var g = Ground(vec3f(1.0), 0.0, vec2f(0.0));
+    let broad = octave(q, 0.23, px) + 0.6 * octave(q + 7.3, 0.9, px);
+    if kind == 25 || kind == 27 {
+        // Boards run along the floor or up the wall; tiles sit on a square grid. Joints are dark and a little sunk.
+        let size = select(vec2f(0.145, 2.4), vec2f(0.3), kind == 27);
+        var u = q / size;
+        if kind == 25 { u.y += hash(vec2f(floor(u.x), 3.0)) * 1.0; }
+        let id = floor(u);
+        let f = (fract(u) - 0.5) * size;
+        let gap = size * 0.5 - abs(f);
+        let line = select(0.0016, 0.003, kind == 27);
+        let near = 1.0 - smoothstep(line, line * 2.0 + px, min(gap.x, gap.y));
+        let fade = 1.0 - smoothstep(0.02, 0.1, px);
+        let own = hash(id + 11.0) - 0.5;
+        if kind == 25 {
+            let along = vec2f(f.x * 60.0 + own * 40.0 + 2.0 * noise(vec2f(q.y * 1.3 + own * 9.0, own * 50.0)), q.y * 1.6);
+            let fibre = (noise(along) - 0.5) * (1.0 - smoothstep(0.004, 0.02, px)) + 0.6 * octave(vec2f(q.x * 9.0, q.y * 0.6) + own * 20.0, 22.0, px * 9.0);
+            g.tint = vec3f(1.0 + own * 0.34 * fade + fibre * 0.34) * vec3f(1.0, 1.0 - own * 0.05, 1.0 - own * 0.1);
+            g.rough = 0.14 * fibre + 0.08 * broad + 0.3 * near;
+            g.tint *= 1.0 - 0.62 * near * fade;
+        } else {
+            g.tint = vec3f(1.0 + own * 0.07) * mix(1.0, 0.62, near * fade);
+            g.rough = 0.5 * near + 0.06 * own + 0.1 * broad;
+        }
+        g.bump = -sign(f) * step(gap, vec2f(line * 2.5)) * 0.4 * fade * (1.0 - smoothstep(0.001, 0.008, px));
+        return g;
+    }
+    let e = max(px * 0.75, 0.0012);
+    let h = relief_at(kind, q, px);
+    g.bump = vec2f(h - relief_at(kind, q + vec2f(e, 0.0), px), h - relief_at(kind, q + vec2f(0.0, e), px)) / e;
+    switch kind {
+        case 20: {
+            let blades = octave(q * vec2f(1.0, 0.35), 150.0, px) + 0.8 * octave(q * vec2f(0.4, 1.0) + 3.1, 95.0, px) + octave(q, 24.0, px);
+            g.tint = (1.0 + 0.55 * broad + 0.5 * blades) * mix(vec3f(1.0), vec3f(1.22, 1.03, 0.75), saturate(0.5 + 1.8 * broad) * 0.6);
+        }
+        case 21: { g.tint = (1.0 + 0.2 * broad + 0.12 * octave(q, 5.0, px) + 0.3 * octave(q, 330.0, px)) * mix(vec3f(1.0), vec3f(0.9, 0.93, 1.0), saturate(0.5 - 2.0 * broad) * 0.35); }
+        case 22: {
+            let stones = octave(q, 210.0, px);
+            g.tint = vec3f(1.0 + 0.35 * broad + 0.9 * max(0.0, stones) + 0.35 * stones + 0.16 * octave(q, 4.0, px));
+            g.rough = 0.3 * broad + 0.2 * stones;
+        }
+        case 23: { g.tint = vec3f(1.0 + 0.055 * broad + 0.03 * octave(q, 5.0, px)); g.rough = 0.08 * broad; }
+        case 24: {
+            let stain = octave(q, 0.6, px) + 0.7 * octave(q + 2.2, 2.3, px);
+            g.tint = vec3f(1.0 + 0.24 * stain + 0.14 * octave(q, 19.0, px) + 0.2 * octave(q, 150.0, px)); g.rough = 0.25 * stain;
+        }
+        case 26: { g.tint = vec3f(1.0 + 0.08 * broad + 0.34 * octave(q, 420.0, px) + 0.16 * octave(q, 60.0, px)); }
+        default: {}
+    }
+    return g;
+}
+
+fn weave_of(p: vec3f, uv: vec2f, n: vec3f) -> Weave {
+    let dx = dpdx(p);
+    let dy = dpdy(p);
+    let ux = dpdx(uv);
+    let uy = dpdy(uv);
+    let a = cross(dy, n);
+    let b = cross(n, dx);
+    let t = a * ux.x + b * uy.x;
+    let q = a * ux.y + b * uy.y;
+    let k = inverseSqrt(max(1e-20, max(dot(t, t), dot(q, q))));
+    return Weave(t * k, q * k);
+}
+
+// A lit eye, drawn from the direction off its centre: sclera, limbus, iris fibres and pupil.
+fn eye_colour(d: vec2f, view: vec2f, colour: vec3f, pixel: f32) -> vec4f {
+    let r = length(d);
+    // The iris lies behind the cornea, so it slides against the rim as the eye turns away.
+    let q = d - view * 0.055 * (1.0 - smoothstep(0.2, 0.52, r));
+    let s = length(q);
+    let angle = atan2(q.y, q.x);
+    let sharp = 1.0 - smoothstep(0.0002, 0.0012, pixel);
+    let fibre = noise(vec2f(angle * 26.0, s * 9.0)) * 0.55 + noise(vec2f(angle * 61.0, s * 21.0)) * 0.45;
+    let collar = exp(-pow((s - 0.27) / 0.055, 2.0));
+    var iris = colour * (0.32 + 0.66 * mix(0.5, fibre, sharp)) + colour.grb * vec3f(0.45, 0.3, 0.12) * collar * 0.4;
+    iris *= 1.0 - 0.72 * smoothstep(0.4, 0.5, s);
+    iris = mix(vec3f(0.004), iris, smoothstep(0.165, 0.195, s));
+    let veins = pow(noise(d * vec2f(9.0, 34.0) + 3.7) * noise(d * vec2f(23.0, 71.0)), 2.2) * smoothstep(0.55, 0.95, abs(d.x)) * sharp;
+    let white = vec3f(0.62, 0.585, 0.555) - vec3f(0.02, 0.13, 0.13) * smoothstep(0.62, 1.0, abs(d.x)) - vec3f(0.03, 0.22, 0.22) * veins;
+    let limbus = smoothstep(0.455, 0.54, r);
+    // The upper lid and its lashes shade the top of the ball.
+    let shade = 1.0 - 0.6 * smoothstep(-0.05, 0.5, d.y) - 0.25 * smoothstep(0.35, 0.95, abs(d.x));
+    return vec4f(mix(iris, white * 0.86, limbus) * shade, limbus);
+}
+
 @fragment
-fn shade(input: Vertex) -> @location(0) vec4f {
+fn shade(input: Vertex) -> @location(0) vec4f { return lit(input); }
+
+// Hair: sharpen the picture's alpha to one pixel, then let it cover a share of the samples.
+@fragment
+fn shade_cut(input: Vertex) -> @location(0) vec4f {
+    let c = lit(input);
+    let sharp = saturate((c.a - 0.42) / max(fwidth(c.a), 0.0001) + 0.5);
+    if sharp < 0.02 { discard; }
+    return vec4f(c.rgb, sharp);
+}
+
+// A bump may tip a normal past the edge of sight, where any surface turns into a mirror. Bring it back into view.
+fn seen_from(n: vec3f, v: vec3f) -> vec3f {
+    return normalize(n + v * max(0.0, 0.12 - dot(n, v)) * 1.1);
+}
+
+fn lit(input: Vertex) -> vec4f {
     let obj = objects[input.id];
     let v = normalize(camera.eye_weight.xyz - input.world);
     var n = faceForward(normalize(input.normal), -v, input.normal);
-    let nv = saturate(dot(n, v));
-    let ear = obj.emission.y == 11.0;
-    let skin = obj.emission.y == 3.0 || obj.emission.y == 4.0 || ear;
-    var tissue = select(0.0,1.0,skin);
-    if ear {
-        tissue += 0.8;
-    } else if skin && obj.emission.w > 0.0 {
-        tissue += 0.65*smoothstep(0.038,0.076,-input.local.y);
-    } else if obj.emission.y == 4.0 {
-        let ala = (abs(input.local.x)-0.02)/0.015;
-        tissue += 0.42*saturate(1.0-ala*ala)*smoothstep(0.18,0.207,input.local.z);
+    let finish = obj.emission.y;
+    let grain_at = weave_of(input.world, input.uv, n);
+    // Gradients come first: pictures are then read only where a surface has one.
+    let ux = dpdx(input.uv);
+    let uy = dpdy(input.uv);
+    var colour = vec4f(1.0);
+    var flesh = vec4f(1.0);
+    if obj.pictures.x > 0.0 {
+        if finish == 12.0 { flesh = textureSampleGrad(skins, trilinear, input.uv, i32(obj.pictures.x) - 1, ux, uy); }
+        else { colour = textureSampleGrad(cloths, trilinear, input.uv, i32(obj.pictures.x) - 1, ux, uy); }
     }
+    if obj.pictures.y > 0.0 {
+        let relief = textureSampleGrad(cloths, trilinear, input.uv, i32(obj.pictures.y) - 1, ux, uy).xyz * 2.0 - 1.0;
+        n = normalize(grain_at.t * relief.x + grain_at.b * relief.y + n * max(0.2, relief.z));
+    }
+    if obj.pictures.w > 0.0 {
+        // A box's edges are rounded in the shading: the normal turns towards the next face within the bevel.
+        let size = vec3f(length(obj.model[0].xyz), length(obj.model[1].xyz), length(obj.model[2].xyz));
+        let gap = (0.5 - abs(input.local)) * size;
+        let lean = saturate(1.0 - gap / obj.pictures.w);
+        let round = sign(input.local) * lean * lean;
+        let axes = mat3x3f(obj.model[0].xyz / size.x, obj.model[1].xyz / size.y, obj.model[2].xyz / size.z);
+        let face_axis = abs(vec3f(dot(input.normal, axes[0]), dot(input.normal, axes[1]), dot(input.normal, axes[2])));
+        n = normalize(n + axes * (round * (1.0 - step(vec3f(0.5), face_axis))) * 0.9);
+    }
+    n = seen_from(n, v);
+    var nv = dot(n, v);
+    let skin = finish == 12.0;
+    let tissue = select(0.0, 1.0, skin);
     var strand = vec3f(0.0);
     let metal = saturate(obj.surface.x);
     var rough = clamp(obj.surface.y, 0.03, 1.0);
     let coat = saturate(obj.surface.z);
-    let footprint = length(fwidth(input.local));
     var tint = obj.tint.rgb * input.variety;
     if obj.emission.y == 7.0 {
         // A crowd figure's head part: a skin tone from the member's own variety, not the clothing.
@@ -391,13 +527,76 @@ fn shade(input: Vertex) -> @location(0) vec4f {
         tint = mix(vec3f(0.47, 0.25, 0.14), vec3f(0.86, 0.6, 0.46), tone);
     }
     if obj.surface.w > 0.0 {
-        tint *= mix(1.0, grain(input.local, footprint), saturate(obj.surface.w));
+        // Grain keeps its true size on a wall and on a pencil.
+        let size = vec3f(length(obj.model[0].xyz), length(obj.model[1].xyz), length(obj.model[2].xyz));
+        let along = select(select(input.local * size, (input.local * size).zyx, size.z > size.x && size.z > size.y), (input.local * size).yxz, size.y > size.x && size.y >= size.z);
+        tint *= mix(1.0, grain(along + obj.model[3].xyz * 0.37, length(fwidth(input.world))), saturate(obj.surface.w));
     }
     // Object-space threads stay attached to moving sleeves. Fade subpixel
     // detail before it can shimmer across shutter samples.
     let pixel = length(fwidth(input.world));
     let local_normal = cross(dpdx(input.local), dpdy(input.local));
-    if obj.emission.y > 0.0 {
+    var alpha = 1.0;
+    var wet = 0.0;
+    if finish >= 20.0 {
+        let g = ground_of(i32(finish), input.world, input.normal, pixel);
+        tint *= max(g.tint, vec3f(0.05));
+        rough = clamp(rough + g.rough, 0.05, 1.0);
+        var t = vec3f(1.0, 0.0, 0.0);
+        var b = vec3f(0.0, 0.0, 1.0);
+        if abs(input.normal.x) > 0.7 { t = vec3f(0.0, 0.0, 1.0); b = vec3f(0.0, 1.0, 0.0); }
+        else if abs(input.normal.z) > 0.7 { b = vec3f(0.0, 1.0, 0.0); }
+        n = normalize(n + t * clamp(g.bump.x, -0.7, 0.7) + b * clamp(g.bump.y, -0.7, 0.7));
+    } else if finish >= 12.0 {
+        if finish == 12.0 {
+            // Under hair the scalp takes its colour, so thin or parted hair never shows bare skin.
+            tint = mix(flesh.rgb * obj.tint.rgb, obj.dye.rgb, input.paint.r * obj.dye.w);
+            // Creases and pores are darker in the picture, so its brightness doubles as a height map.
+            let e = 1.0 / 2048.0;
+            let layer = i32(obj.pictures.x) - 1;
+            let green = vec4f(textureSampleGrad(skins, trilinear, input.uv + vec2f(e, 0.0), layer, ux, uy).g, textureSampleGrad(skins, trilinear, input.uv - vec2f(e, 0.0), layer, ux, uy).g,
+                              textureSampleGrad(skins, trilinear, input.uv + vec2f(0.0, e), layer, ux, uy).g, textureSampleGrad(skins, trilinear, input.uv - vec2f(0.0, e), layer, ux, uy).g);
+            let slope = vec2f(green.x - green.y, green.z - green.w) / max(0.05, flesh.g);
+            n = normalize(n - (grain_at.t * slope.x + grain_at.b * slope.y) * 0.42);
+            let near = 1.0 - smoothstep(0.0003, 0.0011, pixel);
+            if near > 0.0 {
+                let q = vec3f(input.uv * vec2f(1150.0, 1050.0), 0.5);
+                let bump = pores3(q) + 0.5 * pores3(q * 2.3);
+                n = normalize(n + (grain_at.t * bump.x + grain_at.b * bump.y) * 0.3 * near);
+                rough += 0.05 * bump.z * near;
+            }
+            rough = clamp(rough - 0.3 * (flesh.r - 0.45) * 0.4, 0.34, 0.7);
+        } else if finish == 13.0 {
+            let d = input.uv * 2.0 - 1.0;
+            let seen = vec2f(dot(v, grain_at.t), dot(v, grain_at.b));
+            let e = eye_colour(d, seen, obj.tint.rgb, pixel);
+            tint = e.rgb;
+            wet = 1.0;
+        } else if finish == 14.0 {
+            let c = from_srgb(colour.rgb);
+            let detail = clamp(c / max(obj.dye.rgb, vec3f(0.012)), vec3f(0.18), vec3f(2.4));
+            let grey = dot(detail, vec3f(0.3, 0.55, 0.15));
+            tint = mix(c * select(vec3f(1.0), obj.tint.rgb, obj.dye.w <= 0.0), obj.tint.rgb * mix(vec3f(grey), detail, 0.25), obj.dye.w);
+            alpha = colour.a;
+        } else if finish == 15.0 {
+            let c = from_srgb(colour.rgb);
+            let grey = clamp(dot(c, vec3f(0.3, 0.55, 0.15)) / max(0.01, dot(obj.dye.rgb, vec3f(0.3, 0.55, 0.15))), 0.12, 2.6);
+            tint = mix(c, obj.tint.rgb * grey, obj.dye.w);
+            alpha = colour.a;
+            // Two highlights shifted along the strand, as light leaves its surface and its core.
+            let flow = normalize(grain_at.b - n * dot(grain_at.b, n) + vec3f(1e-5));
+            let h = normalize(v + camera.key.xyz);
+            let shift = (grey - 1.0) * 0.12;
+            let a = dot(normalize(flow + n * (0.09 + shift)), h);
+            let b = dot(normalize(flow + n * (-0.13 + shift)), h);
+            let shine = select(0.0, 1.0, obj.pictures.z < 1.5);
+            let lobe = shine * pow(saturate(1.0 - a * a), 60.0) * 0.12 + pow(saturate(1.0 - b * b), 18.0) * 0.5 * dot(tint, vec3f(1.0)) * 0.6;
+            strand = (vec3f(0.05) + tint * 0.9) * lobe * saturate(dot(n, camera.key.xyz) * 0.8 + 0.2) * camera.key_color.rgb;
+        } else {
+            tint = from_srgb(colour.rgb) * obj.tint.rgb;
+            alpha = colour.a;
+        }
+    } else if obj.emission.y > 0.0 {
         let p = input.local * vec3f(length(obj.model[0].xyz), length(obj.model[1].xyz), length(obj.model[2].xyz));
         let uv = p.xy + p.z * vec2f(0.57, 0.83);
         if obj.emission.y == 1.0 {
@@ -409,86 +608,34 @@ fn shade(input: Vertex) -> @location(0) vec4f {
             let fleck = (noise(uv * 47.0) - 0.5) * (1.0 - smoothstep(0.01, 0.04, pixel));
             tint *= 0.88 + 0.24 * noise(uv * 2.2) + 0.32 * fleck;
             rough = min(1.0, rough + 0.1 * fleck);
-        } else if obj.emission.y == 8.0 {
-            let corner = smoothstep(0.32,0.95,abs(input.local.x));
-            let lid = smoothstep(0.06,0.5,abs(input.local.y));
-            let upper = smoothstep(-0.18,0.37,input.local.y);
-            tint *= (vec3f(0.68,0.66,0.62) - corner*vec3f(0.06,0.21,0.19) - lid*0.19) * (1.0-0.54*upper);
-            rough -= 0.09 * corner;
-        } else if obj.emission.y == 9.0 {
-            let radius = length(input.local.xz);
-            let radial = input.local.xz / max(0.01,radius);
-            let fibres = (noise(radial*19.0 + radius*1.4)-0.5) * (1.0-smoothstep(0.04,0.16,footprint));
-            tint *= (1.0 + 0.9*fibres) * (1.0 - 0.65*smoothstep(0.76,0.97,radius))
-                * (1.0-0.53*smoothstep(-0.15,0.74,-input.local.z));
-        } else if obj.emission.y == 5.0 || obj.emission.y == 6.0 {
-            let fur = obj.emission.y == 6.0;
-            let flow = select(vec3f(0.12,-1.0,-0.35), vec3f(0.0,-0.45,-1.0), fur);
+        } else if obj.emission.y == 6.0 {
+            let flow = vec3f(0.0,-0.45,-1.0);
             let axis = (obj.model * vec4f(flow,0.0)).xyz;
             let tangent = axis - n * dot(axis,n);
             let t = tangent * inverseSqrt(max(1e-8,dot(tangent,tangent)));
-            let strand_uv = vec2f(p.x + p.y * 0.12, p.z - p.y * 0.35);
-            let fibre = noise(strand_uv * vec2f(300,34));
-            let threads = noise(strand_uv * vec2f(1120,62)) - 0.5;
-            let detail = (1.0 - smoothstep(0.0004,0.002,pixel)) * threads;
-            tint *= 1.0 + (fibre - 0.5) * 0.46 * (1.0 - smoothstep(0.002,0.009,pixel)) + 0.46*detail;
+            // A short coat lies back and down: each face of the body takes its own projection, blended.
+            let facing = local_normal * local_normal;
+            let lie = p.z - p.y * 0.4;
+            let sides = vec2f(p.y + p.z * 0.4, lie);
+            let top = vec2f(p.x, lie);
+            let front = vec2f(p.x, p.y);
+            let hair = vec2f(820.0, 120.0);
+            let threads = noise(sides * hair) * facing.x + noise(top * hair) * facing.y + noise(front * hair) * facing.z - 0.5;
+            let tufts = noise(sides * vec2f(150,46)) * facing.x + noise(top * vec2f(150,46)) * facing.y + noise(front * vec2f(150,46)) * facing.z - 0.5;
+            let mottle = noise(vec2f(p.x + p.z, p.y * 1.3 - p.z * 0.4) * 11.0) - 0.5;
+            let detail = (1.0 - smoothstep(0.0006,0.0026,pixel)) * threads;
+            tint *= 1.0 + 0.2 * mottle + tufts * 0.2 * (1.0 - smoothstep(0.003,0.012,pixel)) + 0.5*detail;
             rough = clamp(rough + 0.28*detail,0.36,0.92);
             let th = dot(t,normalize(v+camera.key.xyz)) + 0.09;
             let band = saturate(1.0-th*th);
             strand = (0.016 + 0.09*tint) * (1.0+detail) * pow(band,18.0) * saturate(dot(n,camera.key.xyz)) * camera.key_color.rgb;
-        } else if skin && pixel < 0.012 {
-            // Blend projections in object space to avoid seams or stretched pores at the temples.
-            let weight = local_normal * local_normal;
-            let axis = weight / max(1e-24, dot(weight, vec3f(1.0)));
-            var tile = p * 7.5;
-            if obj.emission.y == 4.0 {
-                tile.y += 2.6*p.x*p.x + 0.12*abs(p.x);
-            }
-            let detail = textureSampleLevel(skin_tile, skin_repeat, tile.yz, 0.0).rg * axis.x
-                       + textureSampleLevel(skin_tile, skin_repeat, tile.xz, 0.0).rg * axis.y
-                       + textureSampleLevel(skin_tile, skin_repeat, tile.xy, 0.0).rg * axis.z;
-            let warmth = (detail.r - 0.48) * (1.0 - smoothstep(0.003, 0.012, pixel));
-            let pores = (detail.g - 0.43) * (1.0 - smoothstep(0.001, 0.0035, pixel));
-            let pigment = noise(uv*93.0) - 0.5;
-            tint *= vec3f(1.0 + 0.12 * pores) + vec3f(0.09, 0.16, 0.22) * warmth
-                - vec3f(0.065,0.092,0.105)*pigment*(1.0-smoothstep(0.002,0.008,pixel));
-            rough = clamp(rough + 0.26 * pores + 0.16 * warmth, 0.3, 0.85);
-            if pixel < 0.0022 {
-                let coarse = pores3(tile * vec3f(26,46,33));
-                let fine = pores3(tile * vec3f(89,105,98)) * (1.0-smoothstep(0.00025,0.0008,pixel));
-                let frame = mat3x3f(normalize(obj.model[0].xyz),normalize(obj.model[1].xyz),normalize(obj.model[2].xyz));
-                let bump = frame * (coarse + 0.58*fine) * (0.85 + 1.8 * abs(pores));
-                n = normalize(n + (bump - n*dot(n,bump)) * (1.0 - smoothstep(0.0006,0.0022,pixel)));
-            }
-            if obj.emission.y == 4.0 {
-                let x = abs(input.local.x);
-                let y = input.local.y;
-                let front = smoothstep(0.05,0.14,input.local.z);
-                let vascular = (1.0 - smoothstep(0.01,0.079,abs(y-0.154))) * front;
-                let forehead = smoothstep(0.223,0.292,y) * front;
-                let nose = front * (1.0-smoothstep(0.012,0.045,x)) * smoothstep(0.12,0.15,y) * (1.0-smoothstep(0.2,0.245,y));
-                let temple = smoothstep(0.1,0.15,x) * (1.0-smoothstep(0.04,0.1,abs(y-0.234)));
-                tint *= 1.0 + vec3f(0.09,-0.04,-0.035)*nose + vec3f(-0.07,-0.015,0.04)*temple;
-                rough = clamp(rough - 0.09*nose - 0.045*forehead + 0.04*vascular,0.31,0.85);
-                let jaw = 1.0 - smoothstep(0.028,0.115,y);
-                tint *= 1.0 + vec3f(0.078,-0.038,-0.045)*vascular + vec3f(0.043,0.017,-0.062)*forehead
-                    + vec3f(-0.044,-0.012,0.044)*jaw;
-                let q = vec2f(x - 0.015, y - 0.135) / vec2f(0.008, 0.0045);
-                let cavity = (1.0 - smoothstep(0.18, 1.3, dot(q,q))) * front;
-                let socket = vec2f(x-0.066,y-0.209)/vec2f(0.058,0.038);
-                let corner = vec2f(x-0.044,y-0.092)/vec2f(0.014,0.009);
-                tint *= (1.0 - 0.89 * cavity) * (1.0 - 0.21 * front *
-                    (1.0 - smoothstep(0.24,1.3,min(dot(socket,socket),dot(corner,corner)))));
-                rough = mix(rough,0.92,cavity);
-            } else if obj.emission.w > 0.0 {
-                tint *= 1.0 + vec3f(0.1,-0.046,-0.055)*(1.0-smoothstep(0.0,0.024,abs(input.local.y+0.044)));
-            }
         }
     }
+    n = seen_from(n, v);
+    nv = dot(n, v);
     let diffuse = tint * (1.0-metal);
     let r = reflect(-v, n);
-    let dielectric = select(0.04,0.008,obj.emission.y == 8.0 || obj.emission.y == 9.0);
-    let f0 = mix(vec3f(select(dielectric,0.028,skin)), tint, metal);
+    let f0 = mix(vec3f(select(0.04, 0.028, skin)), tint, metal);
     let key = direct(n,v,camera.key.xyz,diffuse,f0,rough,coat,tissue) * camera.key_color.rgb + strand;
     // A kicker is flagged off the floor: level surfaces take its light but not its highlight,
     // which at a grazing angle is a mirror of the lamp whatever the material.
@@ -505,7 +652,7 @@ fn shade(input: Vertex) -> @location(0) vec4f {
         lamps += direct(n,v,to / max(d, 0.001),diffuse,f0,rough,coat,tissue) * camera.lamps[i * 2u + 1u].rgb
             * fall * fall / (1.0 + d * d);
     }
-    let reflection = studio(r,rough) * fresnel(f0,nv) + studio(r,0.2) * coat * fresnel(vec3f(0.04),nv);
+    let reflection = studio(r,rough) * soft_fresnel(f0,nv,rough) + studio(r,0.2) * coat * fresnel(vec3f(0.04),nv);
     // Occlusion hides the sky and the fill, not the shadowed key. Glass is not in the depth prepass.
     var open = 1.0;
     if camera.screen.w > 0.0 && obj.tint.a >= 1.0 {
@@ -521,12 +668,23 @@ fn shade(input: Vertex) -> @location(0) vec4f {
     var color = key * visibility(input.world,n) + (rim + lamps) * mix(1.0, open, 0.5) + ambient * open
         + reflection * mix(1.0, open, 0.75);
     var opacity = obj.tint.a;
+    if finish == 14.0 {
+        // Fibres standing off the cloth catch light at the edge.
+        color += tint * (ambient_light(n) * open + camera.key_color.rgb * 0.25 * saturate(dot(n, camera.key.xyz) + 0.3)) * pow(1.0 - nv, 4.0) * 0.7;
+    }
+    if wet > 0.0 {
+        // The tear film: a sharp window of the key light, and the room.
+        let film = fresnel(vec3f(0.028), nv);
+        color = color * (1.0 - film.x) + (studio(r, 0.06) * 0.5 + camera.key_color.rgb * pow(saturate(dot(r, camera.key.xyz)), 420.0) * 26.0) * film;
+        color += camera.rim_color.rgb * pow(saturate(dot(r, camera.rim.xyz)), 260.0) * 6.0 * film;
+    }
+    opacity *= alpha;
     if obj.emission.y == 10.0 {
         // Alpha blending must not attenuate the tear film's reflection a second time.
         opacity = fresnel(vec3f(0.025),nv).x;
         let glint = pow(saturate(dot(r,camera.key.xyz)),360.0);
         color = (color + 0.64*glint*camera.key_color.rgb) / max(opacity,0.025);
-    } else if opacity < 1.0 {
+    } else if obj.tint.a < 1.0 {
         let edge = fresnel(vec3f(0.02),nv).x;
         opacity = mix(opacity, 1.0, edge * min(1.0, opacity * 10.0));
         color += reflection * (1.0-opacity) * 1.8;
@@ -543,11 +701,30 @@ fn sky_vs(@builtin(vertex_index) i: u32) -> @builtin(position) vec4f {
     return vec4f(uv * 2.0 - 1.0, 1.0, 1.0);
 }
 
+// Broken cloud on a flat ceiling, lit from the key and thinning to the horizon.
+fn clouds(dir: vec3f, sky: vec3f) -> vec3f {
+    let cover = camera.lamps[1].w;
+    if cover <= 0.0 || dir.y < 0.015 { return sky; }
+    let p = dir.xz / (dir.y + 0.16) * 1.5;
+    var sum = 0.0;
+    var size = 0.5;
+    var q = p + 0.35 * vec2f(noise(p * 1.3), noise(p * 1.3 + 9.0));
+    for (var i = 0; i < 6; i++) { sum += size * noise(q); q = q * mat2x2f(1.64, 1.2, -1.2, 1.64) + 3.7; size *= 0.52; }
+    let edge = 0.72 - 0.34 * cover;
+    let body = smoothstep(edge, edge + 0.26, sum);
+    let toward = noise((p + camera.key.xz * 0.12) * 2.0) - noise(p * 2.0);
+    let lit = camera.key_color.rgb * (0.36 + 0.3 * saturate(0.4 - toward)) + camera.above.rgb * 0.5;
+    let under = mix(camera.above.rgb * 0.75 + camera.key_color.rgb * 0.1, camera.horizon.rgb, 0.35);
+    let colour = mix(lit, under, smoothstep(edge + 0.12, edge + 0.5, sum)) * (1.0 + 0.8 * camera.ground.w * pow(saturate(dot(dir, camera.key.xyz)), 6.0));
+    return mix(sky, colour, body * 0.9 * smoothstep(0.015, 0.2, dir.y));
+}
+
 @fragment
 fn sky(@builtin(position) pos: vec4f) -> @location(0) vec4f {
     let ndc = vec2f(pos.x / camera.screen.x * 2.0 - 1.0, 1.0 - pos.y / camera.screen.y * 2.0);
     let far = camera.inverse * vec4f(ndc, 1.0, 1.0);
-    return vec4f(sky_color(normalize(far.xyz / far.w - camera.eye_weight.xyz)), 1.0);
+    let dir = normalize(far.xyz / far.w - camera.eye_weight.xyz);
+    return vec4f(clouds(dir, sky_color(dir)), 1.0);
 }
 
 @vertex
@@ -568,12 +745,8 @@ fn seen(pixel: vec2i, size: vec2i) -> vec4f {
 // Ambient occlusion (scalable ambient obscurance): a nearby surface in front of this
 // pixel's tangent plane hides part of the sky from it. Twelve taps on a spiral, turned
 // per pixel on a 4x4 tile that the lit pass averages away. Drawn once a frame, at half size.
-@fragment
-fn occlude(@builtin(position) pos: vec4f) -> @location(0) vec4f {
-    let size = vec2i(textureDimensions(scene_depth));
-    let pixel = vec2i(pos.xy);
-    let c = seen(pixel, size);
-    if c.w == 0.0 { return vec4f(1.0); }
+fn cavities(pixel: vec2i, size: vec2i, c: vec4f) -> f32 {
+    if c.w == 0.0 || camera.screen.w == 0.0 { return 1.0; }
     // The nearer neighbour on each axis, so the normal does not bend across a silhouette.
     let l = seen(pixel - vec2i(1, 0), size).xyz - c.xyz;
     let r = seen(pixel + vec2i(1, 0), size).xyz - c.xyz;
@@ -582,14 +755,14 @@ fn occlude(@builtin(position) pos: vec4f) -> @location(0) vec4f {
     let dx = select(r, -l, dot(l, l) < dot(r, r));
     let dy = select(d, -u, dot(u, u) < dot(d, d));
     let face = cross(dy, dx);
-    if dot(face, face) < 1e-20 { return vec4f(1.0); }
+    if dot(face, face) < 1e-20 { return 1.0; }
     let n = faceForward(normalize(face), c.xyz - camera.eye_weight.xyz, face);
     let m = camera.projection_view;
     let depth = dot(vec4f(m[0][3], m[1][3], m[2][3], m[3][3]), vec4f(c.xyz, 1.0));
     let scale = 0.5 * f32(size.y) * length(vec3f(m[0][1], m[1][1], m[2][1]));
     // Half a metre of reach, capped on screen: a close-up shades pores and collars, not the room.
     let reach = min(0.5 * scale / max(depth, 0.05), 0.11 * f32(size.y));
-    if reach < 1.0 { return vec4f(1.0); }
+    if reach < 1.0 { return 1.0; }
     let radius = reach * depth / scale;
     let r2 = radius * radius;
     let bias = 0.03 * radius + 0.0006 * depth;
@@ -609,15 +782,101 @@ fn occlude(@builtin(position) pos: vec4f) -> @location(0) vec4f {
         let f = max(1.0 - vv / r2, 0.0);
         sum += q.w * f * f * max(dot(v, n) - bias, 0.0) * inverseSqrt(vv + 0.0001 * r2);
     }
-    return vec4f(max(0.0, 1.0 - sum * 2.0 / 12.0));
+    return max(0.0, 1.0 - sum * 2.0 / 12.0);
+}
+
+// Light shafts: how much of the air between the lens and this pixel the key light reaches, brighter looking towards
+// it. Ten shadow-map taps along the ray, started at a different depth in each cell of the 4x4 tile.
+fn shafts(pixel: vec2i, c: vec4f) -> f32 {
+    if camera.shade.w <= 0.0 { return 0.0; }
+    let eye = camera.eye_weight.xyz;
+    let away = c.xyz - eye;
+    let far = length(away);
+    let ray = away / max(far, 0.001);
+    let depth = select(camera.key.w * 1.8, min(far, camera.key.w * 1.8), c.w > 0.0);
+    let start = f32((u32(pixel.x) & 3u) * 4u + ((u32(pixel.y) * 7u + u32(pixel.x) * 2u) & 3u)) / 16.0;
+    var lit = 0.0;
+    for (var i = 0; i < 10; i++) {
+        let q = light_clip(eye + ray * depth * (f32(i) + start) / 10.0);
+        let edge = max(abs(q.x), abs(q.y));
+        if edge < 1.0 && q.z > 0.0 && q.z < 1.0 {
+            lit += textureSampleCompareLevel(shadows, pcf, q.xy * vec2f(0.5, -0.5) + 0.5, q.z - 0.0006) * (1.0 - smoothstep(0.8, 1.0, edge));
+        }
+    }
+    let towards = 0.5 + 0.5 * dot(ray, camera.key.xyz);
+    return lit / 10.0 * (1.0 - exp(-0.11 * depth)) * (0.22 + 0.78 * towards * towards * towards);
+}
+
+@fragment
+fn occlude(@builtin(position) pos: vec4f) -> @location(0) vec4f {
+    let size = vec2i(textureDimensions(scene_depth));
+    let pixel = vec2i(pos.xy);
+    let c = seen(pixel, size);
+    return vec4f(cavities(pixel, size, c), shafts(pixel, c), 0.0, 1.0);
 }
 
 @fragment
 fn accumulate(@builtin(position) pos: vec4f) -> @location(0) vec4f {
-    return textureLoad(image, vec2i(pos.xy), 0) * camera.eye_weight.w;
+    var x = textureLoad(image, vec2i(pos.xy), 0);
+    if camera.shade.w > 0.0 {
+        let t = 1.0 / vec2f(textureDimensions(cavity));
+        let uv = pos.xy / camera.screen.xy;
+        let air = 0.25 * (textureSampleLevel(cavity, bilinear, uv + t * vec2f(-1.5,-1.5), 0.0).g
+            + textureSampleLevel(cavity, bilinear, uv + t * vec2f(0.5,-1.5), 0.0).g
+            + textureSampleLevel(cavity, bilinear, uv + t * vec2f(-1.5,0.5), 0.0).g
+            + textureSampleLevel(cavity, bilinear, uv + t * vec2f(0.5,0.5), 0.0).g) * camera.shade.w;
+        x = vec4f(x.rgb * (1.0 - 0.15 * air) + camera.key_color.rgb * 0.15 * air, x.a);
+    }
+    return x * camera.eye_weight.w;
 }
 
-fn tone(x: vec3f) -> vec3f {
+// Lens blur from depth. Blur radius in pixels is the lens strength times the change in 1/depth from the focal plane.
+// Returns the radius and 1/depth, taking the nearest of the small depth texels so a sharp face keeps its edge.
+fn blur_at(p: vec2f) -> vec2f {
+    let size = vec2i(textureDimensions(scene_depth));
+    let uv = p / camera.screen.xy;
+    let q = vec2i(floor(uv * vec2f(size) - 0.5));
+    var z = 1.0;
+    for (var k = 0; k < 4; k++) { z = min(z, textureLoad(scene_depth, clamp(q + vec2i(k & 1, k >> 1), vec2i(0), size - 1), 0)); }
+    let ndc = vec4f(uv * vec2f(2.0, -2.0) + vec2f(-1.0, 1.0), z * 2.0 - 1.0, 1.0);
+    let near = camera.inverse[0].w * ndc.x + camera.inverse[1].w * ndc.y + camera.inverse[2].w * ndc.z + camera.inverse[3].w;
+    return vec2f(min(18.0, camera.light.w * camera.screen.y / 1080.0 * abs(near - 1.0 / max(camera.mid.w, 0.05))), near);
+}
+
+@fragment
+fn defocus(@builtin(position) pos: vec4f) -> @location(0) vec4f {
+    let here = textureLoad(image, vec2i(pos.xy), 0);
+    if camera.light.w <= 0.0 { return here; }
+    let c = blur_at(pos.xy);
+    // Something nearer and out of focus spills over a sharp pixel.
+    var reach = c.x;
+    for (var k = 0; k < 8; k++) {
+        let a = f32(k) * 0.7853982;
+        let d = select(6.0, 14.0, (k & 1) == 1);
+        let t = blur_at(pos.xy + vec2f(cos(a), sin(a)) * d);
+        if t.y > c.y * 1.03 && t.x > d { reach = max(reach, t.x); }
+    }
+    if reach < 0.6 { return here; }
+    var sum = here.rgb;
+    var total = 1.0;
+    for (var k = 0; k < 44; k++) {
+        let d = sqrt((f32(k) + 0.6) / 44.0) * reach;
+        let a = f32(k) * 2.3999632;
+        let at = pos.xy + vec2f(cos(a), sin(a)) * d;
+        let t = blur_at(at);
+        // A surface behind this one cannot spread over it further than this one's own blur.
+        let own = select(t.x, min(t.x, c.x * 1.4), t.y < c.y);
+        let w = smoothstep(d - 1.2, d + 0.4, own);
+        sum += min(textureSampleLevel(image, bilinear, at / camera.screen.xy, 0.0).rgb, vec3f(24.0)) * w;
+        total += w;
+    }
+    return vec4f(sum / total, here.a);
+}
+
+fn tone(hdr: vec3f) -> vec3f {
+    // Very bright colour burns towards white, as film does, and never clips to a neon hue.
+    let top = max(hdr.r, max(hdr.g, hdr.b));
+    let x = mix(hdr, vec3f(dot(hdr, vec3f(0.2126, 0.7152, 0.0722)) * 0.6 + top * 0.4), 0.7 * smoothstep(0.9, 9.0, top));
     let c = saturate((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14));
     return pow(c, vec3f(1.0 / 2.2));
 }

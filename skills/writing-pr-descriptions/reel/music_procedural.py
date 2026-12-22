@@ -23,6 +23,8 @@ import scipy.io.wavfile as wavfile
 import scipy.signal as sg
 from scipy.ndimage import maximum_filter1d, uniform_filter1d
 
+from tunes import compose, pick_tune, strain
+
 SR = 44100
 STYLES = ["jazz", "lofi", "garage", "fighter", "rocksteady", "rumba", "powermetal", "deephouse", "techno",
           "pop", "funk", "arcade", "medieval"]
@@ -40,6 +42,7 @@ ap.add_argument("--soundfont", default="", help="a General MIDI SoundFont to pla
 ap.add_argument("--synth", action="store_true", help="synthesise every instrument, even when a SoundFont is given")
 ap.add_argument("--take", choices=TAKES, help="override the seeded performance without changing the score")
 ap.add_argument("--arc", default="", help="the story as JSON: scenes with energy and emotion, speech spans, and the music brief")
+ap.add_argument("--tune", default="", help="play this tune from the songbook in tunes.py as written; none for the phrase generator")
 A = ap.parse_args()
 # The story, when the build gives one. Without it a piece plays its seeded song form, as before.
 ARC = None
@@ -1298,6 +1301,19 @@ hook_progs = [x for x in PROGRESSIONS[ST] if x[0][0] != 0] or verse_progs
 PROG = {"A": verse_progs[int(spec_rng.integers(len(verse_progs)))]}
 hook_progs = [x for x in hook_progs if x != PROG["A"]]
 PROG["B"] = PROG["A"] if ST == "deephouse" else hook_progs[int(spec_rng.integers(len(hook_progs)))]
+# A new tune every time: three reels in four get one composed from the songbook's rhythms, shapes and chords, the rest one
+# from the phrase generator. It brings its own chords, and draws on unused bytes of the seed, so no other part changes.
+BOOK = "medieval" if MEDIEVAL else ST
+if A.tune not in ("", "none"):
+    WRITTEN = pick_tune(A.tune, BOOK)
+    if not WRITTEN:
+        ap.error(f"no tune called {A.tune} for this style")
+    WRITTEN = [strain(WRITTEN[1]), strain(WRITTEN[2])]
+else:
+    WRITTEN = compose(BOOK, seed[8:].hex(), SCALE[ST]) if A.tune == "" and seed[7] < 192 else None
+SUNG = {}
+if WRITTEN:
+    (PROG["B"], SUNG["B"]), (PROG["A"], SUNG["A"]) = WRITTEN
 
 # The song, in four-bar sections: A verse, B hook, C break. The last section is always the hook.
 FORMS = {1: ["B"], 2: ["AB"], 3: ["BAB", "ABB"], 4: ["ABAB", "BABB", "BACB"], 5: ["ABABB", "BABCB", "ABACB"],
@@ -1369,6 +1385,8 @@ if tag:
 plan = plan[:home]
 P = 4
 TURNAROUND = bool(spec_rng.random() < (0.35 if ST == "techno" else 0.72))
+if WRITTEN:  # a written strain already has its cadence
+    TURNAROUND = False
 tech_mode = str(spec_rng.choice(["dub", "acid"])) if ST == "techno" else ""
 funk_mode = str(spec_rng.choice(["funk", "disco"])) if ST == "funk" else ""
 SWING = {"jazz": (0.68, 0.74), "lofi": (0.12, 0.19), "garage": (0.10, 0.16), "fighter": (0, 0),
@@ -1964,6 +1982,12 @@ if ST == "deephouse":  # a singer repeats notes and moves by step
     ODDS = (0.36, 0.50, 0.12, 0.02, 0)
 
 
+def pitch(d):
+    """A tune's degree as a MIDI note. Written tunes use the whole scale, whatever notes the generator keeps to."""
+    scale = SCALE[ST] if WRITTEN else TUNE
+    return key + 12 + 12 * (d // len(scale)) + scale[d % len(scale)]
+
+
 def deg_midi(d):
     return key + 12 + 12 * (d // L) + TUNE[d % L]
 
@@ -1977,7 +2001,7 @@ def chord_pcs(b, on):
 def inflect(m, b, on):
     """Bend a scale note a semitone on to a borrowed chord's own note, such as the leading tone over a major V."""
     pcs = chord_pcs(b, on)
-    if m % 12 not in pcs and L == 7:
+    if m % 12 not in pcs and (L == 7 or WRITTEN):
         for step in (1, -1):
             if (m + step) % 12 in pcs and (m + step - key - lift_at(b)) % 12 not in SCALE[ST]:
                 return m + step
@@ -2084,10 +2108,10 @@ def compose_melody():
     out = []
 
     def lay(b, on, ln, d, role):
-        out.append((b, on, ln, inflect(deg_midi(d) + lift_at(b), b, on), role))
+        out.append((b, on, ln, inflect(pitch(d) + lift_at(b), b, on), role))
 
-    hook = write_phrase(cell, starts["B"] or [1], True, 5 * L / 7)
-    pickup = bool(lead_rng.random() < 0.6) and hook[0][1] == 0
+    hook = SUNG["B"] if WRITTEN else write_phrase(cell, starts["B"] or [1], True, 5 * L / 7)
+    pickup = not WRITTEN and bool(lead_rng.random() < 0.6) and hook[0][1] == 0
     for b0 in starts["B"]:
         for k, on, ln, d in hook:
             lay(b0 + k, on, ln, d, "call")
@@ -2108,7 +2132,7 @@ def compose_melody():
                     lay(b + k - 2, on, ln, d, "call")
     if starts["A"]:
         thin = [n for j, n in enumerate(cell) if len(cell) < 4 or j != len(cell) - 2]
-        verse = write_phrase(thin if lead_rng.random() < 0.6 else cells[int(lead_rng.integers(len(cells)))], starts["A"], False, 2 * L / 7)
+        verse = SUNG["A"] if WRITTEN else write_phrase(thin if lead_rng.random() < 0.6 else cells[int(lead_rng.integers(len(cells)))], starts["A"], False, 2 * L / 7)
         for b0 in starts["A"]:
             for k, on, ln, d in verse:
                 lay(b0 + k, on, ln, d, "call" if k < 2 else "ans")

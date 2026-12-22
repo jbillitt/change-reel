@@ -7,8 +7,8 @@ const HDR: TextureFormat = TextureFormat::Rgba16Float;
 const DISPLAY: TextureFormat = TextureFormat::Rgba8UnormSrgb;
 const DEPTH: TextureFormat = TextureFormat::Depth32Float;
 const MSAA: u32 = 4;
-/// Object block in lit.wgsl: model, tint, surface, emission, then crowd, crowd look and crowd motion.
-const OBJECT_FLOATS: usize = 40;
+/// Object block in lit.wgsl: model, tint, surface, emission, crowd, crowd look, crowd motion, pictures and dye.
+const OBJECT_FLOATS: usize = 48;
 const OBJECT_BYTES: u64 = OBJECT_FLOATS as u64 * 4;
 /// A crowd draw sets the top bit of instance_index: 11 bits name the object, 20 bits the member.
 const CROWD: u32 = 1 << 31;
@@ -27,8 +27,6 @@ pub struct Mesh {
     pub wood: f32,
     #[serde(default)]
     pub finish: u8,
-    #[serde(default)]
-    pub anatomy: Option<crate::anatomy::Shape>,
     /// Reuse an earlier mesh's triangles, so a crowd of one shape costs one upload.
     #[serde(default)]
     pub of: Option<usize>,
@@ -38,6 +36,30 @@ pub struct Mesh {
     /// Draw this shape many times, each member placed and varied on the GPU.
     #[serde(default)]
     pub crowd: Option<Crowd>,
+    /// A surface of one of the world's people: built and posed by people.rs.
+    #[serde(default)]
+    pub figure: Option<crate::people::Part>,
+    /// Pictures from the people folder: colour, and relief as a normal map.
+    #[serde(default)]
+    pub picture: Option<String>,
+    #[serde(default)]
+    pub relief: Option<String>,
+    /// The picture's alpha cuts the shape out (hair, lashes, brows).
+    #[serde(default)]
+    pub cutout: bool,
+    /// The picture's own average colour, and how far the mesh colour replaces it (0 keeps the picture).
+    #[serde(default)]
+    pub dye: [f32; 4],
+    /// Round the edges of a box this much, in its own metres.
+    #[serde(default)]
+    pub bevel: f32,
+}
+
+/// The people of one world and the proportions of the rig that moves them.
+#[derive(serde::Deserialize)]
+pub struct Cast {
+    pub actors: Vec<crate::people::Actor>,
+    pub rig: crate::people::Rig,
 }
 
 /// One draw call for up to a million members: the shader lays them out from these numbers.
@@ -71,14 +93,13 @@ pub struct Sample {
     pub models: Vec<[f32; 16]>,
     pub glow: Vec<f32>,
     #[serde(default)]
-    pub jaws: Vec<(usize, f32)>,
-    #[serde(default)]
-    pub bends: Vec<(usize, f32)>,
-    #[serde(default)]
     pub light: Light,
     /// Crowd mesh, its clock in seconds, how many members are shown and how high they bounce.
     #[serde(default)]
     pub crowds: Vec<(usize, f32, f32, f32)>,
+    /// One pose for each person in the world.
+    #[serde(default)]
+    pub people: Vec<crate::people::Pose>,
 }
 
 /// The set's lighting and the film's grade, per sample so a world can animate them.
@@ -130,6 +151,13 @@ pub struct Light {
     pub occlusion: f32,
     /// The rim is a kicker behind the subject: keep its highlight off floors and table tops.
     pub kicker: f32,
+    /// Dust in the air that shows the key light as shafts; zero skips the march.
+    pub haze: f32,
+    /// Cloud cover, 0 to 1.
+    pub clouds: f32,
+    /// Distance to the focal plane, and the lens strength in pixels per unit of 1/distance; zero is a pinhole.
+    pub focus: f32,
+    pub lens: f32,
 }
 
 impl Default for Light {
@@ -175,6 +203,10 @@ impl Default for Light {
             misregister: 0.0,
             occlusion: 0.0,
             kicker: 0.0,
+            clouds: 0.0,
+            focus: 0.0,
+            lens: 0.0,
+            haze: 0.0,
         }
     }
 }
@@ -297,19 +329,42 @@ fn camera_block(sample: &Sample, weight: f32, size: Extent3d) -> [f32; CAMERA_FL
         put(84 + i * 8, [lamp[0], lamp[1], lamp[2]], lamp[3]);
         put(88 + i * 8, [lamp[4], lamp[5], lamp[6]], 0.0);
     }
+    drop(put);
+    c[91] = l.clouds.clamp(0.0, 1.0);
+    let mut put = |at: usize, v: [f32; 3], w: f32| {
+        c[at..at + 3].copy_from_slice(&v);
+        c[at + 3] = w;
+    };
     put(116, [l.outline, l.cel, l.palette], l.paper);
     put(120, l.ink, l.tilt);
-    put(124, l.shade, 0.0);
-    put(128, l.mid, 0.0);
-    put(132, l.highlight, 0.0);
+    put(124, l.shade, l.haze.clamp(0.0, 2.0));
+    put(128, l.mid, l.focus.max(0.0));
+    put(132, l.highlight, l.lens.max(0.0));
     put(136, [l.scanlines, l.ruled, l.halftone], l.misregister);
     c
 }
 
+#[derive(Clone)]
 struct Draw {
     vertices: Range<u32>,
+    /// Set for a figure: its triangles, by index into the shared vertices.
+    index: Option<Range<u32>>,
     instances: Range<u32>,
     center: [f32; 3],
+}
+
+impl Draw {
+    fn vertex(&self) -> u32 { self.vertices.start }
+}
+
+/// The compute pass that poses people, and what it reads.
+struct Posing {
+    wardrobe: crate::people::Wardrobe,
+    pipeline: ComputePipeline,
+    group: BindGroup,
+    groups: u32,
+    palette: Buffer,
+    face: Buffer,
 }
 
 struct Stage {
@@ -324,9 +379,27 @@ impl Stage {
     }
 }
 
+struct Gpu { device: Arc<Device>, queue: Arc<Queue> }
+
+/// One device for the whole film, so its worlds can share pictures.
+fn gpu() -> Result<&'static Gpu> {
+    static GPU: std::sync::OnceLock<std::result::Result<Gpu, String>> = std::sync::OnceLock::new();
+    GPU.get_or_init(|| {
+        let adapter = pollster::block_on(Instance::default().request_adapter(&RequestAdapterOptions {
+            power_preference: PowerPreference::HighPerformance,
+            ..Default::default()
+        }))
+        .ok_or("no WebGPU adapter available")?;
+        let (device, queue) = pollster::block_on(adapter.request_device(&DeviceDescriptor::default(), None)).map_err(|e| e.to_string())?;
+        Ok(Gpu { device: Arc::new(device), queue: Arc::new(queue) })
+    }).as_ref().map_err(|e| e.clone().into())
+}
+
+pub struct Library { skins: crate::textures::Layers, cloths: crate::textures::Layers, views: [TextureView; 2] }
+
 pub struct Renderer {
     device: Arc<Device>,
-    queue: Queue,
+    queue: Arc<Queue>,
     size: Extent3d,
     pitch: u32,
     output: Texture,
@@ -345,11 +418,18 @@ pub struct Renderer {
     sky: Stage,
     glass: Stage,
     accumulate: Stage,
+    /// The exposed frame after the lens blur, which bloom and the display read.
+    soft: TextureView,
+    defocus: Stage,
     display: Stage,
     /// The bloom pyramid: half, quarter ... resolution levels, and the passes that fill them in order.
     levels: Vec<TextureView>,
     bloom: Vec<Glow>,
     vertices: Buffer,
+    /// Picture coordinates and vertex paint, which never move.
+    looks: Buffer,
+    index: Buffer,
+    posing: Option<Posing>,
     camera: Buffer,
     objects: Buffer,
     /// Every sample's camera and objects, uploaded once per frame and copied in before each sample's passes.
@@ -363,15 +443,21 @@ pub struct Renderer {
 }
 
 impl Renderer {
-    pub fn new(width: u32, height: u32, meshes: Vec<Mesh>) -> Result<Self> {
-        let adapter =
-            pollster::block_on(Instance::default().request_adapter(&RequestAdapterOptions {
-                power_preference: PowerPreference::HighPerformance,
-                ..Default::default()
-            }))
-            .ok_or("no WebGPU adapter available")?;
-        let (device, queue) =
-            pollster::block_on(adapter.request_device(&DeviceDescriptor::default(), None))?;
+    /// The pictures every world of a film uses, decoded and sent to the GPU once.
+    pub fn library<'a>(meshes: impl Iterator<Item = &'a Mesh>) -> Result<Library> {
+        let gpu = gpu()?;
+        let mut skins = crate::textures::Layers::new(2048, TextureFormat::Rgba8UnormSrgb);
+        let mut cloths = crate::textures::Layers::new(1024, TextureFormat::Rgba8Unorm);
+        for m in meshes {
+            if let Some(name) = &m.picture { if m.finish == 12 { skins.layer(name) } else { cloths.layer(name) }; }
+            if let Some(name) = &m.relief { cloths.layer(name); }
+        }
+        let (a, b) = (skins.upload(&gpu.device, &gpu.queue)?, cloths.upload(&gpu.device, &gpu.queue)?);
+        Ok(Library { skins, cloths, views: [a, b] })
+    }
+
+    pub fn new(width: u32, height: u32, meshes: Vec<Mesh>, cast: Option<Cast>, library: &Library) -> Result<Self> {
+        let Gpu { device, queue } = gpu()?;
         let limits = device.limits();
         if width == 0 || height == 0 || width.max(height) > limits.max_texture_dimension_2d {
             return Err("invalid film dimensions".into());
@@ -390,15 +476,16 @@ impl Renderer {
         let mut solid = Vec::new();
         let mut transparent = Vec::new();
         let mut moving = Vec::new();
-        for (i, mut mesh) in meshes.into_iter().enumerate() {
-            if let Some(shape) = mesh.anatomy {
-                if mesh.of.is_some() || !mesh.positions.is_empty() || !mesh.normals.is_empty() {
-                    return Err(
-                        format!("mesh {i}: native surfaces cannot also specify geometry").into(),
-                    );
-                }
-                (mesh.positions, mesh.normals) = shape.generate();
-            }
+        let mut cutout = Vec::new();
+        let mut looks: Vec<[u16; 4]> = Vec::new();
+        let mut index: Vec<u32> = Vec::new();
+        let mut rest: Vec<crate::people::Rest> = Vec::new();
+        let mut shifts: Vec<crate::people::Shift> = Vec::new();
+        let wardrobe = match cast {
+            Some(c) if !c.actors.is_empty() => Some(crate::people::Wardrobe::open(c.actors, c.rig)?),
+            _ => None,
+        };
+        for (i, mesh) in meshes.into_iter().enumerate() {
             let shared = match mesh.of {
                 Some(j) if j < i && mesh.positions.is_empty() => {
                     Some((draws[j].vertices.clone(), draws[j].center))
@@ -429,6 +516,29 @@ impl Renderer {
                 vertices.extend_from_slice(p);
                 vertices.extend_from_slice(n);
             }
+            looks.resize(vertices.len() / 6, [0, 0, u16::MAX, u16::MAX]);
+            let mut triangles = None;
+            if let Some(part) = &mesh.figure {
+                let wardrobe = wardrobe.as_ref().ok_or_else(|| format!("mesh {i}: a figure needs a cast"))?;
+                let mut s = wardrobe.surface(part, part.who as u32)?;
+                let (vertex, shift) = (start as u32, shifts.len() as u32);
+                for (k, v) in s.rest.iter_mut().enumerate() {
+                    v.out = vertex + k as u32;
+                    v.unit += shift;
+                    vertices.extend_from_slice(&v.at);
+                    vertices.extend_from_slice(&v.normal);
+                }
+                looks.extend(s.uv.iter().enumerate().map(|(k, uv)| {
+                    let scalp = s.scalp.get(k).map_or(0, |v| (v * 255.0) as u16);
+                    [uv[0], uv[1], scalp, 0]
+                }));
+                let from = index.len() as u32;
+                index.append(&mut s.index);
+                triangles = Some(from..index.len() as u32);
+                rest.append(&mut s.rest);
+                shifts.append(&mut s.shifts);
+                (low, high) = ([0.0; 3], [0.0; 3]);
+            }
             let end = vertices.len() / 6;
             let (range, center) = shared.unwrap_or((
                 start as u32..end as u32,
@@ -450,6 +560,7 @@ impl Renderer {
             };
             draws.push(Draw {
                 vertices: range,
+                index: triangles,
                 instances,
                 center,
             });
@@ -477,10 +588,13 @@ impl Renderer {
                     0.0, c.count as f32, c.length, 1.0,
                 ]);
             }
-            object[27] = mesh.of.map_or_else(
-                || mesh.anatomy.map_or(0.0, |shape| shape.hinge()),
-                |j| data[j][27],
-            );
+            if let Some(name) = &mesh.picture {
+                object[40] = if mesh.finish == 12 { library.skins.get(name) } else { library.cloths.get(name) };
+            }
+            if let Some(name) = &mesh.relief { object[41] = library.cloths.get(name); }
+            object[42] = f32::from(u8::from(mesh.cutout));
+            object[43] = mesh.bevel;
+            object[44..48].copy_from_slice(&mesh.dye);
             match mesh.model {
                 Some(m) => object[..16].copy_from_slice(&m),
                 None => moving.push(i),
@@ -489,6 +603,8 @@ impl Renderer {
             if start != end && mesh.opacity > 0.0 {
                 if mesh.opacity < 1.0 {
                     transparent.push(i as u32);
+                } else if mesh.cutout {
+                    cutout.push(i as u32);
                 } else {
                     solid.push(i as u32);
                 }
@@ -500,8 +616,13 @@ impl Renderer {
         let vertices = device.create_buffer_init(&util::BufferInitDescriptor {
             label: Some("position + normal"),
             contents: bytemuck::cast_slice(&vertices),
-            usage: BufferUsages::VERTEX,
+            usage: BufferUsages::VERTEX | BufferUsages::STORAGE,
         });
+        let fixed = |contents: &[u8], usage| device.create_buffer_init(&util::BufferInitDescriptor { label: None, contents, usage });
+        let looks = fixed(bytemuck::cast_slice(&looks), BufferUsages::VERTEX);
+        if index.is_empty() { index.push(0); }
+        let index = fixed(bytemuck::cast_slice(&index), BufferUsages::INDEX);
+        let [skins, cloths] = &library.views;
         let buffer = |size, usage| {
             device.create_buffer(&BufferDescriptor {
                 label: None,
@@ -509,6 +630,33 @@ impl Renderer {
                 usage,
                 mapped_at_creation: false,
             })
+        };
+        let posing = match wardrobe {
+            Some(wardrobe) if !rest.is_empty() => {
+                use crate::people::{Shift, JOINTS, UNITS};
+                if shifts.is_empty() { shifts.push(bytemuck::Zeroable::zeroed()); }
+                let people = wardrobe.bodies.len() as u64;
+                let module = device.create_shader_module(include_wgsl!("skin.wgsl"));
+                let constants = std::collections::HashMap::from([("JOINTS".to_string(), JOINTS as f64), ("UNITS".to_string(), UNITS as f64)]);
+                let pipeline = device.create_compute_pipeline(&ComputePipelineDescriptor {
+                    label: Some("pose"), layout: None, module: &module, entry_point: "main",
+                    compilation_options: PipelineCompilationOptions { constants: &constants, ..Default::default() },
+                });
+                let palette = buffer(people * JOINTS as u64 * 48, BufferUsages::STORAGE | BufferUsages::COPY_DST);
+                let face = buffer(people * UNITS as u64 * 4, BufferUsages::STORAGE | BufferUsages::COPY_DST);
+                let groups = (rest.len() as u32).div_ceil(64);
+                if groups > limits.max_compute_workgroups_per_dimension { return Err("too many people for one world".into()); }
+                let rest = fixed(bytemuck::cast_slice(&rest), BufferUsages::STORAGE);
+                let shifts = fixed(bytemuck::cast_slice::<Shift, u8>(&shifts), BufferUsages::STORAGE);
+                let group = device.create_bind_group(&BindGroupDescriptor {
+                    label: Some("pose"),
+                    layout: &pipeline.get_bind_group_layout(0),
+                    entries: &[&rest, &shifts, &palette, &face, &vertices].iter().enumerate()
+                        .map(|(i, b)| BindGroupEntry { binding: i as u32, resource: b.as_entire_binding() }).collect::<Vec<_>>(),
+                });
+                Some(Posing { wardrobe, pipeline, group, groups, palette, face })
+            }
+            _ => None,
         };
         let camera = buffer(
             CAMERA_FLOATS as u64 * 4,
@@ -550,6 +698,7 @@ impl Renderer {
         let depth = view(texture(size, DEPTH, MSAA, TextureUsages::empty()));
         let resolved = view(texture(size, HDR, 1, TextureUsages::TEXTURE_BINDING));
         let exposure = view(texture(size, HDR, 1, TextureUsages::TEXTURE_BINDING));
+        let soft = view(texture(size, HDR, 1, TextureUsages::TEXTURE_BINDING));
         // Occlusion is soft, so half the size in each direction is enough and costs a quarter.
         let half = Extent3d {
             width: width.div_ceil(2),
@@ -559,7 +708,7 @@ impl Renderer {
         let prepass = view(texture(half, DEPTH, 1, TextureUsages::TEXTURE_BINDING));
         let cavity = view(texture(
             half,
-            TextureFormat::R8Unorm,
+            TextureFormat::Rg8Unorm,
             1,
             TextureUsages::TEXTURE_BINDING,
         ));
@@ -576,6 +725,10 @@ impl Renderer {
             array_stride: 24,
             step_mode: VertexStepMode::Vertex,
             attributes: &vertex_attr_array![0 => Float32x3, 1 => Float32x3],
+        }, VertexBufferLayout {
+            array_stride: 8,
+            step_mode: VertexStepMode::Vertex,
+            attributes: &vertex_attr_array![2 => Unorm16x2, 3 => Unorm8x4],
         }];
         let stage = |vs,
                      fs: Option<&str>,
@@ -585,11 +738,12 @@ impl Renderer {
                      format,
                      blend,
                      entries: &[BindGroupEntry]| {
-            let targets = [Some(ColorTargetState {
+            let colour = [Some(ColorTargetState {
                 format,
                 blend,
                 write_mask: ColorWrites::ALL,
             })];
+            let targets: &[Option<ColorTargetState>] = if fs == Some("cut") { &[] } else { &colour };
             let pipeline = device.create_render_pipeline(&RenderPipelineDescriptor {
                 label: fs,
                 layout: None,
@@ -609,12 +763,14 @@ impl Renderer {
                 }),
                 multisample: MultisampleState {
                     count,
+                    // Hair and lashes: a soft edge becomes a share of the pixel's samples.
+                    alpha_to_coverage_enabled: fs == Some("shade_cut"),
                     ..Default::default()
                 },
                 fragment: fs.map(|entry_point| FragmentState {
                     module: &shader,
                     entry_point,
-                    targets: &targets,
+                    targets,
                     compilation_options: Default::default(),
                 }),
                 multiview: None,
@@ -626,39 +782,25 @@ impl Renderer {
             });
             Stage { pipeline, group }
         };
-        // Material Maker bake: pigment in red, pore distance in green.
-        let skin = tiny_skia::Pixmap::decode_png(include_bytes!("../assets/skin.png"))?;
-        let skin_view = view(device.create_texture_with_data(
-            &queue,
-            &TextureDescriptor {
-                label: Some("skin detail"),
-                size: Extent3d {
-                    width: skin.width(),
-                    height: skin.height(),
-                    depth_or_array_layers: 1,
-                },
-                mip_level_count: 1,
-                sample_count: 1,
-                dimension: TextureDimension::D2,
-                format: TextureFormat::Rgba8Unorm,
-                usage: TextureUsages::TEXTURE_BINDING,
-                view_formats: &[],
-            },
-            util::TextureDataOrder::LayerMajor,
-            skin.data(),
-        ));
-        let repeat = device.create_sampler(&SamplerDescriptor {
-            address_mode_u: AddressMode::Repeat,
-            address_mode_v: AddressMode::Repeat,
-            min_filter: FilterMode::Linear,
-            mag_filter: FilterMode::Linear,
-            ..Default::default()
-        });
         let smooth = device.create_sampler(&SamplerDescriptor {
             min_filter: FilterMode::Linear,
             mag_filter: FilterMode::Linear,
             ..Default::default()
         });
+        let trilinear = device.create_sampler(&SamplerDescriptor {
+            address_mode_u: AddressMode::Repeat,
+            address_mode_v: AddressMode::Repeat,
+            min_filter: FilterMode::Linear,
+            mag_filter: FilterMode::Linear,
+            mipmap_filter: FilterMode::Linear,
+            anisotropy_clamp: 8,
+            ..Default::default()
+        });
+        let pictures = [
+            BindGroupEntry { binding: 11, resource: BindingResource::TextureView(skins) },
+            BindGroupEntry { binding: 12, resource: BindingResource::TextureView(cloths) },
+            BindGroupEntry { binding: 13, resource: BindingResource::Sampler(&trilinear) },
+        ];
         let scene = [
             BindGroupEntry {
                 binding: 0,
@@ -677,14 +819,6 @@ impl Renderer {
                 resource: BindingResource::Sampler(&sampler),
             },
             BindGroupEntry {
-                binding: 7,
-                resource: BindingResource::TextureView(&skin_view),
-            },
-            BindGroupEntry {
-                binding: 8,
-                resource: BindingResource::Sampler(&repeat),
-            },
-            BindGroupEntry {
                 binding: 9,
                 resource: BindingResource::TextureView(&cavity),
             },
@@ -692,7 +826,14 @@ impl Renderer {
                 binding: 5,
                 resource: BindingResource::Sampler(&smooth),
             },
+            pictures[0].clone(),
+            pictures[1].clone(),
+            pictures[2].clone(),
         ];
+        let cut_scene = [scene[0].clone(), scene[1].clone(), pictures[1].clone(), pictures[2].clone()];
+        let shadows_cut = stage("shadow_cut_vs", Some("cut"), &mesh_layout, Some(true), 1, HDR, None, &cut_scene);
+        let depths_cut = stage("cut_vs", Some("cut"), &mesh_layout, Some(true), 1, HDR, None, &cut_scene);
+        let opaque_cut = stage("vs", Some("shade_cut"), &mesh_layout, Some(true), MSAA, HDR, None, &scene);
         // The lit vertex stage with no fragment: depth only, at one sample.
         let depths = stage("vs", None, &mesh_layout, Some(true), 1, HDR, None, &scene[..2]);
         let occlude = stage(
@@ -701,10 +842,12 @@ impl Renderer {
             &[],
             None,
             1,
-            TextureFormat::R8Unorm,
+            TextureFormat::Rg8Unorm,
             None,
             &[
                 scene[1].clone(),
+                scene[2].clone(),
+                scene[3].clone(),
                 BindGroupEntry {
                     binding: 10,
                     resource: BindingResource::TextureView(&prepass),
@@ -769,10 +912,27 @@ impl Renderer {
             }),
             &[
                 scene[1].clone(),
+                scene[4].clone(),
+                scene[5].clone(),
                 BindGroupEntry {
                     binding: 4,
                     resource: BindingResource::TextureView(&resolved),
                 },
+            ],
+        );
+        let defocus = stage(
+            "screen",
+            Some("defocus"),
+            &[],
+            None,
+            1,
+            HDR,
+            None,
+            &[
+                scene[1].clone(),
+                BindGroupEntry { binding: 4, resource: BindingResource::TextureView(&exposure) },
+                BindGroupEntry { binding: 5, resource: BindingResource::Sampler(&smooth) },
+                BindGroupEntry { binding: 10, resource: BindingResource::TextureView(&prepass) },
             ],
         );
         // Six levels: the deepest is 1/64 of the frame, wide enough for a soft halo around a lamp.
@@ -851,7 +1011,7 @@ impl Renderer {
         let mut bloom = vec![Glow {
             pipes: pipes.clone(),
             kind: 0,
-            group: reads(&pipes[0], &exposure, true),
+            group: reads(&pipes[0], &soft, true),
             level: 0,
             load: false,
         }];
@@ -885,7 +1045,7 @@ impl Renderer {
                 scene[1].clone(),
                 BindGroupEntry {
                     binding: 4,
-                    resource: BindingResource::TextureView(&exposure),
+                    resource: BindingResource::TextureView(&soft),
                 },
                 BindGroupEntry {
                     binding: 5,
@@ -898,7 +1058,7 @@ impl Renderer {
             ],
         );
 
-        let bundle = |stage: &Stage, colors: &[Option<TextureFormat>], samples| {
+        let bundle = |stage: &Stage, cut: &Stage, colors: &[Option<TextureFormat>], samples| {
             let mut b = device.create_render_bundle_encoder(&RenderBundleEncoderDescriptor {
                 label: None,
                 color_formats: colors,
@@ -910,24 +1070,32 @@ impl Renderer {
                 sample_count: samples,
                 multiview: None,
             });
-            b.set_pipeline(&stage.pipeline);
-            b.set_bind_group(0, &stage.group, &[]);
             b.set_vertex_buffer(0, vertices.slice(..));
-            for &i in &solid {
-                b.draw(draws[i as usize].vertices.clone(), draws[i as usize].instances.clone());
+            b.set_vertex_buffer(1, looks.slice(..));
+            b.set_index_buffer(index.slice(..), IndexFormat::Uint32);
+            for (stage, list) in [(stage, &solid), (cut, &cutout)] {
+                if list.is_empty() { continue; }
+                b.set_pipeline(&stage.pipeline);
+                b.set_bind_group(0, &stage.group, &[]);
+                for d in list.iter().map(|&i| &draws[i as usize]) {
+                    match &d.index {
+                        Some(range) => b.draw_indexed(range.clone(), d.vertex() as i32, d.instances.clone()),
+                        None => b.draw(d.vertices.clone(), d.instances.clone()),
+                    }
+                }
             }
             b.finish(&RenderBundleDescriptor { label: None })
         };
         let bundles = [
-            bundle(&shadows, &[], 1),
-            bundle(&opaque, &[Some(HDR)], MSAA),
-            bundle(&depths, &[], 1),
+            bundle(&shadows, &shadows_cut, &[], 1),
+            bundle(&opaque, &opaque_cut, &[Some(HDR)], MSAA),
+            bundle(&depths, &depths_cut, &[], 1),
         ];
         let upload = buffer(4, BufferUsages::COPY_SRC | BufferUsages::COPY_DST);
 
         Ok(Self {
-            device: Arc::new(device),
-            queue,
+            device: device.clone(),
+            queue: queue.clone(),
             size,
             pitch,
             output,
@@ -944,10 +1112,15 @@ impl Renderer {
             sky,
             glass,
             accumulate,
+            soft,
+            defocus,
             display,
             levels,
             bloom,
             vertices,
+            looks,
+            index,
+            posing,
             camera,
             objects,
             upload,
@@ -985,7 +1158,9 @@ impl Renderer {
             })
         });
         let camera_bytes = CAMERA_FLOATS as u64 * 4;
-        let stride = camera_bytes + self.data.len() as u64 * OBJECT_BYTES;
+        let scene_bytes = camera_bytes + self.data.len() as u64 * OBJECT_BYTES;
+        let (palette_bytes, face_bytes) = self.posing.as_ref().map_or((0, 0), |p| (p.palette.size(), p.face.size()));
+        let stride = scene_bytes + palette_bytes + face_bytes;
         if self.upload.size() < stride * samples.len() as u64 {
             self.upload = self.device.create_buffer(&BufferDescriptor {
                 label: None,
@@ -1009,18 +1184,6 @@ impl Renderer {
             }
             for (object, glow) in self.data.iter_mut().zip(&sample.glow) {
                 object[24] = *glow;
-                object[26] = 0.0;
-            }
-            for &(i, open) in &sample.jaws {
-                let object = self.data.get_mut(i).ok_or("invalid jaw mesh index")?;
-                object[26] = open.clamp(0.0, 1.0);
-            }
-            for &(i, angle) in &sample.bends {
-                let object = self.data.get_mut(i).ok_or("invalid joint mesh index")?;
-                if object[27] == 0.0 {
-                    return Err("bend requires a jointed surface".into());
-                }
-                object[26] = angle.clamp(-2.6, 2.6);
             }
             for &(i, time, shown, bob) in &sample.crowds {
                 let object = self.data.get_mut(i).ok_or("invalid crowd mesh index")?;
@@ -1039,8 +1202,29 @@ impl Renderer {
                 at + camera_bytes,
                 &self.objects,
                 0,
-                stride - camera_bytes,
+                scene_bytes - camera_bytes,
             );
+            if let Some(p) = &self.posing {
+                use crate::people::{JOINTS, UNITS};
+                let n = p.wardrobe.bodies.len();
+                if sample.people.len() != n { return Err("each sample requires a pose per person".into()); }
+                let mut palette = vec![[[0.0f32; 4]; 3]; n * JOINTS];
+                let mut face = vec![0.0f32; n * UNITS];
+                for (who, pose) in sample.people.iter().enumerate() {
+                    p.wardrobe.palette(who, pose, &mut palette[who * JOINTS..][..JOINTS])?;
+                    for &(unit, weight) in &pose.face {
+                        *face[who * UNITS..][..UNITS].get_mut(unit).ok_or("unknown expression unit")? = weight;
+                    }
+                }
+                upload.extend_from_slice(bytemuck::cast_slice(&palette));
+                upload.extend_from_slice(bytemuck::cast_slice(&face));
+                encoder.copy_buffer_to_buffer(&self.upload, at + scene_bytes, &p.palette, 0, palette_bytes);
+                encoder.copy_buffer_to_buffer(&self.upload, at + scene_bytes + palette_bytes, &p.face, 0, face_bytes);
+                let mut pass = encoder.begin_compute_pass(&Default::default());
+                pass.set_pipeline(&p.pipeline);
+                pass.set_bind_group(0, &p.group, &[]);
+                pass.dispatch_workgroups(p.groups, 1, 1);
+            }
             // Projected w is view-space depth for a WebGL perspective camera.
             let depth = |i: &u32| {
                 let [x, y, z] = self.draws[*i as usize].center;
@@ -1057,7 +1241,7 @@ impl Renderer {
             let fog = linear(sample.light.horizon);
             self.geometry(&mut encoder, true, fog);
             // Occlusion is soft and changes little inside one shutter: the first sample's serves the frame.
-            if index == 0 && sample.light.occlusion > 0.0 {
+            if index == 0 && (sample.light.occlusion > 0.0 || sample.light.haze > 0.0 || sample.light.lens > 0.0) {
                 self.depths(&mut encoder);
                 Self::fullscreen(
                     &mut encoder,
@@ -1074,6 +1258,7 @@ impl Renderer {
             };
             Self::fullscreen(&mut encoder, &self.accumulate, &self.exposure, load);
             if index + 1 == samples.len() {
+                Self::fullscreen(&mut encoder, &self.defocus, &self.soft, LoadOp::Clear(Color::BLACK));
                 if sample.light.bloom > 0.0 {
                     for glow in &self.bloom {
                         let load = if glow.load {
@@ -1166,9 +1351,14 @@ impl Renderer {
         if !shadow && !self.transparent.is_empty() {
             // A bundle leaves the pass with no state bound.
             pass.set_vertex_buffer(0, self.vertices.slice(..));
+            pass.set_vertex_buffer(1, self.looks.slice(..));
+            pass.set_index_buffer(self.index.slice(..), IndexFormat::Uint32);
             self.glass.bind(&mut pass);
-            for &i in &self.transparent {
-                pass.draw(self.draws[i as usize].vertices.clone(), self.draws[i as usize].instances.clone());
+            for d in self.transparent.iter().map(|&i| &self.draws[i as usize]) {
+                match &d.index {
+                    Some(range) => pass.draw_indexed(range.clone(), d.vertex() as i32, d.instances.clone()),
+                    None => pass.draw(d.vertices.clone(), d.instances.clone()),
+                }
             }
         }
     }

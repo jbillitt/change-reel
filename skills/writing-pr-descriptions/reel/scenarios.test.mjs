@@ -218,3 +218,19 @@ test('every set suggests real music styles, and together the sets reach all of t
   for (const id of Object.keys(SETS)) assert.ok(MUSIC_STYLES_FOR_SET[id]?.every((x) => MUSIC_STYLES.includes(x)), id);
   assert.deepEqual([...new Set(Object.values(MUSIC_STYLES_FOR_SET).flat())].sort(), [...MUSIC_STYLES].sort());
 });
+
+test('the critic asks for a reaction shot and for somebody to interrupt', () => {
+  const talk = (who, i) => ({ who, say: `Line ${i}.` });
+  const spec = (lines, shots) => ({ scenes: [{ lines, world: { play: { cast: [{ id: 'a' }, { id: 'b' }], shots } } }] });
+  const each = (lines, on) => lines.map((l, i) => ({ at: { line: i }, on: on(l) }));
+  const lines = ['a', 'b', 'a', 'b'].map(talk);
+  assert.match(critique(spec(lines, each(lines, l => l.who))).join('\n'), /reaction/);
+  assert.doesNotMatch(critique(spec(lines, each(lines, () => 'a'))).join('\n'), /reaction/);
+  assert.match(critique(spec(['a', 'a', 'a', 'a'].map(talk), [])).join('\n'), /four lines in a row/);
+  // A scene needs somebody who wants something, and must not be a form read aloud.
+  assert.match(critique(spec(lines, [])).join('\n'), /no "story" want, obstacle, turn, button/);
+  const said = texts => critique(spec(texts.map((say, i) => ({ who: i % 2 ? 'b' : 'a', say })), [])).join('\n');
+  assert.match(said(['What does it need?', 'Three values and a flag.', 'What does it send back?', 'Nothing.', 'Who writes the status?', 'The saga writes the status and the image ID.']), /interview/);
+  assert.match(said(['It is the usual thing.', 'It is not the usual.', 'It is the usual thing.', 'It is not the usual.', 'It is the usual thing.']), /same length/);
+  assert.doesNotMatch(said(['Nobody does it better than me.', 'It is done.', 'The oven is not even warm, and I have been here since six!', 'Done.', 'Then what are the crops for?']), /interview|same length/);
+});

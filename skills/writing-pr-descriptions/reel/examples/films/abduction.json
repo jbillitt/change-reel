@@ -23,6 +23,7 @@
   "colour": "tremolo",
   "ending": "stinger"
  },
+ "story": {"want": "The farmer wants to keep his resizes.", "obstacle": "The aliens have the flag on their side.", "turn": "They do not want his crops.", "button": "He is a little hurt about it."},
  "scenes": [
   {
    "type": "frame",
@@ -503,7 +504,7 @@
        "at": {
         "line": 7
        },
-       "on": "saga",
+       "on": "saga", "side": -70,
        "size": "full",
        "lens": 40,
        "move": "track"
@@ -594,53 +595,53 @@
    "lines": [
     {
      "who": "farmer",
-     "say": "Another quiet night. I resize the images, I save them, and I set the status to RESIZED."
+     "say": "Every night, the same. One resize. I save it. I mark it RESIZED. I like it that way."
     },
     {
      "who": "saga",
-     "say": "Not tonight. The resize feature flag is on."
+     "say": "Sorry, old friend. Tonight the resize feature flag is on."
     },
     {
      "who": "alien",
-     "say": "Take me to your image. I need the image id, the width and the height."
+     "say": "Greetings. Give us the image ID, the width and the height."
     },
     {
      "who": "farmer",
-     "say": "You cannot just take my resizes!"
+     "say": "Take the tractor! Take anything! Not my resizes!"
     },
     {
      "who": "alien",
-     "say": "We can. The flag is on."
+     "say": "We have a tractor. The flag is on."
     },
     {
      "who": "alien",
-     "say": "Here it is. We send back nothing. An empty reply."
+     "say": "It is done. We send back nothing. We are not talkers."
     },
     {
      "who": "farmer",
-     "say": "That is the same cow."
+     "say": "That is... the same cow."
     },
     {
      "who": "saga",
-     "say": "Then I add the image id and the status myself."
+     "say": "Nothing is fine. I add the image ID and the status myself."
     },
     {
      "who": "farmer",
-     "say": "Not the crops! Please, not the crops!"
+     "say": "And the crops? You will want the crops. Everyone wants the crops."
     },
     {
      "who": "alien",
-     "say": "We do not want the crops.",
+     "say": "No.",
      "pause": 0.6
     },
     {
      "who": "farmer",
-     "say": "...Why not?",
+     "say": "They are good crops.",
      "pause": 0.4
     },
     {
      "who": "saga",
-     "say": "And if the flag goes off, every resize comes back to you.",
+     "say": "You keep the crops. And if the flag goes off, every resize comes back to you.",
      "pause": 0.6
     }
    ]

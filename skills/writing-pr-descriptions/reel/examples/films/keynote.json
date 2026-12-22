@@ -21,6 +21,7 @@
   "ending": "button",
   "lift": true
  },
+ "story": {"want": "The host wants to finish without a slide.", "obstacle": "A latecomer has a question.", "turn": "The answer proves the point.", "button": "Nobody noticed."},
  "scenes": [
   {
    "type": "frame",

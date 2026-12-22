@@ -1,7 +1,9 @@
-#[path = "../anatomy.rs"]
-mod anatomy;
 #[path = "../lit.rs"]
 mod lit;
+#[path = "../people.rs"]
+mod people;
+#[path = "../textures.rs"]
+mod textures;
 
 use serde::Deserialize;
 use std::error::Error;
@@ -72,6 +74,9 @@ type Result<T> = std::result::Result<T, Box<dyn Error>>;
 struct Header {
     fonts: Vec<String>,
     worlds: Vec<Vec<lit::Mesh>>,
+    /// The people of each world, by the world's index; null where there are none.
+    #[serde(default)]
+    casts: Vec<Option<lit::Cast>>,
     /// The encoder command, which reads raw RGBA frames from stdin. Empty writes PNG files instead.
     encode: Vec<String>,
     lint: bool,
@@ -461,7 +466,7 @@ fn composite(mut a: Pixmap, b: Pixmap, kind: &str, p: f32) -> Pixmap {
 
 fn main() -> Result<()> {
     if std::env::args_os().nth(1).as_deref() == Some(std::ffi::OsStr::new("--scene-api")) {
-        println!("4");
+        println!("5 {}", env!("REEL_SOURCE"));
         return Ok(());
     }
     let mut lines = io::stdin().lock().lines();
@@ -486,10 +491,12 @@ fn main() -> Result<()> {
             Face::parse(&family[2], 0)?,
         ]);
     }
+    let library = lit::Renderer::library(header.worlds.iter().flatten())?;
     let worlds = header
         .worlds
         .into_iter()
-        .map(|meshes| Ok(Mutex::new(lit::Renderer::new(W, H, meshes)?)))
+        .zip(header.casts.into_iter().chain(std::iter::repeat_with(|| None)))
+        .map(|(meshes, cast)| Ok(Mutex::new(lit::Renderer::new(W, H, meshes, cast, &library)?)))
         .collect::<Result<Vec<_>>>()?;
     let encoding = !header.encode.is_empty();
     let paint = |line: &str| -> Result<Pixmap> {

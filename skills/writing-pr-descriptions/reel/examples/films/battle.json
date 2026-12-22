@@ -24,6 +24,7 @@
   "ending": "button",
   "lift": true
  },
+ "story": {"want": "The general wants his war.", "obstacle": "The enemy came for three values.", "turn": "There is nothing to fight over.", "button": "Next time, bring fewer men."},
  "scenes": [
   {
    "type": "frame",
@@ -561,44 +562,44 @@
    "lines": [
     {
      "who": "saga",
-     "say": "Hear me, both armies! A resize must be done today."
+     "say": "Twenty thousand of you. For one resize."
     },
     {
      "who": "bff",
-     "say": "My army does every resize. We save the image, and we set its status to RESIZED."
+     "say": "My army has never lost one. We save the image. We set the status to RESIZED. We go home."
     },
     {
      "who": "saga",
-     "say": "But the resize feature flag is on. So the resize goes to rust-resizer."
+     "say": "Not today. The resize feature flag is on, so the resize goes to rust-resizer."
     },
     {
      "who": "bff",
-     "say": "Then this means war!"
+     "say": "Then it is war!"
     },
     {
      "who": "rust",
-     "say": "No war. Give me the image id, the width and the height.",
+     "say": "Is it? I only came for the image ID, the width and the height.",
      "pause": 0.4
     },
     {
      "who": "bff",
-     "say": "...That is all you need?"
+     "say": "You brought ten thousand men for three values?"
     },
     {
      "who": "rust",
-     "say": "That is all. I send back an empty reply."
+     "say": "They wanted a day out. I send back an empty reply."
     },
     {
      "who": "saga",
-     "say": "Then I add the image id and the status myself."
+     "say": "Then I add the image ID and the status myself."
     },
     {
      "who": "bff",
-     "say": "Men! We still have the crops!"
+     "say": "Men! Fall back to the crops! The crops are still ours!"
     },
     {
      "who": "saga",
-     "say": "And if the flag goes off, every resize comes back to you.",
+     "say": "And if the flag goes off, every resize comes back to you. Bring fewer men.",
      "pause": 0.8
     }
    ]
