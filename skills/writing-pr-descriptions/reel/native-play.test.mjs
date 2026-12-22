@@ -30,6 +30,22 @@ test('casting is stable across cuts, varies by reel and respects wardrobe overri
   assert.equal(shapes.size, Object.keys(portraits).length);
 });
 
+test('adult skull proportions and planted shoes survive a change of detail', () => {
+  const take = detail => play(scene({ cast: [{ id: 'ana', detail }],
+    action: [{ who: 'ana', do: 'walk', at: 1, to: [0,3], for: 3 }] }), clock).objects;
+  const hero = take('hero'), extra = take('extra');
+  const head = hero.find(o => o.shape === 'portrait' && !o.profile.feature);
+  const { positions } = sculpt(head.profile);
+  const m = head.matrix(0);
+  const top = Math.max(...positions.filter((_, i) => i % 3 === 1)) * Math.hypot(...m.slice(4,7));
+  const ratio = (m[13] + top) / top;
+  assert.ok(ratio >= 7.5 && ratio <= 8);
+  const eyes = hero.filter(o => o.material === 'sclera');
+  for (const eye of eyes) assert.ok(Math.abs((eye.matrix(0)[13] - m[13]) / top - .5) < .02);
+  const shoes = (cast,t) => cast.filter(o => o.profile?.costume === 'shoe').map(o => o.matrix(t));
+  for (const t of [0,.6,1.9,2.4,4.1]) assert.deepEqual(shoes(extra,t), shoes(hero,t));
+});
+
 test('the closest shot budgets detail once, with no swaps when seeking', () => {
   const cast = [{ id: 'ana', at: [0, 0] }];
   const wide = { at: 0, on: 'ana', size: 'extreme-wide' };
@@ -125,6 +141,54 @@ test('a blink rotates the lids without squashing the whites of the eyes', () => 
   assert.ok(Math.abs(height(.3) - height(2)) < 1e-6);
   const opening = t => Math.hypot(...lid.matrix(t).slice(8,11));
   assert.ok(opening(.3) > opening(2));
+});
+
+test('eye darts move the iris and cornea together without moving the socket or breaking a lip seal', () => {
+  const { objects } = play(scene({ cast: [{ id: 'ana', detail: 'hero' }] }), clock);
+  const layer = material => objects.find(o => o.material === material);
+  const axis = (material, t, column) => {
+    const v = layer(material).matrix(t).slice(column, column + 3);
+    return v.map(x => +(x / Math.hypot(...v)).toFixed(6));
+  };
+  const first = axis('iris', 0, 4);
+  assert.notDeepEqual(axis('iris', 2, 4), first);
+  assert.deepEqual(axis('sclera', 2, 8), axis('sclera', 0, 8));
+  for (const t of [2, .4, 0]) {
+    assert.deepEqual(axis('iris', t, 4), axis('cornea', t, 8));
+    assert.ok(objects.filter(o => o.jaw).every(o => o.jaw(t) === 0));
+  }
+  assert.deepEqual(axis('iris', 0, 4), first);
+});
+
+test('the town hall official crosses the open doors and stops on the landing', () => {
+  const { objects } = play(scene({ set: 'townhall', cast: [{ id: 'official', mark: 'foyer', detail: 'hero' }],
+    action: [{ who: 'door', do: 'open', at: 2 }, { who: 'official', do: 'walk', at: 2.6, to: 'steps', for: 2.4 }] }), clock);
+  const shoes = objects.filter(o => o.profile?.costume === 'shoe');
+  const passage = t => objects.filter(o => o.shape === 'box').map(o => o.matrix(t)).filter(m =>
+    Math.abs(m[12]) < .3 + (Math.abs(m[0]) + Math.abs(m[8])) / 2 &&
+    m[13] + Math.abs(m[5]) / 2 > .73 && m[13] - Math.abs(m[5]) / 2 < 2.7 &&
+    m[14] > -8.35 && m[14] < -5.35);
+  assert.equal(shoes.length, 2);
+  assert.ok(passage(1).length > 0);
+  assert.equal(passage(3.8).length, 0);
+  for (const shoe of shoes) {
+    assert.ok(shoe.matrix(1)[14] < -7.5);
+    assert.ok(Math.abs(shoe.matrix(3.8)[14] + 6.92) < .3);
+    assert.equal(shoe.matrix(5.5)[14], -5.35);
+    assert.equal(shoe.matrix(5.5)[13], shoe.matrix(1)[13]);
+  }
+});
+
+test('a speaking gesture preserves the walking leg and foot tracks', () => {
+  const take = extra => play(scene({ cast: [{ id: 'ana', detail: 'hero' }],
+    action: [{ who: 'ana', do: 'walk', at: 0, to: [0, 3], for: 3 }, ...extra] }), clock).objects;
+  const plain = take([]), talking = take([{ who: 'ana', do: 'talk', at: .2, for: 2 }]);
+  for (const t of [.5, 1.2, 2]) {
+    const legs = objects => objects.filter(o => o.profile === 'leg' || o.profile?.costume === 'shoe')
+      .map(o => [o.matrix(t), o.bend?.(t)]);
+    assert.deepEqual(legs(talking), legs(plain));
+    assert.ok(talking.some(o => o.jaw?.(t) > 0));
+  }
 });
 
 test('stationary and vertical walks do not cycle the legs; travel stops on the cue', () => {

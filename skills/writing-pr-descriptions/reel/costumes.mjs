@@ -69,6 +69,29 @@ const extras = {
   scarf: [[[.21,-.083,.021],[.235,-.101,.021],[.38,-.076,.034],[.525,-.047,.061],[.59,-.079,.078]]]
 };
 
+// Keep tailoring and its applied panels on the same curved ribcage.
+function contour(x, y, z) {
+  const bell = u => Math.exp(-u*u);
+  const side = Math.abs(x), h = y + .012*x;
+  const spine = .018*bell((h-.19)/.13) - .022*bell((h-.46)/.14) + .011*bell((h-.65)/.06);
+  const crest = .012*bell((side-.17)/.068)*bell((h-.058)/.042);
+  const clavicle = .011*bell((h-.559-.095*side)/.019)*bell((side-.116)/.094);
+  const scapula = .016*bell((side-.126)/.07)*bell((h-.454)/.089);
+  return z + spine + (z > 0 ? clavicle + crest : .008*bell(x/.03) - scapula - crest);
+}
+
+function sectionsFor(cage) {
+  const sections = [cage[0]];
+  for (const row of cage.slice(1)) {
+    const prev = sections.at(-1);
+    const count = Math.ceil((row[0]-prev[0])/.016);
+    for (let i=1; i<count; i++) sections.push(row.map((v,k) => prev[k] + (v-prev[k])*i/count));
+    sections.push(row);
+  }
+  return sections;
+}
+const tailored = Object.fromEntries(costumes.map(name => [name, sectionsFor(cages[name])]));
+
 function front(cage, x, y) {
   const i = cage.findIndex(r => r[0] >= y), a = cage[i-1], b = cage[i];
   const t = (y-a[0]) / (b[0]-a[0]);
@@ -76,20 +99,18 @@ function front(cage, x, y) {
     const u = Math.min(1, Math.abs(x) / w);
     return d * Math.sqrt(1-u*u) * (1 + .34*u*u);
   };
-  return (1-t) * depth(a) + t * depth(b);
+  return contour(x, y, (1-t) * depth(a) + t * depth(b));
 }
 
 export function costumeMesh({ costume, panel, simple }) {
-  const cage = cages[costume];
+  const cage = simple || costume === 'shoe' ? cages[costume] : tailored[costume];
   if (!panel) {
-    const cols = simple ? 12 : 28;
+    const cols = simple ? 12 : 40;
     return gridMesh(cols, cage.length-1, (i, j) => {
       const [y,w,f,b] = cage[j], a = i * 2 * Math.PI / cols;
       const x = Math.sin(a), z = Math.cos(a);
-      const bone = !simple && costume !== 'shoe' ?
-        (z > 0 ? .004 * Math.exp(-(((y-.56+.045*Math.abs(x))/.04)**2)) :
-          -.004 * Math.exp(-((x/.13)**2)) * Math.sin(Math.PI * Math.max(0,y)/.64)) : 0;
-      return [x*w, y, (z > 0 ? f : b) * z * (1 + .34*x*x) + bone * z];
+      const depth = (z > 0 ? f : b) * z * (1 + .34*x*x);
+      return [x*w, y, costume === 'shoe' ? depth : contour(x*w, y, depth)];
     }, true);
   }
   const positions = [], normals = [];

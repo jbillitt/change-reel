@@ -38,10 +38,16 @@ function depth(x, f, c, front, back, [, , cheek, nose, spacing]) {
   const nostril = bump((Math.abs(x) - .015) / .007) * bump((f - .321) / .013);
   const pad = bump((Math.abs(x) - .088) / .048);
   const fold = bump((Math.abs(x) - .029 - (.34-f)*.16) / .008) * bump((f-.279)/.074);
+  const lip = bump((f-.22)/.052) * bump(x/.052);
+  const philtrum = bump((f-.283)/.038) * (bump((Math.abs(x)-.009)/.005) - .65*bump(x/.006));
+  const orbit = (f-.5)/.042;
   const relief = pad * (cheek * bump((f - .36) / .096) + .004 * bump((f - .43) / .041))
+    + .005*lip + .003*philtrum - .0025*bump(x/.032)*bump((f-.162)/.02)
     - .0027 * fold + .003 * bump(x/.052) * bump((f-.085)/.044)
     + .012 * wing - .008 * nostril
-    + socket * (.008 * bump((f - .596) / .048) - .009 * bump((f - .5) / .06))
+    + socket * (.009*bump((f-.582)/.046) - .016*bump(orbit) + .005*bump((f-.451)/.022))
+    + .003*bump((Math.abs(x)-spacing)/.045)*bump((f-.532)/.012)
+    + .004*bump(x/.014)*bump((f-.498)/.085)
     + nose * bump(x / .024) * (.76 * bump((f - .353) / .043) + .46 * bump((f - .426) / .11));
   return middle + (front - middle) * c * (1 + .38 * (1 - c * c)) + relief * c;
 }
@@ -52,12 +58,12 @@ export function surface(x, f, traits) {
 }
 
 function browMesh(traits, side) {
-  const width = .043, x = side * traits[4], f = .608, base = surface(x, f, traits);
+  const width = .049, x = side * traits[4], f = .588, base = surface(x, f, traits);
   return gridMesh(12, 20, (i, j) => {
     const a = i * Math.PI / 6, u = j / 10 - 1, t = Math.sqrt(1 - u*u);
-    const dy = .008 * (1 - u*u) + Math.cos(a) * t * .007 * (1 - .48 * side * u);
+    const dy = .009 * (1 - u*u) + Math.cos(a) * t * .005 * (1 - .48 * side * u);
     const z = surface(x + width * u, f + dy / .42, traits);
-    return [width * u, dy, z - base + .009 * t * Math.sin(a)];
+    return [width * u, dy, z - base + .0035 * t * Math.sin(a)];
   }, true);
 }
 
@@ -66,18 +72,18 @@ function browMesh(traits, side) {
 function mouthMesh(traits, feature) {
   const positions = [], normals = [];
   const upper = feature === 'upper', inside = feature === 'inside';
-  const rows = inside ? 1 : 6, cols = 32;
+  const rows = inside ? 1 : 10, cols = 40;
   let previous;
   for (let i = 0; i <= cols; i++) {
     const u = 2*i/cols - 1, x = .045*u, taper = 1 - u*u;
-    const seam = surface(x, .22, traits) + .004*taper;
+    const seam = surface(x, .22, traits) + .003*taper;
     const width = upper ? .009 + .004*bump((Math.abs(u)-.29)/.23) : .012;
     const row = [];
     for (let j = 0; j <= rows; j++) {
       const v = j/rows, amount = upper ? v : 1-v;
       const y = inside ? -.0005*taper*amount : (upper ? width*v : -.0005-width*amount)*taper;
-      const z = inside ? seam : seam + taper*(.005*Math.sin(Math.PI*amount) - .005*amount**3);
-      const slope = inside ? 0 : (upper ? 1 : -1) * (.015*amount*amount - .005*Math.PI*Math.cos(Math.PI*amount))/width;
+      const z = inside ? seam : seam + taper*(.004*Math.sin(Math.PI*amount) - .006*amount**3);
+      const slope = inside ? 0 : (upper ? 1 : -1) * (.018*amount*amount - .004*Math.PI*Math.cos(Math.PI*amount))/width;
       const len = Math.hypot(.18*u, slope, 1);
       row.push([[x,y,z],[.18*u/len,slope/len,1/len]]);
     }
@@ -95,6 +101,15 @@ function mouthMesh(traits, feature) {
 // The hairline and skin use the same loft. Recess the first hair ring into the
 // scalp, then sweep the part sideways as it rises to the crown.
 export function sculpt({ traits, hair, covered, simple, feature, side, beard }) {
+  if (feature === 'ear') {
+    // Concha, antihelix and rolled helix, lofted outwards from the ear canal.
+    return gridMesh(32, 18, (i,j) => {
+      const a = i*Math.PI/16, r = j/18, y = r*Math.sin(a), z = r*Math.cos(a);
+      const ridge = .012*bump((r-.84)/.11) + .006*bump((r-.52)/.13);
+      const lobe = .008*bump((y+.7)/.25);
+      return [side*(.012 + ridge + lobe - .023*r**8), .054*y, .033*z*(1+.22*y)-.009*y];
+    }, true, false);
+  }
   if (feature === 'horn') {
     const cols = simple ? 8 : 14, rows = simple ? 8 : 16;
     return gridMesh(cols, rows, (i,j) => {
@@ -114,14 +129,14 @@ export function sculpt({ traits, hair, covered, simple, feature, side, beard }) 
   }
   if (feature === 'brow') return browMesh(traits, side);
   if (feature) return mouthMesh(traits, feature);
-  const cols = simple ? 16 : hair || beard ? 48 : 64;
-  const rows = hair || beard ? (simple ? 8 : 20) : (simple ? 12 : 40);
+  const cols = simple ? 16 : hair ? 128 : beard ? 48 : 96;
+  const rows = hair || beard ? (simple ? 8 : 20) : (simple ? 12 : 72);
   const point = (i, j) => {
     // Spend more of the existing skin grid around the nose, not the back of the skull.
     const theta = i * 2 * Math.PI / cols, v = j / rows;
     const dense = !simple && !hair && !beard;
     const a = dense ? theta - .73 * Math.sin(theta) : theta;
-    const u = dense ? v + .075 * Math.sin(2 * Math.PI * v) : v;
+    const u = dense ? v + .055*Math.sin(2*Math.PI*v) - .022*Math.sin(4*Math.PI*v) : v;
     const s = Math.sin(a), c = Math.cos(a);
     if (beard) {
       const edge = .12 + .34 * (1 - Math.max(0, c) ** 4);
@@ -131,7 +146,9 @@ export function sculpt({ traits, hair, covered, simple, feature, side, beard }) 
       return [(w + pad) * s, .42 * f - drop * (1 - u) ** 3, depth(w*s, f, c, front, back, traits) + pad*c];
     }
     const fringe = hair === 'short' && !covered ? .03 * bump((s + .4) / .37) - .045 * bump((s - .42) / .22) : 0;
-    const line = .475 + .25 * c + .032 * s - fringe * Math.max(0, c);
+    const temple = bump((Math.abs(s)-.67)/.19) * Math.max(0,c);
+    const roots = hair && !covered ? .004*Math.sin(21*a) + .002*Math.cos(37*a) : 0;
+    const line = .475 + .25*c + .022*s + .074*temple - .032*bump((c-.32)/.1) - fringe*Math.max(0,c) + roots;
     const f = hair ? line + (1 - line) * u : u;
     const [w, front, back] = section(f, traits);
     const z = depth(w * s, f, c, front, back, traits);
@@ -140,7 +157,9 @@ export function sculpt({ traits, hair, covered, simple, feature, side, beard }) 
     const wave = hair === 'short' && !covered ? .032 * u : 0;
     const curls = hair === 'curly' && !covered ? .028 + .016 * Math.sin(15*a + 4*u) * Math.cos(21*u + 3*a) : 0;
     const fall = hair === 'long' ? Math.max(0, Math.min(1, 1 - 2*c)) * (1-u) ** 3 : 0;
-    const pad = j ? (lift * (1 + .18 * Math.sin(13 * a + 6 * u)) + curls) * (1 - u ** 5) : -.005;
+    const flow = a + .29*u + .12*s*u;
+    const locks = .09*Math.sin(19*flow) + .045*Math.sin(43*flow + 2*c);
+    const pad = j ? (lift * (1 + locks) + curls) * (1 - u ** 5) * Math.min(1, u*7) : -.002;
     return [(w + pad + .034 * fall) * s - wave, f * .42 + (lift + curls * (1-u)) * u + wave * (1 - u) * (1 - s) - .31 * fall, z + pad * c - .105 * fall];
   };
   return gridMesh(cols, rows, point, !hair, !beard);

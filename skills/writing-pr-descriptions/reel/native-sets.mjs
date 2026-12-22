@@ -471,20 +471,49 @@ export const SETS = {
   townhall(b, o) {
     const n = b.node(null, M());
     ground(b, '#4a4640', 'stone');
-    for (let i = 0; i < 18; i++) for (let j = 0; j < 8; j++) b.part(n, 'box', 'stone', (i + j) % 3 ? '#57524a' : '#4e4a44', [-12 + i * 1.4, .004, -2 + j * 1.4], [1.3, .008, 1.3]);
-    b.part(n, 'box', 'stone', '#b8b0a0', [0, 3.5, -9], [16, 7, 4]); b.part(n, 'box', 'stone', '#a8a090', [0, 7.6, -8.4], [17, 1.2, 4.6]);
+    const random = rand(471);
+    for (let j = 0; j < 16; j++) for (let i = 0; i < 20; i++) {
+      const stone = ['#57524a', '#4e4a44', '#504e49', '#605a50'][Math.floor(random() * 4)];
+      b.part(n, 'box', 'stone', stone, [-12 + i * 1.2 + (j % 2) * .6, 0, -3.8 + j * .6], [1.18, .012 + random() * .008, .58]);
+    }
+    // Leave a clear passage under the balcony. The top tread continues into the foyer.
+    const floor = .72, hinge = b.doorHinge || (() => 0);
+    b.part(n, 'box', 'stone', '#b8b0a0', [0, 5.1, -9], [16, 3.8, 4]);
+    b.part(n, 'box', 'stone', '#866347', [0, 1.6, -10.9], [2.4, 3.2, .2]);
+    b.part(n, 'box', 'stone', '#a8a090', [0, 7.6, -8.4], [17, 1.2, 4.6]);
     b.part(n, 'box', 'stone', '#a8a090', [0, 9, -8], [10, 1.8, .4]);
-    for (let i = 0; i < 4; i++) b.part(n, 'box', 'stone', '#c8c0b0', [0, .15 + i * .3, -6.6 + i * -.3], [12, .3, 1.2]);
-    for (const x of [-5, -3, 3, 5]) place(b, 'pillar', [x, 1.2, -5.9], { height: 5.2, colour: '#d8d0c0' });
-    place(b, 'door', [-.6, 1.2, -6.95], { width: 1.2, height: 3 }); place(b, 'door', [.6, 1.2, -6.95], { width: 1.2, height: 3 });
+    for (let i = 0; i < 4; i++) {
+      const depth = 6 + (3 - i) * .32;
+      b.part(n, 'box', 'stone', '#bcb3a3', [0, .09 + i * .18, -11 + depth / 2], [12, .18, depth]);
+    }
+    for (const x of [-5, -3, 3, 5]) place(b, 'pillar', [x, floor, -5.9], { height: 5.68, colour: '#d8d0c0' });
+    for (const side of [-1, 1]) {
+      b.part(n, 'box', 'stone', '#b8b0a0', [side * 4.6, 1.6, -9], [6.8, 3.2, 4]);
+      b.part(n, 'box', 'stone', '#d0c3ac', [side * 1.35, 1.96, -6.92], [.28, 2.48, .16]);
+      const leaf = b.node(n, t => M([side * 1.2, floor, -6.92], [0, side * hinge(t) * 1.52, 0]));
+      b.part(leaf, 'box', 'wood', '#58341f', [-side * .6, 1.24, 0], [1.2, 2.48, .09]);
+      for (const y of [.56, 1.84]) {
+        b.part(leaf, 'box', 'wood', '#391f15', [-side * .6, y, .05], [.97, .92, .025]);
+        b.part(leaf, 'box', 'wood', '#69442c', [-side * .6, y, .07], [.88, .83, .025]);
+      }
+      b.part(leaf, 'sphere', 'metal', '#ba9150', [-side * 1.05, 1.13, .1], [.055, .055, .06]);
+      b.lamp(n, [side * 1.35, 2.9, -3.55], [1, .76, .54], side < 0 ? 10 : 4, 6);
+    }
+    b.lamp(n, [0, 2.95, -8.9], [1, .58, .26], 6, 5, hinge);
     place(b, 'clock', [0, 8.9, -7.75], { scale: 1.2, time: t => 11.9 + t * .01 });
     // A balcony over the door for proclamations: stand on it with "at": [0, 3.4, -6.4].
     b.part(n, 'box', 'stone', '#c8c0b0', [0, 3.3, -6.4], [4.2, .2, 1.4]);
     b.part(n, 'box', 'stone', '#d8d0c0', [0, 3.85, -5.75], [4.2, .08, .1]); for (let i = 0; i < 13; i++) b.part(n, 'cylinder', 'stone', '#d8d0c0', [-2 + i / 3, 3.6, -5.75], [.05, .45, .05]);
-    b.part(n, 'box', 'cloth', '#8a1420', [0, 2.75, -5.68], [2.4, 1, .02]); b.part(n, 'box', 'cloth', '#e8c23a', [0, 2.75, -5.66], [.5, .5, .02], [0, 0, PI / 4]);
     for (const x of [-7, 7]) place(b, 'streetlamp', [x, -3]);
-    for (let i = 0; i < 4; i++) b.part(n, 'box', 'matte', '#ffd27a', [-4.8 + i * 3.2, 4.6, -6.99], [.8, 1.2, .02], undefined, 1.2);
-    return { mood: o.mood || 'night', extent: 12, marks: { steps: [0, -5.2], door: [0, -6.4], square: [0, 2], balcony: [0, 3.4, -6.4] }, obstacles: [[0, -9, 8, 2.2]] };
+    for (const x of [-4, -1.6, 1.6, 4]) {
+      b.part(n, 'box', 'wood', '#463529', [x, 4.6, -6.95], [1, 1.52, .12]);
+      for (const dx of [-.21, .21]) for (const dy of [-.33, .33])
+        b.part(n, 'box', 'matte', '#ffd9a0', [x + dx, 4.6 + dy, -6.88], [.38, .61, .03], undefined, .65 + random() * .4);
+      b.part(n, 'box', 'stone', '#c6bcac', [x, 3.81, -6.87], [1.16, .1, .3]);
+    }
+    return { mood: o.mood || 'night', extent: 12,
+      marks: { steps: [0, floor, -5.35], door: [0, floor, -6.4], square: [0, 2], balcony: [0, 3.4, -6.4], foyer: [0, floor, -8.35] },
+      obstacles: [[-4.6, -9, 3.4, 2], [4.6, -9, 3.4, 2], [0, -10.9, 1.2, .1]] };
   },
   // A broadcast news studio: the anchor desk, a wall of screens behind it, lights and studio cameras.
   newsroom(b, o) {

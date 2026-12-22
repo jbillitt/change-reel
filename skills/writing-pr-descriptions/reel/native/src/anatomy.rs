@@ -55,6 +55,10 @@ fn flatten(points: &[V], normals: &[V], indices: &[usize]) -> Triangles {
     (expand(points), expand(normals))
 }
 
+fn bell(x: f32) -> f32 {
+    (-x * x).exp()
+}
+
 // Catmull-Rom knots: distance down the bone, radius, anterior offset.
 fn limb(shape: Shape) -> Triangles {
     let knots: &[V] = match shape {
@@ -66,7 +70,11 @@ fn limb(shape: Shape) -> Triangles {
             [0.155, 0.081, 0.008],
             [0.225, 0.07, 0.004],
             [0.255, 0.073, 0.],
+            [0.274, 0.068, -0.003],
+            [0.285, 0.066, -0.005],
             [0.29, 0.069, -0.007],
+            [0.296, 0.068, -0.005],
+            [0.307, 0.069, -0.002],
             [0.325, 0.074, 0.],
             [0.39, 0.078, 0.006],
             [0.48, 0.063, 0.],
@@ -82,18 +90,24 @@ fn limb(shape: Shape) -> Triangles {
             [0.21, 0.096, 0.009],
             [0.335, 0.08, 0.005],
             [0.39, 0.075, 0.],
-            [0.43, 0.078, 0.012],
-            [0.468, 0.073, 0.],
+            [0.405, 0.074, 0.006],
+            [0.421, 0.077, 0.01],
+            [0.43, 0.077, 0.01],
+            [0.439, 0.077, 0.01],
+            [0.45, 0.075, 0.006],
+            [0.468, 0.074, 0.001],
             [0.53, 0.084, -0.006],
             [0.62, 0.081, -0.011],
-            [0.724, 0.069, -0.003],
-            [0.78, 0.077, 0.],
-            [0.8, 0.072, 0.],
-            [0.827, 0.08, 0.],
+            [0.724, 0.061, -0.003],
+            [0.763, 0.056, 0.],
+            [0.785, 0.057, 0.],
+            [0.8, 0.059, 0.],
+            [0.815, 0.057, 0.],
+            [0.827, 0.059, 0.],
             [0.835, 0., 0.],
         ],
     };
-    const N: usize = 16;
+    const N: usize = 28;
     let rows = (knots.len() - 1) * 2;
     let mut points = Vec::new();
     for j in 0..=rows {
@@ -111,7 +125,28 @@ fn limb(shape: Shape) -> Triangles {
         };
         for i in 0..N {
             let (s, c) = (TAU * i as f32 / N as f32).sin_cos();
-            points.push([s * r, -d, z + c * r * (1.04 + 0.045 * c)]);
+            let band = |centre, width| bell((d - centre) / width);
+            let (width, depth) = match shape {
+                Shape::Arm => {
+                    let elbow = band(0.29, 0.021);
+                    let biceps = band(0.154, 0.082) * c.max(0.);
+                    let forearm = band(0.363, 0.074) * s.abs();
+                    (
+                        0.72 + 0.12 * forearm + 0.07 * elbow,
+                        0.76 + 0.18 * biceps + 0.15 * elbow * (-c).max(0.),
+                    )
+                }
+                _ => {
+                    let patella = band(0.421, 0.042) * c.max(0.).powi(5);
+                    let calf = band(0.585, 0.085) * (-c).max(0.);
+                    let ankle = band(0.795 + s * 0.008, 0.014) * s.powi(6);
+                    (
+                        0.87 + 0.07 * band(0.13, 0.15) + 0.14 * ankle,
+                        0.93 + 0.19 * patella + 0.22 * calf + 0.13 * band(0.18, 0.15),
+                    )
+                }
+            };
+            points.push([s * r * width, -d, z + c * r * depth]);
         }
     }
     let mut normals = Vec::new();
@@ -146,43 +181,54 @@ fn smin(a: f32, b: f32, k: f32) -> f32 {
     a.min(b) - overlap * overlap / (4. * k)
 }
 
-fn capsule(p: V, a: V, b: V, radius: f32) -> f32 {
-    let axis = sub(b, a);
-    let v = sub(p, a);
-    let t = (dot(v, axis) / dot(axis, axis)).clamp(0., 1.);
-    let d = sub(v, axis.map(|x| x * t));
-    dot(d, d).sqrt() - radius
-}
-
 fn palm(p: V) -> f32 {
     let [x, y, z] = p;
-    let q = [x * 0.62, (y + 0.007) * 0.51, z];
+    let arch = 0.009 * (x / 0.042).powi(2);
+    let q = [x * 0.54, (y + 0.008) * 0.43, z - arch];
+    let t = ((0.005 - y) / 0.058).clamp(0., 1.);
+    let thumb = [
+        x + 0.029 + 0.029 * t,
+        y - 0.005 + 0.058 * t,
+        z - 0.013 - 0.023 * t * t,
+    ];
     let mut d = smin(
-        dot(q, q).sqrt() - 0.029,
-        capsule(p, [-0.031, 0., 0.01], [-0.057, -0.047, 0.032], 0.015),
-        0.014,
+        dot(q, q).sqrt() - 0.025,
+        dot(thumb, thumb).sqrt() - 0.019 + 0.008 * t,
+        0.012,
     );
     for (i, tip) in [0.115, 0.122, 0.113, 0.095].into_iter().enumerate() {
-        let x = (i as f32 - 1.5) * 0.023;
-        let knuckle = [x, -0.044, -0.003];
-        let finger = capsule(p, knuckle, [x * 1.08, -tip, 0.006], 0.0105);
-        let bone = capsule(p, [x * 0.75, -0.02, 0.], knuckle, 0.014);
-        let web = ((y + 0.075) / 0.023).clamp(0., 1.);
-        d = smin(d, smin(finger, bone, 0.009), 0.002 + 0.01 * web);
+        let base = (i as f32 - 1.5) * 0.023;
+        let root = 0.047 - 0.006 * (base / 0.035).powi(2);
+        let u = ((-y - root) / (tip - root)).clamp(-0.55, 1.);
+        let centre = base * (1. + 0.092 * u);
+        let curve = 0.008 * (base / 0.035).powi(2) - 0.005 + 0.015 * u * u;
+        let crease = bell((u - 0.46) / 0.045) + bell((u - 0.77) / 0.04);
+        let radius = 0.0107 - 0.0026 * u + 0.002 * bell(u / 0.15) + 0.001 * bell((u - 0.46) / 0.11)
+            - 0.0016 * crease * ((z - curve) * 120.).clamp(0., 1.);
+        let section = [x - centre, y + root + u * (tip - root), (z - curve) * 0.94];
+        let web = ((y + 0.066) / 0.022).clamp(0., 1.);
+        d = smin(
+            d,
+            dot(section, section).sqrt() - radius,
+            0.001 + 0.012 * web,
+        );
     }
     d
 }
 
 // Surface nets: one shared vertex per crossed cell, one quad per crossed edge.
 fn hand() -> Triangles {
-    const NX: usize = 25;
-    const NY: usize = 33;
-    const NZ: usize = 18;
+    const NX: usize = 27;
+    const NY: usize = 45;
+    const NZ: usize = 17;
     const STEP: f32 = 0.0065;
     const STRIDE: [usize; 3] = [1, NX, NX * NY];
     let point = |i: usize| {
         let cell = [i % NX, i / NX % NY, i / (NX * NY)];
-        from_fn(|k| (cell[k] as f32 - [13., 22., 7.][k]) * STEP)
+        let mut p = from_fn(|k| (cell[k] as f32 - [14., 34., 6.][k]) * STEP);
+        // Concentrate transverse loops at the MCP, PIP and DIP flexion creases.
+        p[1] += (0.072 + p[1]).min(0.) * -0.38 + (0.036 + p[1]).min(0.) * -0.18;
+        p
     };
     let field: Vec<_> = (0..NX * NY * NZ).map(|i| palm(point(i))).collect();
     let mut cells = vec![usize::MAX; field.len()];
@@ -202,7 +248,7 @@ fn hand() -> Triangles {
                     continue;
                 }
                 let mut p = point(edge);
-                p[axis] += STEP * u / (u - v);
+                p[axis] += (point(edge + a)[axis] - p[axis]) * u / (u - v);
                 sum = from_fn(|k| sum[k] + p[k]);
                 count += 1.;
                 if edge == i {

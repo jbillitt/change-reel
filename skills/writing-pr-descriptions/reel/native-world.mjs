@@ -11,8 +11,8 @@ const anatomyBounds = { arm: [.12,.61,.4], leg: [.12,.89,.53], hand: [.09,.15,.1
 const materials = {
   metal: [1, .22, .2, 1, 0], lacquer: [0, .35, .8, 1, 0], enamel: [0, .3, .6, 1, 0],
   matte: [0, .7, 0, 1, 0], paper: [0, .85, 0, 1, 0], glass: [0, .03, 1, .09, 0], wood: [0, .44, .4, 1, 1],
-  cloth: [0, .92, 0, 1, 0], skin: [0, .55, .15, 1, 0], stone: [0, .95, 0, 1, 0], wet: [0, .18, .9, 1, 0],
-  cornea: [0, .17, .24, .025, 0]
+  cloth: [0, .92, 0, 1, 0], skin: [0, .61, .025, 1, 0], stone: [0, .95, 0, 1, 0], wet: [0, .18, .9, 1, 0],
+  sclera: [0, .36, .18, 1, 0], iris: [0, .64, 0, 1, 0], cornea: [0, .17, .08, .025, 0]
 };
 
 export function model([x, y, z] = [0, 0, 0], [rx, ry, rz] = [0, 0, 0], [a, b, c] = [1, 1, 1]) {
@@ -67,7 +67,8 @@ function geometry({ shape, profile, color, material = 'matte', positions = [], n
   return { positions, normals, anatomy: shape === 'anatomy' ? profile : undefined, color: color.slice(1).match(/../g).map(n => parseInt(n, 16) / 255),
     metalness, roughness, clearcoat, opacity, wood, finish: profile === 'pelt' ? 6 :
       !profile?.simple && (profile?.hair || profile?.beard) ? 5 : material === 'cloth' ? 1 : material === 'stone' ? 2 :
-      material === 'skin' ? (profile?.traits && !profile.feature ? 4 : 3) : 0 };
+      material === 'skin' ? (profile?.feature === 'ear' ? 11 : profile?.traits && !profile.feature ? 4 : 3) :
+      material === 'sclera' ? 8 : material === 'iris' ? 9 : material === 'cornea' ? 10 : 0 };
 }
 
 function project(m, [x, y, z]) {

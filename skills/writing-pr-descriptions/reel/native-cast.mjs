@@ -226,6 +226,10 @@ export function dress(actor, seed = '', assigned) {
   return k;
 }
 
+const skullScale = .55, chinHeight = 1.535;
+export const humanHeight = chinHeight + .42 * skullScale;
+export const humanEyeLine = (chinHeight + .21 * skullScale) / humanHeight;
+
 // Builds a character under node `root`; `pose(t)` returns the joint state the director computes.
 export function character(b, root, k, pose) {
   const { node, part } = b;
@@ -269,19 +273,21 @@ export function character(b, root, k, pose) {
     });
     const wide = k.build === 'round' ? 1.3 : k.build === 'slim' ? .88 : 1;
     if (k.robe) part(node(root, t => M([0, .02, 0], [pose(t).lean * .3, pose(t).twist, 0])), 'lathe', 'cloth', k.outfit, [0, 0, 0], [wide * 1.05, 1.32, wide * 1.05], undefined, 0, 'robe');
-    const chest = k.simple ? hips : node(hips, t => {
-      const breath = pose(t).breath || 0;
-      return M(undefined, undefined, [1,1 + breath,1 + 1.5 * breath]);
+    const torso = node(hips, M(undefined, undefined, [.8, 1, .78]));
+    const chest = node(torso, t => {
+      const { breath = 0, follow = 0 } = pose(t);
+      return M(undefined, [follow * .09,0,0], [1,1 + breath,1 + 1.5 * breath]);
     });
     dressTorso(b, chest, k, wide, shade);
-    const neck = node(hips, t => M([0, .64, 0], look(pose(t).head)));
-    part(hips, 'lathe', skinMat, k.skin, [0, .66, -.01], [.067, .12, .068], undefined, 0,
-      [[1.34,-.5],[1,-.21],[.94,.06],[1.16,.39],[1.23,.6],[0,.65]]);
-    part(hips, 'torus', k.outfitMaterial || 'cloth', shade(k.outfit, .78), [0, .625, 0], [.11, .3, .1]);
+    const neck = node(hips, t => M([0, chinHeight - .86, .023], look(pose(t).head),
+      [skullScale * .88, skullScale, skullScale]));
+    part(hips, 'lathe', skinMat, k.skin, [0, .67, 0], [.054, .16, .058], [.12,0,0], 0,
+      [[1.48,-.5],[1.15,-.32],[1,-.15],[.94,.06],[.98,.24],[1.08,.4],[.96,.52],[0,.55]]);
+    part(hips, 'torus', k.outfitMaterial || 'cloth', shade(k.outfit, .78), [0, .625, 0], [.08, .065, .078]);
     face(b, neck, k, pose);
     hairdo(b, neck, k, pose);
     if (k.beard && k.hat !== 'helmet') beard(b, neck, k);
-    accessorise(b, hips, neck, k, wide, pose);
+    accessorise(b, torso, neck, k, wide, pose);
     for (const side of [1, -1]) {
       const right = side < 0;
       const flex = p => right ? p.elbowR : p.elbowL;
@@ -289,24 +295,16 @@ export function character(b, root, k, pose) {
       // keeps the wrist on the same ray and preserves the prop's orientation.
       const shoulder = node(hips, t => {
         const p = pose(t), a = right ? p.armR : p.armL;
-        return M([side * .25 * wide, .53 - side * .012 * bias, 0], [flex(p) / 2 - a[0], a[2] || 0, side * a[1]]);
+        return M([side * .204 * wide, .513 - side * .012 * bias, -.012], [flex(p) / 2 - a[0], a[2] || 0, side * a[1]]);
       });
       const elbow = node(shoulder, t => M([0, -.29, 0], [-flex(pose(t)), 0, 0]));
-      if (k.simple) {
-        for (const [joint, sleeve] of [[shoulder, 'upperSleeve'], [elbow, 'forearm']])
-          part(joint, 'lathe', k.outfitMaterial || 'cloth', k.outfit, undefined, undefined, undefined, 0, sleeve);
-      } else {
-        const sleeve = part(shoulder, 'anatomy', k.outfitMaterial || 'cloth', k.outfit, undefined, undefined, undefined, 0, 'arm');
-        sleeve.bend = t => -flex(pose(t));
-      }
+      const sleeve = part(shoulder, 'anatomy', k.outfitMaterial || 'cloth', k.outfit, undefined, undefined, undefined, 0, 'arm');
+      sleeve.bend = t => -flex(pose(t));
       const hand = node(elbow, t => M([0, -.29, 0], [flex(pose(t)) / 2, 0, 0]));
       if (k.cuffed) part(hand, 'torus', 'metal', '#c8ccd2', [0, .03, 0], [.05, .1, .05]);
-      if (k.simple) mitten(b, hand, k.gloves || k.skin, side, t => pose(t).gun || 0);
-      else {
-        const grip = right ? k.hold && k.hold !== 'none' : k.holdLeft;
-        const palm = part(hand, 'anatomy', k.gloves ? 'cloth' : 'skin', k.gloves || k.skin, undefined, [side,1,1], undefined, 0, 'hand');
-        palm.bend = t => grip ? -1.25 : pose(t).gun || 0;
-      }
+      const grip = right ? k.hold && k.hold !== 'none' : k.holdLeft;
+      const palm = part(hand, 'anatomy', k.gloves ? 'cloth' : 'skin', k.gloves || k.skin, undefined, [side,1,1], undefined, 0, 'hand');
+      palm.bend = t => grip ? -1.25 : pose(t).gun || 0;
       if (right && k.hold && k.hold !== 'none') held(b, hand, k.hold, k, pose, right);
       if (!right && k.holdLeft) held(b, hand, k.holdLeft, k, pose, right);
       let lastPose, solved;
@@ -326,27 +324,24 @@ export function character(b, root, k, pose) {
       };
       const hip = node(root, t => {
         const p = pose(t);
-        return M([side * .11 * wide, .86 + p.bob - p.crouch, 0], [-angles(t)[0], 0, 0]);
+        return M([side * .092 * wide, .86 + p.bob - p.crouch, 0], [-angles(t)[0], 0, 0]);
       });
       const knee = node(hip, t => M([0, -.43, 0], [angles(t)[1], 0, 0]));
-      if (!k.robe && k.simple) {
-        part(hip, 'lathe', 'cloth', k.trousers, undefined, [min(1,wide),1,1], undefined, 0, 'thigh');
-        part(knee, 'lathe', 'cloth', k.trousers, undefined, undefined, undefined, 0, 'trouser');
-      } else if (!k.robe) {
-        const leg = part(hip, 'anatomy', 'cloth', k.trousers, undefined, [min(1,wide),1,1], undefined, 0, 'leg');
+      if (!k.robe) {
+        const leg = part(hip, 'anatomy', 'cloth', k.trousers, undefined, [side * min(1,wide),1,1], undefined, 0, 'leg');
         leg.bend = t => angles(t)[1];
       }
       const ankle = node(knee, t => {
         const [thigh, bend] = angles(t);
         return M([0, -.39, 0], [pose(t).feet ? thigh - bend : 0, 0, 0]);
       });
-      part(ankle, 'costume', 'lacquer', k.shoes, undefined, undefined, undefined, 0, { costume: 'shoe', simple: k.simple });
+      part(ankle, 'costume', 'lacquer', k.shoes, undefined, [.79, 1, 1], undefined, 0, { costume: 'shoe', simple: k.simple });
       if (k.shorts) {
         part(hip, 'lathe', 'cloth', k.shorts, undefined, [min(1, wide) * 1.14, .5, 1.14], undefined, 0, 'thigh');
         part(knee, 'lathe', 'cloth', k.socks, [0, -.05, 0], [1.08, .86, 1.08], undefined, 0, 'trouser');
       }
     }
-    return 1.95 * s;
+    return humanHeight * s;
   }
   if (k.body === 'robot') {
     const hips = node(root, t => { const p = pose(t); return M([0, .62 + p.bob - p.crouch, 0], [p.lean, p.twist, p.sway]); });
@@ -483,7 +478,7 @@ function face(b, head, k, pose) {
   for (const side of [-1, 1]) {
     const x = side * spacing;
     const eyeY = .5 + side * (traits[0] - .92) * .018;
-    const surfaceZ = surface(x, eyeY, traits) - .005;
+    const surfaceZ = surface(x, eyeY, traits) - .009;
     const eye = node(head, M([x, h * eyeY, surfaceZ], [0, side * .23, 0]));
     if (simple) {
       const dot = node(eye, t => M(undefined, undefined, [1, max(.04, 1 - pose(t).blink), 1]));
@@ -492,35 +487,36 @@ function face(b, head, k, pose) {
     }
     // Rotate the iris and both lids in the same unit socket before scaling it.
     // The eye never flattens during a blink, even in profile.
-    const socket = node(eye, M(undefined, undefined, [.038, .027, .02]));
-    part(socket, 'sphere', 'enamel', '#f6f3ec');
-    const look = node(socket, t => M(undefined, [-pose(t).pupil[1] * .24, pose(t).pupil[0] * .32, 0]));
-    part(look, 'lathe', 'wet', k.eyeColour, [0,0,.96], [.46,.12,.63], [PI/2,0,0], 0,
-      [[1,-1],[.95,-.23],[.72,.24],[.51,.48],[0,.4]]);
-    part(look, 'sphere', 'wet', '#0e0b0a', [0,0,1.011], [.24,.34,.024]);
-    part(look, 'sphere', 'cornea', '#283044', [0,0,.82], [.49,.65,.259]);
-    part(look, 'sphere', 'wet', '#ffffff', [-.12,.17,1.057], [.072,.095,.032], undefined, 1.7);
+    const socket = node(eye, M(undefined, undefined, [.034, .024, .019]));
+    part(socket, 'sphere', 'sclera', '#f6f3ec');
+    const look = node(socket, t => M(undefined, [-pose(t).pupil[1] * .24, pose(t).pupil[0] * .32 - side*.095, 0]));
+    part(look, 'lathe', 'iris', k.eyeColour, [0,0,.99], [.395,.08,.5], [PI/2,0,0], 0,
+      [[1,-1.6],[.98,-.69],[.9,-.24],[.72,.075],[.48,.1],[0,.09]]);
+    part(look, 'lathe', 'matte', '#100e0c', [0,0,1.002], [.18,.01,.224], [PI/2,0,0], 0,
+      [[1,-1],[1,0],[0,0]]);
+    part(look, 'sphere', 'cornea', '#000000', [0,0,.79], [.45,.56,.284]);
     for (const upper of [true, false]) {
       const lid = node(socket, t => {
         const p = pose(t), doubt = (side < 0 ? 1 : .25) * p.doubt;
-        const angle = upper ? .44 + .36 * p.surprise - .29 * doubt : .41 + .14 * p.surprise - .15 * doubt;
+        const angle = upper ? .46 + .32 * p.surprise - .27 * doubt : .32 + .12 * p.surprise - .14 * doubt;
         const open = (1 - p.blink) * angle;
         return M(undefined, [(upper ? -open : PI + open) + .12 * p.blink, 0, 0]);
       });
-      const r = upper ? 1.15 : 1.13;
+      const r = upper ? 1.14 : 1.13;
       part(lid, 'lathe', 'skin', shade(skin, upper ? .83 : .96), undefined, [r,r,r], undefined, 0, 'eyelid');
       if (upper) part(lid, 'lathe', 'matte', shade(k.brows || k.hair, .7), undefined, [r,r,r], undefined, 0,
         [[.98,0],[1.01,.012],[1.006,.072],[.98,.079]]);
-      else part(lid, 'lathe', 'wet', blend(skin, '#fff4ef', .37), undefined, [r,r,r], undefined, 0,
+      else part(lid, 'lathe', 'wet', blend(skin, '#fff4ef', .18), undefined, [r,r,r], undefined, 0,
         [[.89,-.014],[.992,-.012],[1.006,.004],[1,.02]]);
     }
-    const browZ = surface(x, .608, traits) + .002;
+    const browZ = surface(x, .588, traits) + .001;
     const brow = node(head, t => {
       const p = pose(t), lift = .006 * p.surprise + (side > 0 ? .005 : -.002) * p.doubt;
-      return M([x, h * .608 + lift, browZ], [0, 0, -side * tilt + .045 * p.doubt]);
+      return M([x, h * .588 + lift, browZ], [0, 0, -side * tilt * .45 + .045 * p.doubt]);
     });
     part(brow, 'portrait', 'matte', shade(k.brows || k.hair, .8), undefined, undefined, undefined, 0, { traits, feature: 'brow', side });
-    part(head, 'sphere', 'skin', blend(skin, '#bb5252', .09), [side * .165, h * .45, -.015], [.024, .048, .032], [0, side * .3, 0]);
+    part(head, 'portrait', 'skin', blend(skin, '#bb5252', .14), [side * .164, h * .46, -.015],
+      undefined, [0, -side * .45, 0], 0, { feature: 'ear', side });
   }
   if (k.glasses) {
     const frame = typeof k.glasses === 'string' ? k.glasses : '#30252a';
@@ -548,15 +544,6 @@ function beard(b, head, k) {
   b.part(head, 'portrait', 'matte', k.beard, undefined, undefined, undefined, 0,
     { traits: k.traits, beard: k.beardLength || 'long', simple: k.simple });
   b.part(head, 'sphere', 'matte', k.beard, [0, HEAD.h * .27, surface(0, .27, k.traits) + .006], [.055, .014, .018]);
-}
-// A mitten with a thumb; `gun` (0-1) points the index finger and raises the thumb.
-function mitten(b, hand, colour, side, gun) {
-  const { part, node } = b;
-  part(hand, 'sphere', 'skin', colour, [0, -.01, 0], [.05, .065, .035]);
-  const thumb = node(hand, t => M([-side * .045, -.01, .02], [-.6 + gun(t) * 1.6, 0, side * .5 * (1 - gun(t))]));
-  part(thumb, 'cylinder', 'skin', colour, [0, -.025, 0], [.016, .05, .016]);
-  const index = node(hand, t => M([side * .012, -.06, .012], [0, 0, 0], [1, max(.05, gun(t)), 1]));
-  part(index, 'cylinder', 'skin', colour, [0, -.04, 0], [.015, .08, .015]);
 }
 
 function hairdo(b, head, k, pose) {

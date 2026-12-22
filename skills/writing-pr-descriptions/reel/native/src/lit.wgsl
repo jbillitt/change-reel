@@ -2,7 +2,7 @@ struct Object {
     model: mat4x4f,
     tint: vec4f,
     surface: vec4f, // metalness, roughness, clearcoat, wood
-    emission: vec4f, // glow, finish (1 weave, 2 stone, 3 skin, 4 face, 5 hair, 6 pelt, 7 crowd figure), pose, hinge distance
+    emission: vec4f, // glow, finish (1 weave, 2 stone, 3 skin, 4 face, 5 hair, 6 pelt, 7 crowd, 8 sclera, 9 iris, 10 cornea, 11 ear), pose, hinge distance
     crowd: vec4f,    // members, layout (0 field, 1 stands, 2 stream, 3 cloud, 4 heap), spacing, columns or lanes
     look: vec4f,     // seed, variation, bob, speed
     motion: vec4f,   // clock, members shown, stream length, 1 for a crowd
@@ -343,7 +343,7 @@ fn pores3(p: vec3f) -> vec3f {
          + pore_corner(cell+b,d-b+1.0/3.0) + pore_corner(cell+1.0,d-0.5);
 }
 
-fn direct(n: vec3f, v: vec3f, l: vec3f, diffuse: vec3f, f0: vec3f, rough: f32, coat: f32, skin: bool) -> vec3f {
+fn direct(n: vec3f, v: vec3f, l: vec3f, diffuse: vec3f, f0: vec3f, rough: f32, coat: f32, tissue: f32) -> vec3f {
     let h = normalize(l + v);
     let nl = saturate(dot(n, l));
     let nv = saturate(dot(n, v));
@@ -352,9 +352,12 @@ fn direct(n: vec3f, v: vec3f, l: vec3f, diffuse: vec3f, f0: vec3f, rough: f32, c
     let spec = f * ggx(nh, nv, nl, max(0.17, rough));
     let varnish = coat * fresnel(vec3f(0.04), dot(v, h));
     var light = vec3f(nl);
-    if skin {
-        let wrap = saturate((dot(n,l) + 0.32) / 1.32);
-        light += (wrap - nl) * vec3f(0.72,0.32,0.18);
+    if tissue > 0.0 {
+        // Approximate subsurface diffusion with a wider terminator for red light.
+        let width = vec3f(0.44,0.20,0.11);
+        let scatter = saturate((dot(n,l) + width) / (1.0 + width));
+        light = mix(light, scatter * scatter * (2.0 - scatter), vec3f(0.74,0.54,0.4));
+        light += vec3f(0.28,0.064,0.028) * (tissue-1.0) * saturate(-dot(n,l));
     }
     return (light*(1.0-f)*diffuse + nl*spec) * (1.0-varnish) + nl*varnish*ggx(nh,nv,nl,0.21);
 }
@@ -365,7 +368,17 @@ fn shade(input: Vertex) -> @location(0) vec4f {
     let v = normalize(camera.eye_weight.xyz - input.world);
     var n = faceForward(normalize(input.normal), -v, input.normal);
     let nv = saturate(dot(n, v));
-    let skin = obj.emission.y == 3.0 || obj.emission.y == 4.0;
+    let ear = obj.emission.y == 11.0;
+    let skin = obj.emission.y == 3.0 || obj.emission.y == 4.0 || ear;
+    var tissue = select(0.0,1.0,skin);
+    if ear {
+        tissue += 0.8;
+    } else if skin && obj.emission.w > 0.0 {
+        tissue += 0.65*smoothstep(0.038,0.076,-input.local.y);
+    } else if obj.emission.y == 4.0 {
+        let ala = (abs(input.local.x)-0.02)/0.015;
+        tissue += 0.42*saturate(1.0-ala*ala)*smoothstep(0.18,0.207,input.local.z);
+    }
     var strand = vec3f(0.0);
     let metal = saturate(obj.surface.x);
     var rough = clamp(obj.surface.y, 0.03, 1.0);
@@ -396,17 +409,33 @@ fn shade(input: Vertex) -> @location(0) vec4f {
             let fleck = (noise(uv * 47.0) - 0.5) * (1.0 - smoothstep(0.01, 0.04, pixel));
             tint *= 0.88 + 0.24 * noise(uv * 2.2) + 0.32 * fleck;
             rough = min(1.0, rough + 0.1 * fleck);
-        } else if obj.emission.y >= 5.0 {
+        } else if obj.emission.y == 8.0 {
+            let corner = smoothstep(0.32,0.95,abs(input.local.x));
+            let lid = smoothstep(0.06,0.5,abs(input.local.y));
+            let upper = smoothstep(-0.18,0.37,input.local.y);
+            tint *= (vec3f(0.68,0.66,0.62) - corner*vec3f(0.06,0.21,0.19) - lid*0.19) * (1.0-0.54*upper);
+            rough -= 0.09 * corner;
+        } else if obj.emission.y == 9.0 {
+            let radius = length(input.local.xz);
+            let radial = input.local.xz / max(0.01,radius);
+            let fibres = (noise(radial*19.0 + radius*1.4)-0.5) * (1.0-smoothstep(0.04,0.16,footprint));
+            tint *= (1.0 + 0.9*fibres) * (1.0 - 0.65*smoothstep(0.76,0.97,radius))
+                * (1.0-0.53*smoothstep(-0.15,0.74,-input.local.z));
+        } else if obj.emission.y == 5.0 || obj.emission.y == 6.0 {
             let fur = obj.emission.y == 6.0;
             let flow = select(vec3f(0.12,-1.0,-0.35), vec3f(0.0,-0.45,-1.0), fur);
             let axis = (obj.model * vec4f(flow,0.0)).xyz;
             let tangent = axis - n * dot(axis,n);
             let t = tangent * inverseSqrt(max(1e-8,dot(tangent,tangent)));
-            let fibre = noise(vec2f(p.x + p.y * 0.12, p.z - p.y * 0.35) * vec2f(300,34));
-            tint *= 1.0 + (fibre - 0.5) * 0.32 * (1.0 - smoothstep(0.002,0.009,pixel));
+            let strand_uv = vec2f(p.x + p.y * 0.12, p.z - p.y * 0.35);
+            let fibre = noise(strand_uv * vec2f(300,34));
+            let threads = noise(strand_uv * vec2f(1120,62)) - 0.5;
+            let detail = (1.0 - smoothstep(0.0004,0.002,pixel)) * threads;
+            tint *= 1.0 + (fibre - 0.5) * 0.46 * (1.0 - smoothstep(0.002,0.009,pixel)) + 0.46*detail;
+            rough = clamp(rough + 0.28*detail,0.36,0.92);
             let th = dot(t,normalize(v+camera.key.xyz)) + 0.09;
             let band = saturate(1.0-th*th);
-            strand = (0.024 + 0.09*tint) * pow(band,18.0) * saturate(dot(n,camera.key.xyz)) * camera.key_color.rgb;
+            strand = (0.016 + 0.09*tint) * (1.0+detail) * pow(band,18.0) * saturate(dot(n,camera.key.xyz)) * camera.key_color.rgb;
         } else if skin && pixel < 0.012 {
             // Blend projections in object space to avoid seams or stretched pores at the temples.
             let weight = local_normal * local_normal;
@@ -420,11 +449,15 @@ fn shade(input: Vertex) -> @location(0) vec4f {
                        + textureSampleLevel(skin_tile, skin_repeat, tile.xy, 0.0).rg * axis.z;
             let warmth = (detail.r - 0.48) * (1.0 - smoothstep(0.003, 0.012, pixel));
             let pores = (detail.g - 0.43) * (1.0 - smoothstep(0.001, 0.0035, pixel));
-            tint *= vec3f(1.0 + 0.19 * pores) + vec3f(0.12, 0.25, 0.32) * warmth;
+            let pigment = noise(uv*93.0) - 0.5;
+            tint *= vec3f(1.0 + 0.12 * pores) + vec3f(0.09, 0.16, 0.22) * warmth
+                - vec3f(0.065,0.092,0.105)*pigment*(1.0-smoothstep(0.002,0.008,pixel));
             rough = clamp(rough + 0.26 * pores + 0.16 * warmth, 0.3, 0.85);
             if pixel < 0.0022 {
-                let g = pores3(tile * vec3f(26,46,33));
-                let bump = (obj.model * vec4f(g,0.0)).xyz;
+                let coarse = pores3(tile * vec3f(26,46,33));
+                let fine = pores3(tile * vec3f(89,105,98)) * (1.0-smoothstep(0.00025,0.0008,pixel));
+                let frame = mat3x3f(normalize(obj.model[0].xyz),normalize(obj.model[1].xyz),normalize(obj.model[2].xyz));
+                let bump = frame * (coarse + 0.58*fine) * (0.85 + 1.8 * abs(pores));
                 n = normalize(n + (bump - n*dot(n,bump)) * (1.0 - smoothstep(0.0006,0.0022,pixel)));
             }
             if obj.emission.y == 4.0 {
@@ -433,6 +466,10 @@ fn shade(input: Vertex) -> @location(0) vec4f {
                 let front = smoothstep(0.05,0.14,input.local.z);
                 let vascular = (1.0 - smoothstep(0.01,0.079,abs(y-0.154))) * front;
                 let forehead = smoothstep(0.223,0.292,y) * front;
+                let nose = front * (1.0-smoothstep(0.012,0.045,x)) * smoothstep(0.12,0.15,y) * (1.0-smoothstep(0.2,0.245,y));
+                let temple = smoothstep(0.1,0.15,x) * (1.0-smoothstep(0.04,0.1,abs(y-0.234)));
+                tint *= 1.0 + vec3f(0.09,-0.04,-0.035)*nose + vec3f(-0.07,-0.015,0.04)*temple;
+                rough = clamp(rough - 0.09*nose - 0.045*forehead + 0.04*vascular,0.31,0.85);
                 let jaw = 1.0 - smoothstep(0.028,0.115,y);
                 tint *= 1.0 + vec3f(0.078,-0.038,-0.045)*vascular + vec3f(0.043,0.017,-0.062)*forehead
                     + vec3f(-0.044,-0.012,0.044)*jaw;
@@ -450,12 +487,13 @@ fn shade(input: Vertex) -> @location(0) vec4f {
     }
     let diffuse = tint * (1.0-metal);
     let r = reflect(-v, n);
-    let f0 = mix(vec3f(0.04), tint, metal);
-    let key = direct(n,v,camera.key.xyz,diffuse,f0,rough,coat,skin) * camera.key_color.rgb + strand;
+    let dielectric = select(0.04,0.008,obj.emission.y == 8.0 || obj.emission.y == 9.0);
+    let f0 = mix(vec3f(select(dielectric,0.028,skin)), tint, metal);
+    let key = direct(n,v,camera.key.xyz,diffuse,f0,rough,coat,tissue) * camera.key_color.rgb + strand;
     // A kicker is flagged off the floor: level surfaces take its light but not its highlight,
     // which at a grazing angle is a mirror of the lamp whatever the material.
     let level = camera.screen.z * smoothstep(0.92, 0.99, n.y);
-    let rim = mix(direct(n,v,camera.rim.xyz,diffuse,f0,rough,coat,skin), diffuse * saturate(dot(n, camera.rim.xyz)), level)
+    let rim = mix(direct(n,v,camera.rim.xyz,diffuse,f0,rough,coat,tissue), diffuse * saturate(dot(n, camera.rim.xyz)), level)
         * camera.rim_color.rgb;
     let ambient = diffuse * mix(camera.ground.rgb,camera.above.rgb,0.5+0.5*n.y);
     var lamps = vec3f(0.0);
@@ -464,7 +502,7 @@ fn shade(input: Vertex) -> @location(0) vec4f {
         let to = at.xyz - input.world;
         let d = length(to);
         let fall = saturate(1.0 - d / at.w);
-        lamps += direct(n,v,to / max(d, 0.001),diffuse,f0,rough,coat,skin) * camera.lamps[i * 2u + 1u].rgb
+        lamps += direct(n,v,to / max(d, 0.001),diffuse,f0,rough,coat,tissue) * camera.lamps[i * 2u + 1u].rgb
             * fall * fall / (1.0 + d * d);
     }
     let reflection = studio(r,rough) * fresnel(f0,nv) + studio(r,0.2) * coat * fresnel(vec3f(0.04),nv);
@@ -483,7 +521,12 @@ fn shade(input: Vertex) -> @location(0) vec4f {
     var color = key * visibility(input.world,n) + (rim + lamps) * mix(1.0, open, 0.5) + ambient * open
         + reflection * mix(1.0, open, 0.75);
     var opacity = obj.tint.a;
-    if opacity < 1.0 {
+    if obj.emission.y == 10.0 {
+        // Alpha blending must not attenuate the tear film's reflection a second time.
+        opacity = fresnel(vec3f(0.025),nv).x;
+        let glint = pow(saturate(dot(r,camera.key.xyz)),360.0);
+        color = (color + 0.64*glint*camera.key_color.rgb) / max(opacity,0.025);
+    } else if opacity < 1.0 {
         let edge = fresnel(vec3f(0.02),nv).x;
         opacity = mix(opacity, 1.0, edge * min(1.0, opacity * 10.0));
         color += reflection * (1.0-opacity) * 1.8;

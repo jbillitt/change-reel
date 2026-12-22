@@ -1,7 +1,7 @@
 // Cinematic plays: a set, a cast, timed actions, a shot list with real lenses, and film titles.
 // Everything is a pure function of scene time, so the film seeks frame by frame.
 import { cueTime } from './direction.mjs';
-import { builder, character, dress, M, PROPS, wardrobe } from './native-cast.mjs';
+import { builder, character, dress, humanEyeLine, humanHeight, M, PROPS, wardrobe } from './native-cast.mjs';
 import { SETS, STYLES, moodLight } from './native-sets.mjs';
 import { multiply } from './motion.js';
 
@@ -284,7 +284,7 @@ export function play(sc, clock) {
     if (!e) throw Error(`play: unknown target "${target}"`);
     if (guard.has(e.id)) return null;
     guard.add(e.id);
-    try { const s = state(e, t); return add(s.pos, [0, e.height * .88, 0]); } finally { guard.delete(e.id); }
+    try { const s = state(e, t); return add(s.pos, [0, e.height * (e.eyeLine ?? .88), 0]); } finally { guard.delete(e.id); }
   }
   const angleTo = (from, to) => atan2(to[0] - from[0], to[2] - from[2]);
 
@@ -590,7 +590,7 @@ export function play(sc, clock) {
       if (e.contacts) s.breath = breath;
       else s.bob += breath;
       const period = 2.6 + 1.8 * hash(e.id, 2), phase = (t + hash(e.id, 3) * period) % period;
-      s.blink = phase < .13 ? sin(phase / .13 * PI) : 0;
+      s.blink = smooth(phase / .055) * (1 - smooth((phase - .075) / .115));
     }
     for (const g of e.gestures) {
       if (t < g.at || t > g.end + .4) continue;
@@ -630,7 +630,7 @@ export function play(sc, clock) {
         if (!x || x.target == null || t >= x.until) return [0, 0];
         const p = resolve(x.target, t, e);
         if (!p) return [0, 0];
-        const eye = add(s.pos, [0, e.height * (e.critter ? .78 : e.duck ? .64 : .9), 0]), d = sub(p, eye);
+        const eye = add(s.pos, [0, e.height * (e.eyeLine ?? (e.critter ? .78 : e.duck ? .64 : .9)), 0]), d = sub(p, eye);
         return [wrap(atan2(d[0], d[2]) - s.face), -atan2(d[1], hypot(d[0], d[2]))];
       };
       const release = now.until == null ? 1 : smooth((now.until - t) / .25);
@@ -642,6 +642,16 @@ export function play(sc, clock) {
       const turn = clamp(.84 * yaw, -1.25, 1.25), nod = clamp(.84 * pitch, -.55, .55);
       s.head[0] += turn * release; s.head[1] += nod * release;
       s.pupil = [clamp((lerp(y0, y1, lead) - turn) * 2, -1, 1) * release, clamp((nod - lerp(p0, p1, lead)) * 2, -1, 1) * release];
+    }
+    // Brief binocular refixations between holds, deterministic when seeking.
+    if (e.isActor && e.contacts) {
+      const cycle = t / (.69 + .42 * hash(e.id, 14)) + hash(e.id, 15);
+      const beat = Math.floor(cycle), u = smooth((cycle - beat) / .065);
+      for (let i = 0; i < 2; i++) {
+        const offset = k => hash(e.id, 40 + 2 * k + i) - .5;
+        const dart = lerp(offset(beat - 1), offset(beat), u) * (i ? .09 : .16);
+        s.pupil[i] = clamp(s.pupil[i] + dart * (1 - s.blink), -1, 1);
+      }
     }
     memo.set(e.id, { t, s });
     return s;
@@ -729,7 +739,8 @@ export function play(sc, clock) {
       cast.push(e);
       if (k.body === 'person' || k.body === 'critter') {
         e.critter = k.body === 'critter';
-        e.height = (e.critter ? 1.15 : 1.95) * k.scale;
+        e.height = (e.critter ? 1.15 : humanHeight) * k.scale;
+        if (!e.critter) e.eyeLine = humanEyeLine;
         // Wardrobe changes: each look is a whole dressing, shown from its `change` until the next.
         const looks = e.spec.looks ? [null, ...Object.keys(e.spec.looks)] : [null];
         const wearing = t => { let l = null, at = -Infinity; for (const c of e.changes) if (c.at <= t && c.at >= at) { l = c.look; at = c.at; } return l; };
@@ -805,7 +816,7 @@ export function play(sc, clock) {
     const live = s.live || ['track', 'pan', 'follow', 'lead', 'steadicam'].some(x => mv.has(x)) || s.follow || s.path;
     const at = live ? t : s.t0 + 1e-4;
     const subj = subject(s.on ?? [0, 1, 0], at), anchor = subject(s.on ?? [0, 1, 0], s.t0 + 1e-4);
-    const [frac, aim, defLens] = SIZES[s.size || 'medium'] || SIZES.medium;
+    const [frac, , defLens] = SIZES[s.size || 'medium'] || SIZES.medium;
     let lens = s.lens ?? defLens;
     const ease = s.ease ? EASE[s.ease] || smooth : EASE.linear, m = ease(u), k = s.amount ?? 1;
     if (mv.has('snap-zoom')) lens *= 1 + (s.zoom ?? 1.4) * EASE.snap((t - s.t0 - (s.zoomAt ?? .4) * (s.t1 - s.t0)) / .22);
@@ -826,7 +837,7 @@ export function play(sc, clock) {
     // Headroom: the top of the subject sits just under the top of frame, unless the shot is wide.
     const aimAt = s.aimY != null ? s.aimY * subj.height : animalHead ? subj.height * (duck ? .62 : .79) :
       animal && s.size === 'full' ? subj.height * .53 :
-      subj.single?.build && !subj.single.critter && ['close', 'extreme-close'].includes(s.size) ? subj.height * aim :
+      subj.single?.eyeLine && ['close', 'extreme-close'].includes(s.size) ? subj.height * subj.single.eyeLine :
       max(subj.height * .45, subj.height * 1.05 - shown * .45);
     let target = add(subj.point, [0, aimAt, 0]);
     if (animalHead) target = add(target, scale([sin(subj.face),0,cos(subj.face)], (duck ? .35 : .48) * subj.height));
@@ -963,10 +974,10 @@ export function play(sc, clock) {
       for (const e of cast) {
         const p = state(e, t), [x, y, z] = p.pos, scale = p.scale * (e.spec.scale ?? 1);
         if (scale < .05) continue;
-        const h = y + (e.height * (e.critter ? .78 : e.duck ? .64 : .88) + (p.bob - p.crouch) * (e.spec.scale ?? 1)) * p.scale * p.squash;
+        const h = y + (e.height * (e.eyeLine ?? (e.critter ? .78 : e.duck ? .64 : .88)) + (p.bob - p.crouch) * (e.spec.scale ?? 1)) * p.scale * p.squash;
         const forward = (e.critter ? .55 : e.duck ? .33 : 0) * scale;
         const project = k => (x + forward*sin(p.face))*m[k] + h*m[k+4] + (z + forward*cos(p.face))*m[k+8] + m[k+12];
-        const depth = project(3), radius = .21 * scale;
+        const depth = project(3), radius = (e.eyeLine ? humanHeight * (1 - humanEyeLine) : .21) * scale;
         const r = radius * hypot(m[1], m[5], m[9]) / max(.08, depth);
         const u = project(0) / depth * 16/9, v = project(1) / depth;
         const focus = subjects.has(e.id) || speakers.has(e.id);
@@ -987,7 +998,7 @@ export function play(sc, clock) {
         } else if (focus && (depth < .08 || abs(u) + r > 16/9 || abs(v) + r > 1 - 2 * bars)) {
           penalty += 4;
           if (record && s.size !== 'extreme-close' && s.size !== 'insert') warn(t, `${e.id} face may be out of frame`);
-        } else if (record && focus && captioned && v < CAPTION_LINE) warn(t, `${e.id} face is under the captions`);
+        } else if (record && focus && captioned && v - (e.eyeLine ? .56 * r : 0) < CAPTION_LINE) warn(t, `${e.id} face is under the captions`);
         // Bound pairwise diagnostics for large ensembles; always check named leads.
         for (const a of visible) {
           if (record && abs(h - a.h) < .55 && hypot(x - a.x, z - a.z) < .56 * (radius + a.radius) / .42)
@@ -1078,7 +1089,7 @@ export function play(sc, clock) {
   memo.clear();
   for (const e of cast) if (e.build) {
     const simple = e.spec.detail === 'extra' || (e.spec.detail !== 'hero' && (e.pixels || 0) < 56);
-    e.contacts = !simple;
+    e.contacts = !simple || !e.critter;
     const before = b.objects.length;
     e.build(simple);
     finish(e, before, simple ? 12 : 32);
