@@ -62,6 +62,17 @@ export function critique(spec, variant) {
       notes.push(`${where(x)}: ${shots.length} shot(s) in ${sizes.size} size(s). Cut at least three times, across wide, medium and close.`);
     if (spoken >= 3 && !shots.some(t => t.move || t.path))
       notes.push(`${where(x)}: the camera never moves. Add a push, track or orbit on the turn.`);
+    // Comedy and drama land on the listener. Somewhere the camera should be on a person who is not the one talking.
+    const starts = i => shots.filter(t => typeof t.at === 'object' && t.at.line === i);
+    if (talkers.length > 1 && lines.length >= 4 && !(s.lines || []).some((l, i) => l.who && starts(i).some(t => ![].concat(t.on).includes(l.who))))
+      notes.push(`${where(x)}: every shot is of whoever is talking. Cut to a listener's reaction, or to the thing they talk about, at least once.`);
+    // One voice for too long is a lecture, unless there is an audience for it: somebody interrupts, asks or objects.
+    const audience = [...(p.cast || []), ...(p.props || [])].some(c => c.count > 3 || c.kind === 'swarm');
+    let run = 1;
+    (s.lines || []).forEach((l, i, all) => {
+      run = i && l.who && l.who === all[i - 1].who ? run + 1 : 1;
+      if (run === 4 && !audience) notes.push(`${where(x)}: "${l.who}" has four lines in a row. Let somebody interrupt, ask or object.`);
+    });
     for (const g of groups.values()) if (!of(g.id).length && g.count > 3)
       notes.push(`${where(x)}: the crowd "${g.id}" stands still. March it, scatter it, or make it react.`);
   }

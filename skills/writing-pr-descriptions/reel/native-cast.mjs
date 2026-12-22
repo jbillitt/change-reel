@@ -22,6 +22,7 @@ export const PROFILES = {
   thigh: [[0,-.482],[.068,-.46],[.077,-.415],[.076,-.386],[.096,-.185],[.102,-.046],[.093,.015],[0,.04]],
   trouser: [[0,-.41],[.079,-.41],[.081,-.39],[.074,-.369],[.077,-.34],[.071,-.304],[.084,-.104],[.077,-.064],[.083,-.044],[.077,0],[0,.035]],
   robe: [[0, 0], [.42, 0], [.33, .35], [.26, .55], [.17, .64], [0, .66]],
+  coat: [[0, .02], [.25, 0], [.262, .01], [.235, .15], [.196, .33], [.17, .36], [0, .37]],
   bell: [[.98, 0], [1, .05], [.92, .13], [.78, .36], [.63, .7], [.56, 1], [.49, 1.2], [.33, 1.34], [.12, 1.4], [0, 1.41]],
   bottle: [[0, 0], [.5, 0], [.5, .6], [.22, .78], [.2, 1], [0, 1]],
   mug: [[0, 0], [.42, 0], [.45, 1], [.38, 1], [.36, .1], [0, .1]],
@@ -149,7 +150,7 @@ export const KINDS = {
   knight: { outfit: '#8d97a3', outfitMaterial: 'metal', hat: 'helmet', hold: 'sword' },
   wizard: { outfit: '#3d3a8f', robe: true, hat: 'wizard', hold: 'staff', beard: '#e8e4dc' },
   cowboy: { outfit: '#8a5a3a', hat: 'cowboy', trousers: '#3b4a63' },
-  detective: { outfit: '#8f7a5a', robe: true, hat: 'fedora' },
+  detective: { outfit: '#8f7a5a', costume: 'field', coat: true, trousers: '#2a2622', hat: 'fedora' },
   astronaut: { outfit: '#eef0f2', hat: 'space', trousers: '#eef0f2', shoes: '#b9bec4' },
   judge: { outfit: '#1c1c22', robe: true, hair: '#eeeeea', hairStyle: 'wig' },
   chef: { outfit: '#f4f4f0', hat: 'chef', trousers: '#2a2a2a' },
@@ -271,7 +272,9 @@ export function character(b, root, k, pose) {
       return M([.022 * bias + .026 * (p.support || 0), .86 + p.bob - p.crouch, 0],
         [p.lean, p.twist, p.sway + .024 * bias]);
     });
-    const wide = k.build === 'round' ? 1.3 : k.build === 'slim' ? .88 : 1;
+    const wide = k.build === 'round' ? 1.17 : k.build === 'slim' ? .88 : 1;
+    // A knee-length skirt on the torso: a trench coat or a lab coat, with the legs walking under it.
+    if (k.coat) part(node(hips, M([0, -.42, 0])), 'lathe', 'cloth', k.outfit, [0, 0, 0], [wide, 1.32, wide * .98], undefined, 0, 'coat');
     if (k.robe) part(node(root, t => M([0, .02, 0], [pose(t).lean * .3, pose(t).twist, 0])), 'lathe', 'cloth', k.outfit, [0, 0, 0], [wide * 1.05, 1.32, wide * 1.05], undefined, 0, 'robe');
     const torso = node(hips, M(undefined, undefined, [.8, 1, .78]));
     const chest = node(torso, t => {
@@ -295,7 +298,7 @@ export function character(b, root, k, pose) {
       // keeps the wrist on the same ray and preserves the prop's orientation.
       const shoulder = node(hips, t => {
         const p = pose(t), a = right ? p.armR : p.armL;
-        return M([side * .204 * wide, .513 - side * .012 * bias, -.012], [flex(p) / 2 - a[0], a[2] || 0, side * a[1]]);
+        return M([side * .19 * wide, .513 - side * .012 * bias, -.012], [flex(p) / 2 - a[0], a[2] || 0, side * a[1]]);
       });
       const elbow = node(shoulder, t => M([0, -.29, 0], [-flex(pose(t)), 0, 0]));
       const sleeve = part(shoulder, 'anatomy', k.outfitMaterial || 'cloth', k.outfit, undefined, undefined, undefined, 0, 'arm');

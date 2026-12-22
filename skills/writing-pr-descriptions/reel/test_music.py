@@ -2,6 +2,7 @@
 import io
 import json
 from pathlib import Path
+import re
 import runpy
 import sys
 import unittest
@@ -10,11 +11,12 @@ from unittest.mock import patch
 import numpy as np
 
 from music_analysis import measure
+from tunes import TUNES, pick_tune
 
 
-def render(style, take, seconds=12.25, extra=()):
+def render(style, take, seconds=12.25, extra=(), tune=""):
     script = Path(__file__).with_name("music_procedural.py")
-    args = [str(script), style, str(seconds), "bed.wav", "--synth", "--seed", "pr#1", "--take", take, *extra]
+    args = [str(script), style, str(seconds), "bed.wav", "--synth", "--seed", "pr#1", "--take", take, "--tune", tune, *extra]
     with patch.object(sys, "argv", args), patch("scipy.io.wavfile.write") as write, patch("sys.stdout", io.StringIO()):
         score = runpy.run_path(str(script))
     _, rate, pcm = write.call_args.args
@@ -24,36 +26,15 @@ def render(style, take, seconds=12.25, extra=()):
 
 
 class MusicTest(unittest.TestCase):
-    def test_the_hook_comes_back_note_for_note(self):
-        for style in ("pop", "funk", "arcade", "rumba", "deephouse", "jazz", "fighter"):
-            with self.subTest(style):
-                score = render(style, "warm", 45)
-                plan = score["plan"]
-                starts = [b for b in range(1, score["home"]) if plan[b][1] in ("hook", "final") and plan[b][2] == 0]
-                self.assertGreaterEqual(len(starts), 2)
+    def test_most_reels_play_a_written_tune_and_the_rest_do_not(self):
+        picks = [pick_tune("pop", i / 1000) for i in range(1000)]
+        self.assertAlmostEqual(sum(p is not None for p in picks) / 1000, 0.75, delta=0.01)
+        self.assertEqual({p[0] for p in picks if p}, {t[0] for t in TUNES["pop"]})
 
-                def rhythm(b0):
-                    return [(b - b0, i, ln) for b, i, ln, m, role in score["melody"]
-                            if b0 <= b < b0 + 4 and role == "call" and not (b == b0 + 3 and i >= 12)]
-
-                def tune(b0):
-                    return [m for b, i, ln, m, role in score["melody"] if b0 <= b < b0 + 3 and role == "call"]
-                self.assertTrue(rhythm(starts[0]))
-                for b0 in starts[1:]:
-                    self.assertEqual(rhythm(starts[0]), rhythm(b0))
-                    self.assertEqual(tune(starts[0]), tune(b0))
-
-    def test_tunes_agree_with_the_chords(self):
-        for style in render("pop", "warm")["CELLS"]:
-            with self.subTest(style):
-                score = render(style, "warm", 45)
-                rub = total = 0
-                for b, i, ln, m, _ in score["melody"]:
-                    if b < score["home"] and ln >= 2:
-                        pcs = score["chord_pcs"](b, i)
-                        total += ln
-                        rub += ln * (m % 12 not in pcs and bool({(m + 1) % 12, (m - 1) % 12} & pcs))
-                self.assertLess(rub / total, 0.12)
+    def test_these_tests_cover_every_style(self):
+        score = render("pop", "warm")
+        self.assertEqual(set(STYLES), set(score["STYLES"]))
+        self.assertEqual(set(STYLES) - {"techno", "medieval"}, set(score["CELLS"]))
 
     def test_no_chord_holds_a_minor_ninth(self):
         score = render("funk", "warm")
@@ -81,25 +62,9 @@ class MusicTest(unittest.TestCase):
             lead = [e for e in score["events"] if e["part"] == "lead"]
             self.assertLess(len(lead) / 45, most)
 
-    def test_every_length_ends_on_the_whole_song(self):
-        for seconds in (12.25, 24, 45, 90):
-            with self.subTest(seconds):
-                score = render("pop", "warm", seconds)
-                plan = score["plan"]
-                self.assertEqual(len(plan), score["home"])
-                self.assertEqual(plan[-1][2], 3)
-                if seconds >= 45:
-                    self.assertEqual(plan[-1][1], "final")
-                    self.assertIn("break", [x[1] for x in plan])
-
     def test_a_take_changes_the_sound_and_not_the_score(self):
         for style in ("deephouse", "pop"):
             self.assertEqual(json.dumps(render(style, "warm")["events"]), json.dumps(render(style, "tight")["events"]))
-
-    def test_every_style_renders(self):
-        for style in render("pop", "warm")["STYLES"]:
-            with self.subTest(style):
-                render(style, "open", 24)
 
     def test_dub_stabs_leave_space_and_hold_one_harmony(self):
         score = render("techno", "warm")
@@ -154,3 +119,68 @@ class MusicTest(unittest.TestCase):
         from scipy.signal import resample_poly
         self.assertLessEqual(np.abs(resample_poly(y, 4, 1, axis=0)).max(), 10 ** (-1 / 20) * 1.02)
         self.assertAlmostEqual(score["lufs"](y), -14, delta=1.0)
+
+
+def keeps_to_its_chords(case, score):
+    rub = total = 0
+    for b, i, ln, m, _ in score["melody"]:
+        if b < score["home"] and ln >= 2:
+            pcs = score["chord_pcs"](b, i)
+            total += ln
+            rub += ln * (m % 12 not in pcs and bool({(m + 1) % 12, (m - 1) % 12} & pcs))
+    case.assertLess(rub / total, 0.12)
+
+
+def written_tune(case, style, name):
+    score = render(style, "warm", 45, tune=name)
+    case.assertEqual(score["WRITTEN"][0], name)
+    keeps_to_its_chords(case, score)
+    notes = [m for *_, m, _ in score["melody"]]
+    case.assertLess(max(notes) - min(notes), 34)
+
+
+def whole_song(case, seconds):
+    score = render("pop", "warm", seconds)
+    plan = score["plan"]
+    case.assertEqual(len(plan), score["home"])
+    case.assertEqual(plan[-1][2], 3)
+    if seconds >= 45:
+        case.assertEqual(plan[-1][1], "final")
+        case.assertIn("break", [x[1] for x in plan])
+
+
+def hook_comes_back(case, style):
+    score = render(style, "warm", 45)
+    plan = score["plan"]
+    starts = [b for b in range(1, score["home"]) if plan[b][1] in ("hook", "final") and plan[b][2] == 0]
+    case.assertGreaterEqual(len(starts), 2)
+
+    def rhythm(b0):
+        return [(b - b0, i, ln) for b, i, ln, m, role in score["melody"]
+                if b0 <= b < b0 + 4 and role == "call" and not (b == b0 + 3 and i >= 12)]
+
+    def tune(b0):
+        return [m for b, i, ln, m, role in score["melody"] if b0 <= b < b0 + 3 and role == "call"]
+    case.assertTrue(rhythm(starts[0]))
+    for b0 in starts[1:]:
+        case.assertEqual(rhythm(starts[0]), rhythm(b0))
+        case.assertEqual(tune(starts[0]), tune(b0))
+
+
+def add(label, check, *args):
+    setattr(MusicTest, "test_" + re.sub(r"\W+", "_", label.lower()), lambda self: check(self, *args))
+
+
+# One test a style, tune or length, so `check.mjs` can run them side by side.
+STYLES = (*TUNES, "techno")
+for style in STYLES:
+    add(f"{style} renders", lambda case, style: render(style, "open", 24), style)
+    if style not in ("techno", "medieval"):
+        add(f"{style} agrees with its chords", lambda case, style: keeps_to_its_chords(case, render(style, "warm", 45)), style)
+for style in ("pop", "funk", "arcade", "rumba", "deephouse", "jazz", "fighter"):
+    add(f"{style} hook comes back note for note", hook_comes_back, style)
+for seconds in (12.25, 24, 45, 90):
+    add(f"{seconds} seconds end on the whole song", whole_song, seconds)
+for style, book in TUNES.items():
+    for name, *_ in book:
+        add(f"tune {style} {name}", written_tune, style, name)

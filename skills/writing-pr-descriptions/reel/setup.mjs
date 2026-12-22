@@ -1,7 +1,7 @@
 // One-time, idempotent set-up for change reels. Everything runs locally; nothing is published.
 // Usage: node setup.mjs [--check] [--natural-voices]
 import { execFileSync, spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir, platform } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -12,10 +12,19 @@ const natural = process.argv.includes('--natural-voices');
 const win = platform() === 'win32';
 export const CACHE = join(homedir(), '.cache', 'pr-reel');
 export const FILM = join(here, 'native', 'target', 'release', win ? 'film.exe' : 'film');
-// Older binaries silently ignore native character surfaces and their joint poses.
+// The renderer's source as one hash, the same sum as native/build.rs.
+export function filmSource(root = join(here, 'native')) {
+  const names = ['src', 'assets'].flatMap((d) => readdirSync(join(root, d), { recursive: true, withFileTypes: true })
+    .filter((f) => f.isFile()).map((f) => join(f.parentPath, f.name).slice(root.length + 1).replaceAll('\\', '/')));
+  let hash = 2166136261;
+  for (const name of ['Cargo.lock', 'Cargo.toml', ...names].sort()) for (const part of [Buffer.from(name), readFileSync(join(root, name))])
+    for (const byte of part) if (byte !== 13) hash = Math.imul(hash ^ byte, 16777619);
+  return (hash >>> 0).toString(16).padStart(8, '0');
+}
+// A binary built from other source draws new materials with old rules, so only an exact match passes.
 export function hasFilm() {
   const probe = spawnSync(FILM, ['--scene-api'], { input: '', encoding: 'utf8', timeout: 5000 });
-  return probe.status === 0 && probe.stdout.trim() === '4';
+  return probe.status === 0 && probe.stdout.trim() === `5 ${filmSource()}`;
 }
 export const VENV_PY = join(CACHE, 'venv', win ? 'Scripts/python.exe' : 'bin/python');
 // Optional natural voices: Chatterbox-Turbo (MIT) in its own venv, because it pins an older torch.

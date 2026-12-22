@@ -268,7 +268,7 @@
                 1.6,
                 1.2
               ],
-              "move": "snap-zoom"
+              "zoom": 0.35, "move": "snap-zoom"
             },
             {
               "at": {

@@ -94,3 +94,16 @@ test('the music brief is checked', () => {
   assert.ok(errs({ style: 'pop', ending: 'fade' }).length);
   assert.ok(errs({ style: 'pop' }, { energy: 2 }).length);
 });
+
+test('a changed renderer source is a stale binary, whatever the line endings', async () => {
+  const { filmSource } = await import('./setup.mjs');
+  const { mkdtempSync, mkdirSync, writeFileSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const root = mkdtempSync(join(tmpdir(), 'reel-src-'));
+  for (const d of ['src/bin', 'assets']) mkdirSync(join(root, d), { recursive: true });
+  const write = text => { for (const f of ['Cargo.lock', 'Cargo.toml', 'src/bin/film.rs', 'assets/skin.bin']) writeFileSync(join(root, f), text); return filmSource(root); };
+  const unix = write('a\nb\n');
+  assert.equal(write('a\r\nb\r\n'), unix);
+  assert.notEqual(write('a\nc\n'), unix);
+});

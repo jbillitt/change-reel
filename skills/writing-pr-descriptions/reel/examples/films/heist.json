@@ -453,7 +453,7 @@
         1.4,
         6.5
        ],
-       "move": "drift"
+       "place": "right", "move": "drift"
       }
      ],
      "titles": [

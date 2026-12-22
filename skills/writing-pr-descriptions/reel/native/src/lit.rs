@@ -130,6 +130,8 @@ pub struct Light {
     pub occlusion: f32,
     /// The rim is a kicker behind the subject: keep its highlight off floors and table tops.
     pub kicker: f32,
+    /// Dust in the air that shows the key light as shafts; zero skips the march.
+    pub haze: f32,
 }
 
 impl Default for Light {
@@ -175,6 +177,7 @@ impl Default for Light {
             misregister: 0.0,
             occlusion: 0.0,
             kicker: 0.0,
+            haze: 0.0,
         }
     }
 }
@@ -299,7 +302,7 @@ fn camera_block(sample: &Sample, weight: f32, size: Extent3d) -> [f32; CAMERA_FL
     }
     put(116, [l.outline, l.cel, l.palette], l.paper);
     put(120, l.ink, l.tilt);
-    put(124, l.shade, 0.0);
+    put(124, l.shade, l.haze.clamp(0.0, 2.0));
     put(128, l.mid, 0.0);
     put(132, l.highlight, 0.0);
     put(136, [l.scanlines, l.ruled, l.halftone], l.misregister);
@@ -559,7 +562,7 @@ impl Renderer {
         let prepass = view(texture(half, DEPTH, 1, TextureUsages::TEXTURE_BINDING));
         let cavity = view(texture(
             half,
-            TextureFormat::R8Unorm,
+            TextureFormat::Rg8Unorm,
             1,
             TextureUsages::TEXTURE_BINDING,
         ));
@@ -701,10 +704,12 @@ impl Renderer {
             &[],
             None,
             1,
-            TextureFormat::R8Unorm,
+            TextureFormat::Rg8Unorm,
             None,
             &[
                 scene[1].clone(),
+                scene[2].clone(),
+                scene[3].clone(),
                 BindGroupEntry {
                     binding: 10,
                     resource: BindingResource::TextureView(&prepass),
@@ -769,6 +774,8 @@ impl Renderer {
             }),
             &[
                 scene[1].clone(),
+                scene[6].clone(),
+                scene[7].clone(),
                 BindGroupEntry {
                     binding: 4,
                     resource: BindingResource::TextureView(&resolved),
@@ -1057,7 +1064,7 @@ impl Renderer {
             let fog = linear(sample.light.horizon);
             self.geometry(&mut encoder, true, fog);
             // Occlusion is soft and changes little inside one shutter: the first sample's serves the frame.
-            if index == 0 && sample.light.occlusion > 0.0 {
+            if index == 0 && (sample.light.occlusion > 0.0 || sample.light.haze > 0.0) {
                 self.depths(&mut encoder);
                 Self::fullscreen(
                     &mut encoder,

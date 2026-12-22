@@ -503,7 +503,7 @@
        "at": {
         "line": 7
        },
-       "on": "saga",
+       "on": "saga", "side": -70,
        "size": "full",
        "lens": 40,
        "move": "track"

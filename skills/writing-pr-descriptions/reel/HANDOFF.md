@@ -16,11 +16,12 @@ node pick-scenario.mjs --pattern queue --seed review --no-history
 node build-reel.mjs examples\films\dispatch.json "$out\dispatch.mp4"
 node build-reel.mjs examples\films\mockumentary.json "$out\mockumentary.mp4"
 node build-reel.mjs examples\plays\reel.json "$out\post-room.mp4"
-& "$HOME\.cache\pr-reel\venv\Scripts\python.exe" -m unittest test_tts_common test_music
-node --test native-play.test.mjs motion.test.mjs build-reel.test.mjs scenarios.test.mjs
+node check.mjs                       # every test (JS, Rust, Python), side by side; add js, rust or python for one suite
+node review.mjs --out "$out\review"  # nine frames of every example film on contact sheets, with the staging notes
+node review.mjs --bench dispatch     # median of three full renders
 ```
 
-For native-only work run `cargo build --release --locked --bin film` and `cargo test --locked` in `native`. On Windows use the `stable-x86_64-pc-windows-msvc` toolchain; the gnu toolchain lacks a working `dlltool`. The `--scene-api` probe in `film.rs` and `setup.mjs` rejects older binaries: bump both sides together for incompatible changes. `native/assets/skin.ptex` is the Material Maker source for `skin.png` (red: pigment, green: roughness), which Rust embeds; rebuild after changing it. Material Maker is not a runtime dependency.
+For native-only work run `cargo build --release --locked --bin film` and `cargo test --locked` in `native`. On Windows use the `stable-x86_64-pc-windows-msvc` toolchain; the gnu toolchain lacks a working `dlltool`. The `--scene-api` probe prints the scene version and a hash of the renderer's source (`native/build.rs`); `setup.mjs` computes the same hash, so any source change makes the old binary stale. Bump the version on both sides for incompatible changes. `native/assets/skin.ptex` is the Material Maker source for `skin.png` (red: pigment, green: roughness), which Rust embeds; rebuild after changing it. Material Maker is not a runtime dependency.
 
 ## Directing a scene
 
@@ -35,6 +36,10 @@ For native-only work run `cargo build --release --locked --bin film` and `cargo 
 - Scene API 4 adds GPU crowds (`swarm`). A crowd draw sets the instance index's top bit; 11 bits name the object and 20 bits the member, so one draw holds up to 1,048,576 members and a play up to 2,048 crowd objects (crowds are staged first for that reason). `lit.wgsl` `member()` places each member from hashes: layouts field, stands, stream, cloud and heap. Per sample, `crowds` tuples carry time, the shown count and the bob height; members past `shown` scale to zero. Crowd geometry bakes its size in, so the model matrix stays unscaled and member offsets stay isotropic. Finish 7 gives a `person` figure a skin-toned head.
 - `critique.mjs` is the staging critic the build runs before rendering. Its thresholds are taste, not physics: change them with care, and keep `scenarios.test.mjs` "every example film passes" green by fixing the film, not the rule.
 - Rehearsal now auditions authored plays too (`rehearse: true`), tries the far side of a pair's line, and penalises a wall between camera and subject. Walls come from `room()` and the tent (`b.walls`, 2D segments); outdoor sets record none. Shots with `move` or `from` are not auditioned, and their aim is fixed at the shot's start, so a `from` shot on someone who is about to move frames where they were.
+- `acting.mjs` gives every person a resting stance, a slow weight shift with planted feet, and hand strokes on the stressed words of their own line. An authored gesture or a held prop wins. A cast member's `stance: "none"` turns it off.
+- An authored `side` is kept unless the shot hides its subject, shows a speaker's back, or puts a body or prop across the lens; it then swings to the nearest clear angle. `locked: true` on the shot stops that, and stops the camera following an actor who moves.
+- Line of sight treats boxes, cylinders and spheres as solid. Lathes, translucent things (a UFO's beam) and crowds are not checked: look at the sheet.
+- Light shafts (`haze`, per mood) take ten shadow taps in the half-size occlusion pass. A soft lamp by the lens (`fill`) keeps faces readable. Both are off for cel and palette looks and in space.
 - Eyelines skip listeners further than `earshot` (12 m) from the speaker's mark. It uses marks, not live positions, because a speaker may not be compiled yet.
 - Scene API 3 adds ambient occlusion (`occlusion`, default 0.8 for plays, 0 for raw worlds): a half-size depth prepass and a twelve-tap pass, once a frame. It is screen-space: surfaces outside the frame cast none, and glass is not in the prepass.
 - Scene API 2 generates shared hands, sleeves, trousers and pelts in `native/src/anatomy.rs`. Joint angles drive the same dual quaternion deformation in the colour and shadow passes. Hand contact, seated compression and fur fins are local approximations, not a collision solver.
@@ -53,6 +58,7 @@ For native-only work run `cargo build --release --locked --bin film` and `cargo 
 - `pick-scenario.mjs` builds each pitch outwards from its event using `EVENT_STAGING`, `FRAMING_RULES` and `LOOK_RULES` in `scenarios.mjs`; add an event, composition or look there and give it a row. It also deals a `music` cue (style, emotion arc, lead and arrangement) from `MUSIC_RULES`.
 - The build logs every dealt axis to `~/.cache/pr-reel/history.json`; set `REEL_NO_HISTORY=1` for test and timing renders.
 - `music_procedural.py --arc` takes the story's energy and emotion per scene from `build-reel.mjs`, and `--speech` the narration spans. Without them a bed plays its seeded song form, as before.
+- `tunes.py` is the songbook: hand-written hooks and verses with their own chords, two or three a style (none for techno). About three seeds in four play one; `--tune NAME` or `--tune none` picks. Add a tune there and `test_music.py` checks it against its chords.
 - The skill trials in `../evals/evals.json` cover dialogue and creature direction; grade the play and the review instructions separately from visual quality.
 
 
@@ -65,18 +71,18 @@ Done this round: golf swing and hole in one, dribble, round football, two typist
 Round 3 (also done, re-rendered and published): sportscast stadium (`terrace` prop under each `stands` swarm) and fans in team shirts; typing hands reach the keys; pints go to the lips when sipping.
 
 Background render queue (scratchpad `reelq/`, under %TEMP%\claude\s\567221972398\scratchpad): `worker.mjs` renders every queued spec in `status.json` (critic-gated, no --draft) to `v3/<name>-<stamp>.mp4` plus a contact sheet; `serve.mjs` serves http://127.0.0.1:8765/ where films slot in as they finish. Restart: `node serve.mjs <dir>` and `node worker.mjs <dir>`; queue more by appending `{name, spec, caption, status:'queued'}`. It cannot publish to the artefact (only Claude's publish tool can): next session, copy finished `v3/` files into the artefact and its REMADE rows. Feedback marked done: golf, sportscast, enhance, dive bar. Eureka has a newer note, still open. Shakespeare now asks for `music.style: 'medieval'`.
-Angry mob: the doors open and light spills out, but the clerk (now starting inside at z -7.8, walking `through`) still does not appear; check whether the town-hall wall or floor height hides him.
+Angry mob: the doors open and light spills out, but the clerk (now starting inside at z -7.8, walking `through`) still does not appear; check whether the town-hall wall or floor height hides him. Rehearsal now reports scenery between the lens and a subject, so start there.
 Storyboarding new specs (the ~22 genre reworks, the ~40 un-rendered genres) needs a Claude session: author gen3 specs from variants.mjs, run the critic, then add them to the queue.
 
 Still to do (newest notes first):
 - Shakespeare: medieval music (set `music.style: 'medieval'` in the film), the parcel zooms for no reason (a pop/scale key on the prop), the fight teleports (combat closes to 1.2 m in one jump; ease it as a step-in), and more celebration gestures.
 - Traffic news: cars are two boxes. Build varied car bodies (hatchback, van, saloon, lorry; wheels, windows, lights) for the `car` swarm figure and kit.
-- Abduction: eerie "X-files" music. Another agent is working on music; coordinate before touching `music_procedural.py`.
+- Abduction: eerie "X-files" music.
 - Ghost tour: the grey boxes make no sense; the ghost needs an actor model (a pale, glowing, see-through person, not a blob); the haunted stairs go nowhere (add a landing); more dramatic close-ups.
 - Red string: the house set is missing its roof and walls; one shot is blocked and misses his head; he shakes (`manic`) into the desks. Collision: shaking and gestures must not push a body through furniture.
 - Small-town soap: the stranger clips through chairs. Walk routing must treat seats as obstacles.
 - Angry mob: nobody comes out of the town-hall doors; open them and bring the mayor out.
 - BMX: wheels are oriented wrong (spin axis) and the rider does not pedal; add a pedal cycle to the `ride` gesture.
-- Empty camera angles are a general trend. Add a pre-render shot check: the shot's target must be in frame, unblocked and not inside a body (Eureka line 4's snap-zoom sits inside the face).
+- Example films still carry about 50 staging notes (`review.mjs` lists them). The worst: shakespeare shots 2, 3 and 14, bakeoff shots 1 and 2, battle shot 5 (a sword across the face).
 - First-review notes not yet done: awards (a stage, a seated crowd, a crowd in clothes, not "topless"), birthday (unwrap a present), circus (juggling, high wire, clown make-up, inside a big top), estate agent (a real house exterior), runway as a wrestling entrance, wrestling (ring, crowd, outfits), safety brief (construction site, unsafe things behind), sci-fi anthology (a trope), silent slapstick (real slapstick, varied by seed), snooker (rework), soap (louder, more dramatic), spy brief (laptop self-destructs; a second, tuxedo-style briefing variant), staff meal, theme park (no watching crowd), trailer ("In a world where..." voice, "coming to a cinema near you"), trucker (dirt road, forest, night; the red wall), unboxing, urbex (explore together, eerie), weather (a studio with a weather map, pointing at it), weather front (ride inside the front over the globe), wildlife expedition (an expedition, and music that sounds broken), wine tasting (wines, no chef or robot), the RPG quest scene itself (orcs, out on the road) and the symmetry comedy scene.
 - About 40 genres from the first review have engine fixes but no re-render yet (the list is in the first artefact's notes). Author gen3 specs for them and render in one batch.

@@ -262,8 +262,8 @@ function masterMix(stems, ffmpeg, proj, total) {
   const j = m && JSON.parse(m[0]);
   const measured = j && Number.isFinite(Number(j.input_i)) && Number(j.input_i) > -60
     ? `:measured_I=${j.input_i}:measured_TP=${j.input_tp}:measured_LRA=${j.input_lra}:measured_thresh=${j.input_thresh}:offset=${j.target_offset}:linear=true` : '';
-  // The limiter after it keeps sample peaks 2 dB down: AAC overshoots a wave that already touches -1.5 dBTP.
-  ffmpeg(ins, `${sum},loudnorm=I=-14:TP=-1.5:LRA=11${measured},aresample=44100,alimiter=limit=0.79:attack=1:release=60:level=false[out]`, 'audio/final.wav');
+  // The limiter after it runs at four times the rate, to see the peaks between samples, 3 dB down: AAC overshoots by up to 2.
+  ffmpeg(ins, `${sum},loudnorm=I=-14:TP=-1.5:LRA=11${measured},aresample=176400,alimiter=limit=0.71:attack=1:release=60:level=false,aresample=44100[out]`, 'audio/final.wav');
   return 'audio/final.wav';
 }
 

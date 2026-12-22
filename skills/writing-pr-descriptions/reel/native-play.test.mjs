@@ -1,3 +1,4 @@
+import { gesticulate, talkingHands } from './acting.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { world } from './native-world.mjs';
@@ -435,8 +436,57 @@ test('three actors who swap sides across a cut, and a camera inside an actor, ar
   assert.match(log(), /ana is against the lens in shot 1/);
 });
 
+test('hands answer the words, one stroke at a time, and rest between lines', () => {
+  const word = (w, start) => ({ w, start, end: start + .35 });
+  const line = { who: 'ana', start: 1, len: 4, words: ['I', 'never', 'approved', 'everything', 'yesterday?'].map((w, i) => word(w, 1 + i * .75)) };
+  const strokes = gesticulate(line, 0, 'ana', (id, n) => .4);
+  assert.ok(strokes.length >= 2);
+  assert.equal(strokes[0].kind, 'self');
+  assert.equal(strokes.at(-1).kind, 'open');
+  strokes.slice(1).forEach((s, i) => { assert.ok(s.at - strokes[i].at >= 1.05); assert.ok(strokes[i].until <= s.from + 1e-9); });
+  const pose = t => { const s = { armR: [0, .1, 0], armL: [0, .1, 0], elbowR: .3, elbowL: .3, head: [0, 0, 0], twist: 0 }; talkingHands(s, strokes, t, { right: false, left: true }, 1); return s; };
+  assert.deepEqual(pose(0).armL, [0, .1, 0]);
+  assert.deepEqual(pose(6).armL, [0, .1, 0]);
+  assert.deepEqual(pose(strokes[0].at).armR, [0, .1, 0], 'a hand that holds something keeps still');
+  assert.ok(pose(strokes[0].at + .1).armL[0] > .3);
+});
+
+test('weight moves from hip to hip while both shoes stay on their marks', () => {
+  const { objects } = play(scene({ cast: [{ id: 'ana', detail: 'hero' }] }), clock);
+  const shoes = objects.filter(o => o.profile?.costume === 'shoe'), torso = objects.find(o => o.profile?.costume && o.profile.costume !== 'shoe');
+  for (const shoe of shoes) for (const t of [2, 4, 6, 8]) shoe.matrix(t).slice(12, 15).forEach((v, k) => assert.ok(Math.abs(v - shoe.matrix(1)[12 + k]) < .002));
+  const x = [1, 3, 5, 7, 9].map(t => torso.matrix(t)[12]);
+  assert.ok(Math.max(...x) - Math.min(...x) > .02);
+});
+
+test('a hand on the hip touches the hip', () => {
+  const { objects } = play(scene({ cast: [{ id: 'ana', detail: 'hero', stance: 'hip' }] }), clock);
+  const torso = objects.find(o => o.profile?.costume && o.profile.costume !== 'shoe').matrix(3);
+  const reach = objects.filter(o => o.shape === 'anatomy' && o.profile === 'hand').map(o => Math.abs(o.matrix(3)[12] - torso[12]));
+  assert.equal(reach.length, 2);
+  assert.ok(Math.max(...reach) < .3, `hands at ${reach}`);
+});
+
+test('a tight shot goes with an actor who walks, unless it is locked', () => {
+  const act = { cast: [{ id: 'ana', detail: 'hero' }], action: [{ at: 1, who: 'ana', do: 'walk', to: [4, 0], for: 3 }] };
+  const eyes = shot => { const { plan } = play(scene({ ...act, shots: [{ at: 0, on: 'ana', size: 'medium-close', side: 0, ...shot }] }), clock); return plan.pose(5).eye[0] - plan.pose(.2).eye[0]; };
+  assert.ok(eyes({}) > 3);
+  assert.ok(Math.abs(eyes({ locked: true })) < .01);
+});
+
+test('a shot blocked by scenery swings to a clear angle; a locked one is reported', t => {
+  const warnings = t.mock.method(console, 'warn', () => {});
+  const set = { cast: [{ id: 'ana', detail: 'hero' }], set: 'courtroom' };
+  const eye = extra => play(scene({ ...set, cast: [{ id: 'ana', at: [1.4, .9], face: 180, detail: 'hero' }], shots: [{ at: 0, on: 'ana', size: 'medium', side: 0, ...extra }] }), clock).plan.pose(1).eye;
+  const locked = eye({ locked: true }), said = warnings.mock.calls.map(c => c.arguments[0]).join('\n');
+  warnings.mock.resetCalls();
+  const free = eye({});
+  if (/scenery|wall/.test(said)) assert.notDeepEqual(free, locked);
+  assert.doesNotMatch(warnings.mock.calls.map(c => c.arguments[0]).join('\n'), /scenery stands/);
+});
+
 test('listeners look at the speaker unless an authored look is held', () => {
-  const cast = [{ id: 'ana', at: [-1, 0], detail: 'hero' }, { id: 'ben', at: [1, 0], detail: 'hero' }];
+  const cast = [{ id: 'ana', at: [-1, 0], detail: 'hero', stance: 'none' }, { id: 'ben', at: [1, 0], detail: 'hero' }];
   // The sideways part of where ana's head points; ben stands at her +x.
   const facing = options => {
     const sc = scene({ cast, ...options });

@@ -33,6 +33,8 @@ Mistakes that real reels made. Read this before you write a frame, and add to it
 - **The lint marks text that looks clear.** It compares text boxes and does not know that a card covers the text behind it. Confirm by eye.
 - **A small box appears in place of a character.** The bundled fonts cover Latin letters and arrows, not emoji, ticks or other scripts. The snapshot log names the character. Draw it as a shape, or use a word.
 
+- **A frame is black or shows a back.** The lens is behind a prop or a wall, or the actor turned after the cut. The build says so in a `[blocking]` note. Change `side`, or remove `locked` so the shot can find a clear angle.
+
 ## Sound and build
 
 - **A limiter makes the mix louder.** FFmpeg's `alimiter` lifts its output back to full scale unless `level=0`.

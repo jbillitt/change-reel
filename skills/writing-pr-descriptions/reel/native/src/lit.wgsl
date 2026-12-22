@@ -109,7 +109,7 @@ struct Camera {
     lamps: array<vec4f, 8>,
     style: vec4f,     // outline, cel bands, palette mix, paper texture
     ink: vec4f,       // outline colour, w = tilt-shift blur
-    shade: vec4f,     // palette: dark stop
+    shade: vec4f,     // palette: dark stop, w = haze in the key light
     mid: vec4f,       // palette: middle stop
     light: vec4f,     // palette: light stop
     pattern: vec4f,   // scanlines, ruled lines, halftone, misregistration
@@ -568,12 +568,8 @@ fn seen(pixel: vec2i, size: vec2i) -> vec4f {
 // Ambient occlusion (scalable ambient obscurance): a nearby surface in front of this
 // pixel's tangent plane hides part of the sky from it. Twelve taps on a spiral, turned
 // per pixel on a 4x4 tile that the lit pass averages away. Drawn once a frame, at half size.
-@fragment
-fn occlude(@builtin(position) pos: vec4f) -> @location(0) vec4f {
-    let size = vec2i(textureDimensions(scene_depth));
-    let pixel = vec2i(pos.xy);
-    let c = seen(pixel, size);
-    if c.w == 0.0 { return vec4f(1.0); }
+fn cavities(pixel: vec2i, size: vec2i, c: vec4f) -> f32 {
+    if c.w == 0.0 || camera.screen.w == 0.0 { return 1.0; }
     // The nearer neighbour on each axis, so the normal does not bend across a silhouette.
     let l = seen(pixel - vec2i(1, 0), size).xyz - c.xyz;
     let r = seen(pixel + vec2i(1, 0), size).xyz - c.xyz;
@@ -582,14 +578,14 @@ fn occlude(@builtin(position) pos: vec4f) -> @location(0) vec4f {
     let dx = select(r, -l, dot(l, l) < dot(r, r));
     let dy = select(d, -u, dot(u, u) < dot(d, d));
     let face = cross(dy, dx);
-    if dot(face, face) < 1e-20 { return vec4f(1.0); }
+    if dot(face, face) < 1e-20 { return 1.0; }
     let n = faceForward(normalize(face), c.xyz - camera.eye_weight.xyz, face);
     let m = camera.projection_view;
     let depth = dot(vec4f(m[0][3], m[1][3], m[2][3], m[3][3]), vec4f(c.xyz, 1.0));
     let scale = 0.5 * f32(size.y) * length(vec3f(m[0][1], m[1][1], m[2][1]));
     // Half a metre of reach, capped on screen: a close-up shades pores and collars, not the room.
     let reach = min(0.5 * scale / max(depth, 0.05), 0.11 * f32(size.y));
-    if reach < 1.0 { return vec4f(1.0); }
+    if reach < 1.0 { return 1.0; }
     let radius = reach * depth / scale;
     let r2 = radius * radius;
     let bias = 0.03 * radius + 0.0006 * depth;
@@ -609,12 +605,52 @@ fn occlude(@builtin(position) pos: vec4f) -> @location(0) vec4f {
         let f = max(1.0 - vv / r2, 0.0);
         sum += q.w * f * f * max(dot(v, n) - bias, 0.0) * inverseSqrt(vv + 0.0001 * r2);
     }
-    return vec4f(max(0.0, 1.0 - sum * 2.0 / 12.0));
+    return max(0.0, 1.0 - sum * 2.0 / 12.0);
+}
+
+// Light shafts: how much of the air between the lens and this pixel the key light reaches, brighter looking towards
+// it. Ten shadow-map taps along the ray, started at a different depth in each cell of the 4x4 tile.
+fn shafts(pixel: vec2i, c: vec4f) -> f32 {
+    if camera.shade.w <= 0.0 { return 0.0; }
+    let eye = camera.eye_weight.xyz;
+    let away = c.xyz - eye;
+    let far = length(away);
+    let ray = away / max(far, 0.001);
+    let depth = select(camera.key.w * 1.8, min(far, camera.key.w * 1.8), c.w > 0.0);
+    let start = f32((u32(pixel.x) & 3u) * 4u + ((u32(pixel.y) * 7u + u32(pixel.x) * 2u) & 3u)) / 16.0;
+    var lit = 0.0;
+    for (var i = 0; i < 10; i++) {
+        let q = light_clip(eye + ray * depth * (f32(i) + start) / 10.0);
+        let edge = max(abs(q.x), abs(q.y));
+        if edge < 1.0 && q.z > 0.0 && q.z < 1.0 {
+            lit += textureSampleCompareLevel(shadows, pcf, q.xy * vec2f(0.5, -0.5) + 0.5, q.z - 0.0006) * (1.0 - smoothstep(0.8, 1.0, edge));
+        }
+    }
+    let towards = 0.5 + 0.5 * dot(ray, camera.key.xyz);
+    return lit / 10.0 * (1.0 - exp(-0.11 * depth)) * (0.22 + 0.78 * towards * towards * towards);
+}
+
+@fragment
+fn occlude(@builtin(position) pos: vec4f) -> @location(0) vec4f {
+    let size = vec2i(textureDimensions(scene_depth));
+    let pixel = vec2i(pos.xy);
+    let c = seen(pixel, size);
+    return vec4f(cavities(pixel, size, c), shafts(pixel, c), 0.0, 1.0);
 }
 
 @fragment
 fn accumulate(@builtin(position) pos: vec4f) -> @location(0) vec4f {
-    return textureLoad(image, vec2i(pos.xy), 0) * camera.eye_weight.w;
+    var x = textureLoad(image, vec2i(pos.xy), 0);
+    if camera.shade.w > 0.0 {
+        let t = 1.0 / vec2f(textureDimensions(cavity));
+        let uv = pos.xy / camera.screen.xy;
+        let air = 0.25 * (textureSampleLevel(cavity, bilinear, uv + t * vec2f(-1.5,-1.5), 0.0).g
+            + textureSampleLevel(cavity, bilinear, uv + t * vec2f(0.5,-1.5), 0.0).g
+            + textureSampleLevel(cavity, bilinear, uv + t * vec2f(-1.5,0.5), 0.0).g
+            + textureSampleLevel(cavity, bilinear, uv + t * vec2f(0.5,0.5), 0.0).g) * camera.shade.w;
+        x = vec4f(x.rgb * (1.0 - 0.15 * air) + camera.key_color.rgb * 0.15 * air, x.a);
+    }
+    return x * camera.eye_weight.w;
 }
 
 fn tone(x: vec3f) -> vec3f {

@@ -71,6 +71,11 @@ function subtitles(p, sc, l, t) {
   }
   const active = Math.max(0, rows.findLastIndex(row => row[0]?.start <= t));
   const visible = rows.slice(active - active % 2, active - active % 2 + 2);
+  // Over the picture itself, captions need their own ground: white on a pale wall cannot be read.
+  if (bar <= 90) {
+    const wide = Math.max(...visible.map(row => row.map(w => w.w).join(' ').length)) * 16.5 + 56, h = visible.length * 44 + 20;
+    p.rect(960 - wide / 2, 1000 - visible.length * 44 - 8, wide, h, '#0a0b0ec4', 10);
+  }
   const y = bar > 90 ? 1080 - bar / 2 - visible.length * 22 : 1000 - visible.length * 44;
   visible.forEach((row, i) => {
     const text = row.map(w => w.w).join(' ');
@@ -174,7 +179,9 @@ const BT709 = ['-color_range', 'tv', '-colorspace', 'bt709', '-color_primaries',
 export async function render({ spec, bed, look, proj, out, total, clips, snapAt, run, env }) {
   const fps = Number(process.env.REEL_FPS || 30);
   if (!Number.isInteger(fps) || fps < 1 || fps > 120) throw Error('REEL_FPS must be 1-120');
-  const times = snapAt ? snapAt.split(',').map(Number) : Array.from({ length: Math.ceil(total * fps) }, (_, i) => i / fps);
+  // "x9" spreads nine snapshots evenly over the film.
+  const spread = snapAt?.match(/^x(\d+)$/)?.[1];
+  const times = spread ? Array.from({ length: +spread }, (_, i) => +((i + .5) * total / spread).toFixed(2)) : snapAt ? snapAt.split(',').map(Number) : Array.from({ length: Math.ceil(total * fps) }, (_, i) => i / fps);
   if (times.some(t => !Number.isFinite(t) || t < 0 || t >= total)) throw Error(`Snapshot times must be in [0, ${total})`);
   const film = compose(spec, bed, fps, look);
   const fonts = ['latin', 'latin-ext'].flatMap(set => [`@fontsource-variable/archivo/files/archivo-${set}-wdth-normal.woff2`,

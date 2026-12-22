@@ -12,37 +12,37 @@ const sun = (azimuth, elevation) => {
 // Colours are sRGB hex; key and rim colours are linear intensities.
 const hex = c => c.slice(1).match(/../g).map(n => parseInt(n, 16) / 255);
 export const MOODS = {
-  studio: { key: sun(-40, 40), key_color: [1.25, 1.1, .95], rim: [7, 3, -4], rim_color: [.3, .45, .7], ground: '#1a1714', above: '#3a3d45',
+  studio: { haze: .5, key: sun(-40, 40), key_color: [1.25, 1.1, .95], rim: [7, 3, -4], rim_color: [.3, .45, .7], ground: '#1a1714', above: '#3a3d45',
     zenith: '#0c0d0f', horizon: '#14161a', fog: [22, 60], studio: .7, sky_reflect: .2, bloom: .5, warmth: .25, contrast: .25, saturation: 1.05, vignette: .75, grain: .035 },
-  golden: { sunAt: [200, 13], key_color: [2.3, 1.45, .78], rim: [-6, 2, 5], rim_color: [.35, .3, .3], ground: '#6a4428', above: '#8aa0c0',
+  golden: { haze: .5, sunAt: [200, 13], key_color: [2.3, 1.45, .78], rim: [-6, 2, 5], rim_color: [.35, .3, .3], ground: '#6a4428', above: '#8aa0c0',
     zenith: '#3d5f8f', horizon: '#f2b47a', fog: [30, 120], sun: 1, studio: .15, sky_reflect: .8, bloom: .7, warmth: .65, contrast: .3, saturation: 1.12, vignette: .6, grain: .04 },
-  noon: { sunAt: [35, 62], key_color: [2.5, 2.2, 1.8], rim: [-6, 2, -5], rim_color: [.3, .3, .32], ground: '#8a6a48', above: '#a0bcd8',
+  noon: { haze: .1, sunAt: [35, 62], key_color: [2.5, 2.2, 1.8], rim: [-6, 2, -5], rim_color: [.3, .3, .32], ground: '#8a6a48', above: '#a0bcd8',
     zenith: '#3f7fc8', horizon: '#e6ddc8', fog: [45, 170], sun: .5, studio: .15, sky_reflect: .7, bloom: .35, warmth: .55, contrast: .38, saturation: .92, vignette: .55, grain: .05 },
-  night: { key: [.4, .7, -.5], key_color: [.4, .5, .85], rim: [-5, 3, -4], rim_color: [.2, .3, .6], ground: '#0a0d16', above: '#1c2648',
+  night: { haze: .35, key: [.4, .7, -.5], key_color: [.4, .5, .85], rim: [-5, 3, -4], rim_color: [.2, .3, .6], ground: '#0a0d16', above: '#1c2648',
     zenith: '#04060d', horizon: '#18203a', fog: [18, 70], stars: 1, studio: .08, sky_reflect: .7, bloom: .9, warmth: .25, contrast: .3, saturation: 1.05, vignette: .8, grain: .05 },
-  noir: { key: [.85, .35, .35], key_color: [2.1, 2, 1.85], rim: [-6, 2, -3], rim_color: [.45, .5, .55], ground: '#050505', above: '#202022',
+  noir: { haze: 1, key: [.85, .35, .35], key_color: [2.1, 2, 1.85], rim: [-6, 2, -3], rim_color: [.45, .5, .55], ground: '#050505', above: '#202022',
     zenith: '#040405', horizon: '#141518', fog: [12, 40], studio: .1, sky_reflect: .5, bloom: .6, warmth: 0, contrast: .6, saturation: .06, vignette: 1.05, grain: .09 },
   space: { key: [.9, .25, .35], key_color: [2.8, 2.6, 2.4], rim: [-6, -1, -4], rim_color: [.2, .35, .9], ground: '#000000', above: '#0a0c16',
     zenith: '#000003', horizon: '#03040b', fog: [300, 600], stars: 1.4, sun: .9, studio: .12, sky_reflect: .3, bloom: .8, warmth: .15, contrast: .3, saturation: 1.1, vignette: .7, grain: .03 },
-  office: { key: [-.25, .93, .3], key_color: [1.05, 1.1, 1.05], rim: [6, 3, -4], rim_color: [.3, .32, .3], ground: '#5a5a52', above: '#cfd3cb',
+  office: { haze: .12, key: [-.25, .93, .3], key_color: [1.05, 1.1, 1.05], rim: [6, 3, -4], rim_color: [.3, .32, .3], ground: '#5a5a52', above: '#cfd3cb',
     zenith: '#dfe6ea', horizon: '#f2f2ec', fog: [40, 90], studio: .5, sky_reflect: .4, bloom: .2, warmth: -.2, contrast: .08, saturation: .88, vignette: .3, grain: .045 },
-  dusk: { sunAt: [150, 4], key_color: [1.7, .85, .65], rim: [-5, 3, -4], rim_color: [.3, .3, .55], ground: '#2a1e2a', above: '#6a6890',
+  dusk: { haze: .45, sunAt: [150, 4], key_color: [1.7, .85, .65], rim: [-5, 3, -4], rim_color: [.3, .3, .55], ground: '#2a1e2a', above: '#6a6890',
     zenith: '#26305a', horizon: '#e88a6a', fog: [25, 90], sun: .8, studio: .1, sky_reflect: .8, bloom: .7, warmth: .3, contrast: .3, saturation: 1.15, vignette: .7, grain: .04 },
-  torch: { key: [.3, .8, -.5], key_color: [.32, .45, .62], rim: [-5, 3, -4], rim_color: [.2, .32, .5], ground: '#120c08', above: '#283648',
+  torch: { haze: .5, key: [.3, .8, -.5], key_color: [.32, .45, .62], rim: [-5, 3, -4], rim_color: [.2, .32, .5], ground: '#120c08', above: '#283648',
     zenith: '#07111e', horizon: '#26394f', fog: [20, 75], stars: .6, studio: .08, sky_reflect: .6, bloom: .9, warmth: .35, contrast: .35, saturation: 1.1, vignette: .8, grain: .045 },
-  interior: { key: [-.6, .5, .6], key_color: [2, 1.6, 1.12], rim: [6, 3, -3], rim_color: [.3, .28, .25], ground: '#3a2416', above: '#8a7058',
+  interior: { haze: .6, key: [-.6, .5, .6], key_color: [2, 1.6, 1.12], rim: [6, 3, -3], rim_color: [.3, .28, .25], ground: '#3a2416', above: '#8a7058',
     zenith: '#c8b090', horizon: '#e8d0a8', fog: [30, 70], studio: .3, sky_reflect: .3, bloom: .45, warmth: .45, contrast: .3, saturation: 1, vignette: .7, grain: .05 },
-  heist: { key: [-.3, .8, .5], key_color: [.55, .75, .95], rim: [6, 2, -4], rim_color: [.25, .6, .7], ground: '#06090c', above: '#1a2a34',
+  heist: { haze: .9, key: [-.3, .8, .5], key_color: [.55, .75, .95], rim: [6, 2, -4], rim_color: [.25, .6, .7], ground: '#06090c', above: '#1a2a34',
     zenith: '#05080b', horizon: '#0d1418', fog: [15, 45], studio: .3, sky_reflect: .3, bloom: .8, warmth: -.1, contrast: .45, saturation: 1.05, vignette: .9, grain: .05 },
-  storm: { sunAt: [120, 25], key_color: [.9, .95, 1.05], rim: [-5, 4, -4], rim_color: [.3, .34, .4], ground: '#1e2420', above: '#5a6470',
+  storm: { haze: .25, sunAt: [120, 25], key_color: [.9, .95, 1.05], rim: [-5, 4, -4], rim_color: [.3, .34, .4], ground: '#1e2420', above: '#5a6470',
     zenith: '#2a3038', horizon: '#7a8288', fog: [14, 80], studio: .2, sky_reflect: .5, bloom: .4, warmth: -.3, contrast: .35, saturation: .7, vignette: .8, grain: .06 },
-  neon: { key: [-.3, .7, .6], key_color: [1.5, .8, 1.15], rim: [6, 2, -3], rim_color: [.3, .9, 1], ground: '#2a1820', above: '#5a3a58',
+  neon: { haze: .5, key: [-.3, .7, .6], key_color: [1.5, .8, 1.15], rim: [6, 2, -3], rim_color: [.3, .9, 1], ground: '#2a1820', above: '#5a3a58',
     zenith: '#05030a', horizon: '#120a18', fog: [14, 40], exposure: 1.25, bloom: .9, warmth: .1, contrast: .2, saturation: 1.25, vignette: .8, grain: .25 },
-  lab: { key: [-.35, .85, .4], key_color: [1.05, 1.15, 1.25], rim: [5, 3, -4], rim_color: [.25, .5, .7], ground: '#4a5258', above: '#9aa8b2',
-    zenith: '#1a2228', horizon: '#2a343c', fog: [30, 80], exposure: .85, bloom: .6, contrast: .25, saturation: 1, vignette: .55 },
-  overcast: { sunAt: [160, 30], key_color: [1.2, 1.22, 1.25], rim: [-5, 3, -4], rim_color: [.25, .27, .3], ground: '#3a3a32', above: '#8a9098',
+  lab: { haze: .2, key: [-.35, .85, .4], key_color: [1.05, 1.15, 1.25], rim: [5, 3, -4], rim_color: [.25, .5, .7], ground: '#4a5258', above: '#9aa8b2',
+    zenith: '#46565f', horizon: '#6d7f88', fog: [30, 80], exposure: .85, bloom: .6, contrast: .25, saturation: 1, vignette: .55 },
+  overcast: { haze: .1, sunAt: [160, 30], key_color: [1.2, 1.22, 1.25], rim: [-5, 3, -4], rim_color: [.25, .27, .3], ground: '#3a3a32', above: '#8a9098',
     zenith: '#6a727c', horizon: '#a8aeb4', fog: [25, 90], exposure: 1, contrast: .15, saturation: .8, vignette: .6, grain: .2 },
-  bigtop: { key: [.1, .95, .2], key_color: [1.4, 1.1, .8], rim: [-5, 4, -3], rim_color: [.6, .3, .25], ground: '#1a0c08', above: '#4a2018',
+  bigtop: { haze: 1, key: [.1, .95, .2], key_color: [1.4, 1.1, .8], rim: [-5, 4, -3], rim_color: [.6, .3, .25], ground: '#1a0c08', above: '#4a2018',
     zenith: '#0a0606', horizon: '#2a120c', fog: [20, 60], studio: .25, sky_reflect: .2, bloom: .9, warmth: .55, contrast: .4, saturation: 1.2, vignette: .95, grain: .05 }
 };
 
@@ -399,7 +399,7 @@ export const SETS = {
     for (let i = 0; i < 6; i++) place(b, 'stool', [-3 + i * 1.2, -1.6], { colour: '#7a1a1a' });
     place(b, 'neon', [-5.5, 2.6, -5.3], { colour: '#ff3aa8' }); place(b, 'neon', [5.5, 2.8, -5.3], { colour: '#3affd8', width: 1.6 });
     place(b, 'pool-table', [5, 2]); place(b, 'hanging-lamp', [5, 2], { height: 2.3, power: 8 });
-    for (const x of [-2.5, 0, 2.5]) place(b, 'hanging-lamp', [x, -2.4], { height: 2.6, power: 9 });
+    for (const x of [-2.5, 0, 2.5]) place(b, 'hanging-lamp', [x, -2.4], { height: 2.6, power: 4 });
     place(b, 'door', [-7.85, 3], { face: 90 }); place(b, 'poster', [-7.9, 2, 0], { face: 90, colour: '#c8822a' });
     return { mood: 'neon', extent: 8, marks: { bar: [0, -1.4], left: [-1.2, -1.2], right: [1.2, -1.2], pool: [5, 3.8] }, obstacles: [[0, -2.6, 3.6, .45], [5, 2, .8, 1.4]] };
   },
