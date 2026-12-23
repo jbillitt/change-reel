@@ -288,7 +288,7 @@ export const LOOK_STYLES = [
 
 // Moods that suit each set, so a dealt pair never puts a meadow under the space sky.
 export const SET_MOODS = {
-  stage: ['studio', 'dusk', 'noir'], office: ['office', 'dusk', 'night'], desert: ['noon', 'golden', 'dusk'],
+  stage: ['studio', 'dusk', 'noir'], office: ['office', 'dusk', 'night'], depot: ['interior', 'night', 'office'], desert: ['noon', 'golden', 'dusk'],
   savanna: ['golden', 'noon', 'dusk'], street: ['dusk', 'night', 'noir', 'noon'], space: ['space'], vault: ['heist', 'noir'],
   castle: ['torch', 'dusk', 'night'], courtroom: ['interior', 'noir'], city: ['night', 'dusk', 'noir', 'golden'],
   meadow: ['golden', 'noon', 'dusk', 'storm'], interrogation: ['noir', 'night'], ruin: ['interior', 'dusk'], bigtop: ['bigtop'],
@@ -592,7 +592,7 @@ export const MUSIC_STYLES_FOR = {
 // The setting steers the score first (a haunted house wants future garage, a skatepark wants power metal); the pattern
 // second. Every style suits some sets, so a run of reels hears all twelve.
 export const MUSIC_STYLES_FOR_SET = {
-  stage: ['pop', 'funk', 'jazz'], office: ['lofi', 'deephouse', 'jazz'], desert: ['rumba', 'rocksteady', 'fighter'], savanna: ['rumba', 'lofi', 'rocksteady'],
+  stage: ['pop', 'funk', 'jazz'], office: ['lofi', 'deephouse', 'jazz'], depot: ['jazz', 'funk', 'lofi'], desert: ['rumba', 'rocksteady', 'fighter'], savanna: ['rumba', 'lofi', 'rocksteady'],
   street: ['garage', 'funk', 'techno'], space: ['garage', 'techno', 'deephouse'], vault: ['garage', 'jazz', 'techno'], castle: ['medieval', 'powermetal', 'fighter'],
   courtroom: ['jazz', 'garage', 'rocksteady'], city: ['garage', 'deephouse', 'funk'], meadow: ['lofi', 'rumba', 'pop'], interrogation: ['garage', 'jazz', 'techno'],
   ruin: ['medieval', 'garage', 'powermetal'], bigtop: ['rumba', 'funk', 'arcade'], fairground: ['arcade', 'pop', 'rumba'], rooftop: ['rocksteady', 'lofi', 'funk'],

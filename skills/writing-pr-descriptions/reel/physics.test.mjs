@@ -35,3 +35,15 @@ test('a walk keeps the hips level: no bounce, no jolt', () => {
   assert.ok(Math.max(...y) - Math.min(...y) < .045, 'the hips rise and fall like a person, not a pogo stick');
   assert.ok(Math.max(...y.slice(2).map((v, i) => Math.abs(v - 2 * y[i + 1] + y[i]) * 3600)) < 4);
 });
+
+test('a room has a fourth wall for a reverse angle, and it goes when the lens is behind it', () => {
+  const shot = from => play({ lines: [], world: { play: { set: 'office', cast: [{ id: 'a', at: [0, 1] }], shots: [{ at: 0, on: 'a', size: 'wide', from, locked: true }] } } }, { duration: 4, fps: 30, castSeed: 'x' });
+  const front = p => p.objects.filter(o => o.ghost && o.matrix(1)[14] > 7.9 && o.matrix(1)[13] > -1).length;
+  assert.ok(front(shot([2, 1.7, -3])) > 10); assert.equal(front(shot([0, 1.7, 9.5])), 0);
+});
+
+test('extras keep out of a principal\'s place and out of the lens', () => {
+  const made = (at, extras) => play({ lines: [], world: { play: { set: 'office', extras, cast: [{ id: 'a', at }], shots: [{ at: 0, on: 'a', size: 'wide', from: [0, 1.7, 5], locked: true }] } } }, { duration: 4, fps: 30, castSeed: 'x' }).people.length;
+  const all = made([0, 1]);
+  assert.ok(all > 5); assert.ok(made([-7.4, -1.4]) < all); assert.equal(made([0, 1], false), 1);
+});

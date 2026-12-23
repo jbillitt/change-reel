@@ -28,6 +28,9 @@ pub struct Mesh {
     pub wood: f32,
     #[serde(default)]
     pub finish: u8,
+    /// Casts no shadow: a ceiling, or a wall that steps aside for the camera, must not put the key light out.
+    #[serde(default)]
+    pub ghost: bool,
     /// Reuse an earlier mesh's triangles, so a crowd of one shape costs one upload.
     #[serde(default)]
     pub of: Option<usize>,
@@ -507,6 +510,7 @@ impl Renderer {
         let mut data: Vec<[f32; OBJECT_FLOATS]> = Vec::new();
         let mut draws: Vec<Draw> = Vec::new();
         let mut solid = Vec::new();
+        let mut casting = Vec::new();
         let mut transparent = Vec::new();
         let mut moving = Vec::new();
         let mut cutout = Vec::new();
@@ -710,6 +714,7 @@ impl Renderer {
                     cutout.push(i as u32);
                 } else {
                     solid.push(i as u32);
+                    if !mesh.ghost { casting.push(i as u32); }
                 }
             }
         }
@@ -1169,7 +1174,7 @@ impl Renderer {
             ],
         );
 
-        let bundle = |stage: &Stage, cut: &Stage, colors: &[Option<TextureFormat>], samples| {
+        let bundle = |stage: &Stage, cut: &Stage, colors: &[Option<TextureFormat>], samples, solid: &Vec<u32>| {
             let mut b = device.create_render_bundle_encoder(&RenderBundleEncoderDescriptor {
                 label: None,
                 color_formats: colors,
@@ -1184,7 +1189,7 @@ impl Renderer {
             b.set_vertex_buffer(0, vertices.slice(..));
             b.set_vertex_buffer(1, looks.slice(..));
             b.set_index_buffer(index.slice(..), IndexFormat::Uint32);
-            for (stage, list) in [(stage, &solid), (cut, &cutout)] {
+            for (stage, list) in [(stage, solid), (cut, &cutout)] {
                 if list.is_empty() { continue; }
                 b.set_pipeline(&stage.pipeline);
                 b.set_bind_group(0, &stage.group, &[]);
@@ -1198,9 +1203,9 @@ impl Renderer {
             b.finish(&RenderBundleDescriptor { label: None })
         };
         let bundles = [
-            bundle(&shadows, &shadows_cut, &[], 1),
-            bundle(&opaque, &opaque_cut, &[Some(HDR)], MSAA),
-            bundle(&depths, &depths_cut, &[], 1),
+            bundle(&shadows, &shadows_cut, &[], 1, &casting),
+            bundle(&opaque, &opaque_cut, &[Some(HDR)], MSAA, &solid),
+            bundle(&depths, &depths_cut, &[], 1, &solid),
         ];
         let upload = buffer(4, BufferUsages::COPY_SRC | BufferUsages::COPY_DST);
 

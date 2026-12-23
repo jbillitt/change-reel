@@ -42,7 +42,7 @@ export function builder() {
       const m = parent ? multiply(parent.at(0), f) : f;
       return { fixed: true, at: () => m };
     }
-    return { at(t) {
+    return { ghost: parent?.ghost, at(t) {
       if (t !== lastT) {
         lastT = t;
         const local = typeof f === 'function' ? f(t) : f;
@@ -55,6 +55,7 @@ export function builder() {
     const local = M(position, rotation, size);
     const o = { shape, material, color, matrix: t => multiply(n.at(t), local), glow: glow || 0 };
     if (n.fixed) o.fixed = multiply(n.at(0), local);
+    if (n.ghost) o.ghost = true;
     if (profile) o.profile = PROFILES[profile] || profile;
     objects.push(o);
     return o;
@@ -68,7 +69,11 @@ export function builder() {
   // Walls are 2D segments [x1, z1, x2, z2] that rehearsal keeps the camera from shooting through.
   // Somewhere to sit: the middle of the seat's top, facing the node's +z.
   const seats = [], seat = (n, ...at) => { const how = Array.isArray(at[0]) ? {} : at.shift(); for (const p of at) seats.push({ n, at: p, ...how }); };
-  return { objects, lamps, node, part, lamp, seat, seats, walls: [], people: [], extras: [] };
+  // A wall or ceiling on wheels, as on a film stage: it is there until the camera goes behind it. `side` is [axis, sign, at]:
+  // it leaves for any shot whose lens passes `at` on that side. It never blocks the key light.
+  const stage = { behind: () => false };
+  const wild = (side, m = M()) => { const away = M([0, -60, 0]), n = node(null, t => stage.behind(side, t) ? multiply(away, m) : m); n.ghost = true; return n; };
+  return { objects, lamps, node, part, lamp, seat, seats, stage, wild, walls: [], people: [], extras: [] };
 }
 
 // Head channels are [yaw, pitch, roll]; M takes [rx, ry, rz].
@@ -781,8 +786,10 @@ export const PROPS = {
     const h = o.height || 2.2, w = o.width || 1, trim = o.trim || '#4a3424', c = o.colour || '#7a4a2a', s = (m, k, at, q) => b.part(hinge, 'shell', m, k, at, undefined, undefined, 0, q);
     for (const x of [-1, 1]) b.part(n, 'box', 'wood', trim, [x * (w / 2 + .05), h / 2, 0], [.1, h, .26]); b.part(n, 'box', 'wood', trim, [0, h + .05, 0], [w + .2, .1, .26]); b.part(n, 'box', 'wood', shade(trim, .8), [0, .006, 0], [w, .012, .26]);
     const hinge = b.node(n, t => M([-w / 2, 0, .07], [0, -o.hinge(t) * 1.6, 0]));
-    b.part(hinge, 'box', 'wood', c, [w / 2, h / 2 + .005, 0], [w - .01, h - .02, .045]);
-    for (const [y, q] of [[h * .26, h * .34], [h * .7, h * .42]]) for (const x of [.29, .71]) for (const z of [-1, 1]) s('wood', shade(c, 1.12), [x * w, y, z * .022], { w: w * .32, h: q, d: .022, r: .01 });
+    // Paint, unless it is brown: then a plain board with smooth panels, since the grain would run across them.
+    const [cr, , cb] = [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16)), paint = cr - cb < 40;
+    b.part(hinge, 'box', paint ? 'enamel' : 'wood', c, [w / 2, h / 2 + .005, 0], [w - .01, h - .02, .045]);
+    for (const [y, q] of [[h * .26, h * .34], [h * .7, h * .42]]) for (const x of [.29, .71]) for (const z of [-1, 1]) s(paint ? 'enamel' : 'matte', shade(c, 1.12), [x * w, y, z * .022], { w: w * .32, h: q, d: .022, r: .01 });
     for (const z of [-1, 1]) { b.part(hinge, 'cylinder', 'metal', '#c9a24a', [w * .92, h * .46, z * .04], [.026, .01, .026], [PI / 2, 0, 0]); b.part(hinge, 'sphere', 'metal', '#c9a24a', [w * .92, h * .46, z * .075], [.03, .03, .024]); }
     return h; },
   vault(b, n, o) { b.part(n, 'box', 'metal', '#5a5e66', [0, 1.6, -.3], [4, 3.6, .4]); const hinge = b.node(n, t => M([-1.45, 1.6, 0], [0, -o.hinge(t) * 1.7, 0])); const door = b.node(hinge, M([1.45, 0, 0])); b.part(door, 'cylinder', 'metal', o.colour || '#9aa1ab', [0, 0, 0], [1.4, .35, 1.4], [PI / 2, 0, 0]); b.part(door, 'torus', 'metal', '#c9ced6', [0, 0, .2], [1.2, 1.2, .6], [PI / 2, 0, 0]); const wheel = b.node(door, t => M([0, 0, .3], [0, 0, o.spin(t) * 6])); for (let i = 0; i < 3; i++) b.part(wheel, 'box', 'metal', '#dfe4ea', [0, 0, 0], [1.2, .07, .07], [0, 0, i * PI / 3]); b.part(wheel, 'cylinder', 'metal', '#dfe4ea', [0, 0, 0], [.18, .1, .18], [PI / 2, 0, 0]); for (let i = 0; i < 8; i++) b.part(door, 'sphere', 'metal', '#c9ced6', [1.1 * cos(i * PI / 4), 1.1 * sin(i * PI / 4), .2], [.07, .07, .07]); return 3.4; },

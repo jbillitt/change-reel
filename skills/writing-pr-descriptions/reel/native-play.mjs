@@ -282,19 +282,31 @@ export function play(sc, clock) {
     entities.set(spec.id, { id: spec.id, isActor, spec, actions: [] });
   }
   const automatic = [];
-  // `extras: true` fills the set with people who have their own business: pairs who chat, drink, and listen to each other.
-  // Those whose spot a shot or a principal needs can be left out by id: `extras: { without: ['regular'] }`.
-  if (P.extras && set.extras) {
-    const out = P.extras.without || [], here = set.extras.filter(x => !out.includes(x.id)), until = min(duration || 60, 120), taken = new Set((P.cast || []).map(c => c.id));
-    P = { ...P, cast: [...P.cast || [], ...here.filter(x => !taken.has(x.id)).map(({ with: _, ...x }) => ({ kind: 'person', extra: true, ...x }))], action: [...P.action || []] };
+  // Every set brings people with their own business: pairs who chat, drink and listen, others at work or passing through.
+  // `extras: false` empties it, `extras: { without: ['regular'] }` leaves some out. Nobody takes a principal's place.
+  if (P.extras !== false && set.extras) {
+    const out = P.extras?.without || [], until = min(duration || 60, 120), names = new Set((P.cast || []).map(c => c.id)), spots = [];
+    for (const c of [...P.cast || [], ...P.props || []]) if (Array.isArray(c.at)) spots.push([c.at[0], c.at.at(-1), c.count && c.layout === 'pile' ? (c.base || 4) * (c.item || .5) / 2 + .4 : c.kind === 'swarm' ? 0 : c.count ? 1 : .75]);
+    for (const a of P.action || []) if (Array.isArray(a.to) && a.to.length > 1) spots.push([a.to[0], a.to.at(-1), .75]);
+    for (const m of (P.cast || []).map(c => marks[c.mark])) if (Array.isArray(m)) spots.push([m[0], m.at(-1), .75]);
+    const clear = ([x, z]) => !spots.some(([a, c, r]) => hypot(x - a, z - c) < r);
+    const here = set.extras.filter(x => !out.includes(x.id) && !names.has(x.id) && clear(x.at) && (x.route || []).every(clear));
+    P = { ...P, cast: [...P.cast || [], ...here.map(({ with: _, route, busy, ...x }) => ({ kind: 'person', extra: true, ...x }))], action: [...P.action || []] };
     for (const x of here) {
-      if (x.with) P.action.push({ at: 0, who: x.id, do: 'look', target: x.with });
-      // The first of a pair and the second take turns, a few seconds each.
-      const second = here.some((y, i) => y.id === x.with && i < here.indexOf(x));
-      for (let t = .4 + 2 * hash(x.id, 71) + (second ? 2.6 : 0), n = 0; t < until; t += 4.6 + 1.6 * hash(x.id + n, 72), n++) {
-        const pick = hash(x.id + ':' + n, 73), does = x.hold === 'pint' && pick < .4 ? 'drink' : !x.with ? 'nod' : pick < .8 ? 'talk' : 'shrug';
-        P.action.push({ at: t, who: x.id, do: does, for: does === 'talk' ? 2.4 : undefined });
-        if (x.with && does === 'talk') P.action.push({ at: t + 1.2, who: x.with, do: 'nod' });
+      if (x.route) {
+        // There and back along the route, with a pause at each end.
+        let from = x.at, t = 3 * hash(x.id, 74), i = 0; const way = [...x.route, ...x.route.slice(0, -1).reverse(), x.at];
+        while (t < until) { const to = way[i++ % way.length], take = hypot(to[0] - from[0], to[1] - from[1]) / (1.05 + .25 * hash(x.id, 75)); P.action.push({ at: t, who: x.id, do: 'walk', to, for: max(.6, take) }); t += take + (i % way.length === x.route.length % way.length || i % way.length === 0 ? 2.5 : .05); from = to; }
+        continue;
+      }
+      const friend = here.find(y => y.id === x.with);
+      if (friend) P.action.push({ at: 0, who: x.id, do: 'look', target: x.with });
+      // The first of a pair and the second take turns, a few seconds each. Whoever is busy gets on with it.
+      const second = friend && here.indexOf(friend) < here.indexOf(x), gap = x.busy ? 3.2 : 4.6;
+      for (let t = .4 + 2 * hash(x.id, 71) + (second ? 2.6 : 0), n = 0; t < until; t += gap + 1.6 * hash(x.id + n, 72), n++) {
+        const pick = hash(x.id + ':' + n, 73), does = x.busy ? x.busy[floor(pick * x.busy.length)] : x.hold === 'pint' && pick < .4 ? 'drink' : !friend ? 'nod' : pick < .8 ? 'talk' : 'shrug';
+        P.action.push({ at: t, who: x.id, do: does, for: x.busy ? 2.6 : does === 'talk' ? 2.4 : undefined });
+        if (friend && does === 'talk') P.action.push({ at: t + 1.2, who: x.with, do: 'nod' });
       }
     }
   }
@@ -918,6 +930,7 @@ export function play(sc, clock) {
     compile(e);
     const st = t => state(e, t);
     const root = b.node(null, t => {
+      if (e.spec.extra && b.stage.inTheWay?.(e, t)) return M([0, -60, 0]);
       const s = st(t), k = s.scale * (e.spec.scale ?? 1), q = s.squash;
       return M(add(s.pos, s.jitter), [s.fall, s.face + (SPINS_A_PART.has(e.spec.kind) ? 0 : s.spin), s.roll], [k / sqrt(q), k * q, k / sqrt(q)]);
     });
@@ -1238,9 +1251,10 @@ export function play(sc, clock) {
         const focus = subjects.has(e.id) || speakers.has(e.id);
         if (record) {
           if (depth > 0 && abs(u) < 16/9 + r && abs(v) < 1 + r) e.pixels = max(e.pixels || 0, r * 1080);
-          if (!lint) continue;
+          if (!lint || e.spec.extra) continue;
           if (blocked(x, z, .28 * scale) && !e.spec.sitting && !e.group && !(e.keys.sit && (keyed(e.keys.sit, t, 0) > 0 || e.keys.sit.some(k => k.to && abs(t - k.at) < 1.2)) && seatFor(e, state(e, t).pos, t))) warn(t, `${e.id} intersects a set obstacle`);
         }
+        if (e.spec.extra) continue;  // whoever would be in the way sits the shot out
         // A lens inside a body renders its inside faces: a black or torn frame.
         // Just outside it, a body that is not the subject fills the frame with its back.
         const near = hypot(eye[0] - x, eye[2] - z), level = eye[1] > y && eye[1] < y + e.height * p.scale * 1.05;
@@ -1450,6 +1464,16 @@ export function play(sc, clock) {
   function labels(p, t, m) {
     for (const x of titles) if (t >= x.t0 && t < x.t1 + .6) TITLE[x.kind || 'title'](p, x, t, m, { bars, resolve: (id, at) => resolve(id, at) });
   }
+  // Per shot, never within one: whether the lens goes behind a wall, and which extras would stand in the way.
+  const within = (i, ask) => { const s = shots[i], end = min(s.t1, duration); for (let k = 0; k <= 6; k++) if (ask(rawPose(lerp(s.t0 + 1e-4, max(s.t0 + 2e-4, end - 1e-3), k / 6)), lerp(s.t0, end, k / 6))) return true; return false; };
+  const perShot = ask => { const seen = new Map(); return (what, t) => { const i = shotAt(t); let list = seen.get(what); if (!list) seen.set(what, list = []); return list[i] ??= within(i, (p, at) => ask(what, p, at)); }; };
+  b.stage.behind = perShot(([axis, sign, at], p) => sign * (p.eye[axis] - at) > -.2);
+  b.stage.inTheWay = perShot((e, p, t) => {
+    const [x, , z] = state(e, t).pos, dx = p.target[0] - p.eye[0], dz = p.target[2] - p.eye[2], len = hypot(dx, dz) || 1, px = x - p.eye[0], pz = z - p.eye[2];
+    if (p.eye[1] > 2.6) return false;
+    const along = (px * dx + pz * dz) / len, off = abs(px * dz - pz * dx) / len;
+    return hypot(px, pz) < 1.2 || along > 0 && along < len - .5 && off < .35 + .14 * along;
+  });
   return { objects: b.objects, people: b.people, extras: b.extras, rig: { arm: RIG.arm, fore: RIG.arm, thigh: RIG.thigh, shin: RIG.shin }, plan: { pose, shutter, adaptive: P.adaptive !== false }, light: lightAt, labels };
 }
 

@@ -180,6 +180,7 @@ export function staged(def) {
       limits.push(boxes.get(key));
     }
     if (o.opacity != null) g.opacity = o.opacity;
+    if (o.ghost) g.ghost = true;
     if (o.crowd) {
       g.crowd = o.crowd;
       if (o.figure === 'head') g.finish = 7;

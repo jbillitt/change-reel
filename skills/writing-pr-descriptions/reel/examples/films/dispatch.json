@@ -20,8 +20,7 @@
    "world": {
     "play": {
      "set": {
-      "kind": "stage",
-      "floor": "#24374a"
+      "kind": "depot"
      },
      "aspect": 1.777778,
      "blocking": "auto",
