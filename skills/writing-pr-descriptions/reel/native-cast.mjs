@@ -357,12 +357,16 @@ function touching(arm, side, S, facts, p, { where, by, apart = 0, goal: own }) {
   const wrist = spot.map((v, i) => v + Y[i] * .085 - n[i] * .016), from = arm.palm.slice(12, 15), lift = sin(PI * w);
   let W = from.map((v, i) => v + (wrist[i] - v) * w + [side * .05, 0, .13][i] * lift);
   const d = W.map((v, i) => v - S[i]), far = Math.hypot(...d), l = min(far, 2 * L - .004), n1 = unit3(d); W = S.map((v, i) => v + n1[i] * l);
-  const was = square(arm.elbow.slice(12, 15).map((v, i) => v - S[i]), n1), pole = square([side * .42, -1, where === 'temple' ? .1 : -.05], n1);
+  const was = square(arm.elbow.slice(12, 15).map((v, i) => v - S[i]), n1), pole = square(goal.pole ? [side * goal.pole[0], goal.pole[1], goal.pole[2]] : [side * .42, -1, where === 'temple' ? .1 : -.05], n1);
   const out = square(was.map((v, i) => v + (pole[i] - v) * w), n1), h = Math.sqrt(max(0, L * L - l * l / 4)), E = S.map((v, i) => v + n1[i] * l / 2 + out[i] * h);
   const mix = (j, v) => unit3(v.map((q, i) => arm.palm[j + i] * (1 - w) + q * w)), y = mix(4, Y), x = square(mix(0, X), y);
   const done = bones(arm, S, E, W);
   return { ...done, palm: frame(x, y, cross3(x, y), W) };
 }
+// Everything a hand is on its way to, in order: gestures and speech first, then the face, the other hand or a club.
+const marks = (p, right) => [...((right ? p.reachR : p.reachL) || []), ...((right ? p.touchR : p.touchL) ? [right ? p.touchR : p.touchL] : [])];
+// A hand at rest rolls in a little from the forearm, and the wrist falls slightly towards the palm.
+const LOOSE = [1, -1].map(side => multiply(M([0, 0, 0], [0, side * -.42, 0]), M([0, 0, 0], [0, 0, side * -.14])));
 const smooth01 = v => { v = max(0, min(1, v)); return v * v * (3 - 2 * v); };
 
 // A crowd of people: seven of the cast, dressed, each standing in three poses that the renderer thins and draws many
@@ -450,8 +454,8 @@ export function character(b, root, k, pose) {
         const a = right ? p.armR : p.armL, f = flex(p), S = [side * (sx - .02), sy - .018 - side * .012 * bias, sz];
         const upper = M(S, [f / 2 - a[0], a[2] || 0, side * a[1]]), fore = multiply(upper, M([0, -RIG.arm, 0], [-f, 0, 0]));
         // The wrist follows the forearm most of the way; a prop keeps the angle that was authored.
-        const free = clearOf({ shoulder: upper, elbow: fore, palm: multiply(fore, M([0, -RIG.arm, 0], [f * (grip ? .3 : .12), 0, 0])) }, side, S, facts, p), mark = right ? p.touchR : p.touchL;
-        return mark?.by > 0 ? touching(free, side, S, facts, p, mark) : free;
+        const free = clearOf({ shoulder: upper, elbow: fore, palm: multiply(multiply(fore, M([0, -RIG.arm, 0], [f * (grip ? .3 : .12), 0, 0])), grip ? M() : LOOSE[+right]) }, side, S, facts, p);
+        return marks(p, right).reduce((arm, m) => m.by > 0 ? touching(arm, side, S, facts, p, m) : arm, free);
       };
       const arms = t => { const p = pose(t); if (p !== was) { was = p; arm = upright ? reachFor(p, side, [side * (sx - .02), sy - .018, sz], facts, upright, trunk) : swing(p); } return arm; };
       const shoulder = node(hips, t => arms(t).shoulder), elbow = node(hips, t => arms(t).elbow), palm = node(hips, t => arms(t).palm);
@@ -490,8 +494,7 @@ export function character(b, root, k, pose) {
       if (GRIPS[what]) return GRIPS[what].fingers;
       if (what && what !== 'none') return FLAT.includes(what) ? [.55, .5, .3, 0] : [1.25, 1.15, .8, 0];
       if (p.gun) return [1.35, .02, .1, 0];
-      const mark = left ? p.touchL : p.touchR, f = mark ? (mark.goal || TOUCH[mark.where]).fingers.map((v, i) => { const q = [loose + .12, loose, .25, .35][i]; return q + (v - q) * smooth01(mark.by); }) : left ? p.fingersL : p.fingersR;
-      return f || [loose + .12, loose, .25, .35];
+      return marks(p, !left).reduce((was, m) => (m.goal || TOUCH[m.where]).fingers.map((v, i) => was[i] + (v - was[i]) * smooth01(m.by)), (left ? p.fingersL : p.fingersR) || [loose + .2, loose + .04, .32, .1]);
     });
     if (robot) humanoid(b, k, { hips, torso, head, sides, hands }, pose, M);
     else embody(b, k, { root, joints, pose, hands });

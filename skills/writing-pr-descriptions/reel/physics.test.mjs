@@ -47,3 +47,34 @@ test('extras keep out of a principal\'s place and out of the lens', () => {
   const all = made([0, 1]);
   assert.ok(all > 5); assert.ok(made([-7.4, -1.4]) < all); assert.equal(made([0, 1], false), 1);
 });
+
+const cast1 = (action, more = {}) => play({ lines: [], world: { play: { set: 'stage', extras: false, rehearse: true, cast: [{ id: 'a', at: [0, 0], ...more }], action, shots: [{ at: 0, on: 'a', size: 'full', locked: true }] } } }, { duration: 9, fps: 30, castSeed: 'x' }).people[0];
+
+test('a walker stands tall on the leg under them, and the other foot clears the floor', () => {
+  for (const [kind, most] of [['walk', 27], ['stride', 33]]) {
+    const who = cast1([{ at: .5, who: 'a', do: kind, to: [8, 0] }]);
+    let bent = 0, toe = 0, fold = 0;
+    for (let t = 1.6; t < 3.4; t += 1 / 60) {
+      const J = who.pose(t).joints, feet = [5, 11].map(o => {
+        const [hip, knee, foot] = [J[o], J[o + 1], J[o + 2]], len = m => Math.hypot(m[4], m[5], m[6]);
+        return { bend: Math.acos(Math.min(1, (hip[4] * knee[4] + hip[5] * knee[5] + hip[6] * knee[6]) / len(hip) / len(knee))) * 180 / Math.PI, ahead: foot[12] - hip[12], ball: foot[13] - .075 * foot[5] + .125 * foot[9] };
+      });
+      fold = Math.max(fold, ...feet.map(f => f.bend));
+      for (const f of feet) if (Math.abs(f.ahead) < .05) { if (f.ball < .012) bent = Math.max(bent, f.bend); else toe = Math.max(toe, f.ball); }
+    }
+    assert.ok(bent > 0 && bent < most, `${kind}: standing knee bent ${bent.toFixed(0)} degrees`);
+    assert.ok(toe > .035, `${kind}: toes clear the floor by ${toe}`);
+    assert.ok(fold > 38, `${kind}: swinging knee folds ${fold.toFixed(0)} degrees`);
+  }
+});
+
+test('gestures come from the hands: elbows stay low and in, and a wave moves the hand', () => {
+  const local = (J, j) => { const m = J[0], v = [12, 13, 14].map(i => J[j][i] - m[i]); return [0, 4, 8].map(c => v[0] * m[c] + v[1] * m[c + 1] + v[2] * m[c + 2]); };
+  for (const act of ['wave', 'shrug', 'talk', 'point', 'pump']) for (const hold of ['none', 'card']) {
+    const J = cast1([{ at: .5, who: 'a', do: act, until: 3 }], { hold }).pose(1.4).joints, elbows = [3, 9].map(j => local(J, j)), tops = [2, 8].map(j => local(J, j));
+    elbows.forEach((e, i) => { assert.ok(Math.abs(e[0]) - Math.abs(tops[i][0]) < .16, `${act}: elbow out by ${Math.abs(e[0]) - Math.abs(tops[i][0])}`); assert.ok(e[1] < tops[i][1] - .08, `${act}: elbow level with the shoulder`); });
+  }
+  const who = cast1([{ at: .5, who: 'a', do: 'wave', until: 4 }]), tilt = [];
+  for (let t = 1.2; t < 3; t += 1 / 30) { const palm = who.pose(t).joints[10]; tilt.push(Math.atan2(-palm[4], -palm[5])); }
+  assert.ok(Math.max(...tilt) - Math.min(...tilt) > .4, 'the hand rocks at the wrist');
+});

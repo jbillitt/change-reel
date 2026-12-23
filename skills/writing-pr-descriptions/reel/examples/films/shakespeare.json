@@ -23,7 +23,12 @@
     "colour": "harp",
     "ending": "button"
   },
-  "story": {"want": "The Media BFF wants a glorious last stand.", "obstacle": "His rival wants three values.", "turn": "He dies, and still has the crops.", "button": "Try not to die."},
+  "story": {
+    "want": "The Media BFF wants a glorious last stand.",
+    "obstacle": "His rival wants three values.",
+    "turn": "He dies, and still has the crops.",
+    "button": "Try not to die."
+  },
   "scenes": [
     {
       "type": "frame",
@@ -157,7 +162,7 @@
                 -0.4,
                 -0.6
               ],
-              "face": -110
+              "face": -60
             },
             {
               "at": {
@@ -185,7 +190,7 @@
                 2.6,
                 0.6
               ],
-              "face": -100
+              "face": -70
             },
             {
               "at": {
@@ -478,8 +483,13 @@
               },
               "on": "bff",
               "size": "full",
-              "lens": 35,
-              "move": "track"
+              "lens": 40,
+              "move": "pan",
+              "from": [
+                -1,
+                1.6,
+                3.8
+              ]
             },
             {
               "at": {
@@ -487,8 +497,13 @@
               },
               "on": "rust",
               "size": "full",
-              "lens": 35,
-              "move": "track"
+              "lens": 38,
+              "move": "pan",
+              "from": [
+                0.2,
+                1.6,
+                4.6
+              ]
             },
             {
               "at": {
@@ -509,8 +524,13 @@
                 "rust"
               ],
               "size": "full",
-              "lens": 32,
-              "move": "orbit"
+              "lens": 25,
+              "move": "push",
+              "from": [
+                1.2,
+                1.7,
+                6.4
+              ]
             },
             {
               "at": {
@@ -519,9 +539,13 @@
               },
               "on": "bff",
               "size": "medium",
-              "side": 40,
-              "lens": 50,
-              "move": "whip"
+              "lens": 45,
+              "move": "push",
+              "from": [
+                2.9,
+                1.5,
+                4.2
+              ]
             },
             {
               "at": {
@@ -538,9 +562,13 @@
                 "word": "crops"
               },
               "on": "bff",
-              "size": "wide",
-              "angle": "high",
-              "lens": 28
+              "size": "full",
+              "lens": 35,
+              "from": [
+                4,
+                2.2,
+                2.6
+              ]
             },
             {
               "at": {
@@ -551,7 +579,12 @@
                 "bff"
               ],
               "size": "medium",
-              "lens": 45
+              "lens": 28,
+              "from": [
+                -0.4,
+                1.6,
+                6
+              ]
             },
             {
               "at": {
@@ -559,7 +592,8 @@
               },
               "on": "bff",
               "size": "close",
-              "lens": 85
+              "lens": 70,
+              "side": -40
             },
             {
               "at": {
@@ -593,9 +627,13 @@
               },
               "on": "bff",
               "size": "full",
-              "angle": "low",
-              "lens": 28,
-              "move": "crane-up"
+              "lens": 32,
+              "move": "push",
+              "from": [
+                0.6,
+                1.4,
+                5.4
+              ]
             }
           ],
           "titles": [

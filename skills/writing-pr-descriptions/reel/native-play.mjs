@@ -1,6 +1,6 @@
 // Cinematic plays: a set, a cast, timed actions, a shot list with real lenses, and film titles.
 // Everything is a pure function of scene time, so the film seeks frame by frame.
-import { STANCES, gesticulate, stanceFor, talkingHands, weight , eased, idle } from './acting.mjs';
+import { HAND, STANCES, eased, gesticulate, idle, reach, stanceFor, talkingHands, weight } from './acting.mjs';
 import { crowdOut, holeOut } from './physics.mjs';
 import { cueTime } from './direction.mjs';
 import { builder, character, dress, humanEyeLine, humanHeight, M, PROPS, wardrobe } from './native-cast.mjs';
@@ -37,15 +37,15 @@ const EASE = {
   stride: u => { u = clamp(u); const a = .15; return u < a ? u * u / (2 * a * (1 - a)) : u > 1 - a ? 1 - (1 - u) ** 2 / (2 * a * (1 - a)) : (u - a / 2) / (1 - a); }
 };
 
-export const MOVES = { walk: 1.25, run: 3.8, waddle: .75, hop: 1.6, slide: 2.4, fly: 3, drive: 5, move: 2, march: 1.5, sneak: .7, stride: 1.9, roll: 2 };
+export const MOVES = { walk: 1.12, run: 3.8, waddle: .75, hop: 1.6, slide: 2.4, fly: 3, drive: 5, move: 2, march: 1.35, sneak: .7, stride: 1.65, roll: 2 };
 const GAIT = { walk: [1.7, .5], run: [2.9, .95], waddle: [2.6, .3], hop: [2.2, .2], march: [1.9, .75], sneak: [1.2, .35], stride: [1.6, .7] };
 
 // How people walk. `rate` is full cycles (two steps) a second at `pace` metres a second, `duty` the share of a cycle
 // each foot is down, `toe` the heel's rise at push-off, `clear` the height of the swinging foot, `arm` the arm's swing.
 const STEPS = {
-  walk: { rate: 1.04, pace: 1.25, duty: .62, back: .62, off: .38, toe: .78, clear: .018, arm: .25, elbow: .2, lean: .035 },
-  stride: { rate: 1.22, pace: 1.9, duty: .58, back: .61, off: .4, toe: .85, clear: .03, arm: .48, elbow: .5, lean: .07 },
-  march: { rate: 1, pace: 1.5, duty: .56, toe: .5, clear: .19, arm: .62, elbow: .16, lean: 0 },
+  walk: { rate: 1.1, pace: 1.12, duty: .57, back: .68, off: .3, toe: 1, clear: .06, arm: .27, elbow: .2, lean: .012 },
+  stride: { rate: 1.42, pace: 1.65, duty: .56, back: .67, off: .3, toe: 1.1, clear: .055, arm: .42, elbow: .42, lean: .035 },
+  march: { rate: 1.24, pace: 1.35, duty: .57, back: .66, off: .3, toe: .9, clear: .16, arm: .62, elbow: .16, lean: 0 },
   sneak: { rate: .72, pace: .7, duty: .64, toe: .6, clear: .09, arm: .14, elbow: .9, lean: .26 },
   waddle: { rate: 1.3, pace: .75, duty: .6, toe: .3, clear: .05, arm: .12, elbow: .2, lean: 0 },
   run: { rate: 1.45, pace: 3.8, duty: .34, toe: 1.05, clear: .24, arm: .75, elbow: 1.5, lean: .17 },
@@ -59,13 +59,13 @@ function footfall(seg, phase, cycles, scale, g, ramp) {
   const path = EASE[seg.ease] || EASE.stride, dir = seg.backwards ? -1 : 1;
   const mark = c => path(clamp(c / cycles));
   const down = u < back, q = down ? 0 : (u - back) / (1 - g.duty), s = down ? (u + front) / g.duty : 0;
-  let pitch = down ? (s < .16 ? -.3 * (1 - smooth(s / .16)) : g.toe * smooth((s - (g.off ?? .55)) / (1 - (g.off ?? .55))) * .999) : q < .55 ? g.toe * (1 - smooth(q / .55)) : -.3 * smooth((q - .55) / .45);
+  let pitch = down ? (s < .16 ? -.3 * (1 - smooth(s / .16)) : g.toe * smooth((s - (g.off ?? .55)) / (1 - (g.off ?? .55))) * .999) : q < .5 ? g.toe * (1 - smooth(q / .5)) : -.3 * smooth((q - .5) / .4);
   pitch *= ramp * (dir > 0 ? 1 : .3);
   // The ankle rides round the ball as the heel lifts, and round the heel as the toe does.
   const lift = pitch > 0 ? BALL * sin(pitch) + ANKLE * (cos(pitch) - 1) : HEEL * sin(-pitch) + ANKLE * (cos(pitch) - 1);
   const roll = pitch > 0 ? BALL * (1 - cos(pitch)) + ANKLE * sin(pitch) : HEEL * (cos(pitch) - 1) + ANKLE * sin(pitch);
   const at = down ? mark(cycle) : lerp(mark(cycle), mark(cycle + 1), smooth(q));
-  return [clamp((at - path(clamp(phase / cycles))) * seg.travel * dir / max(.01, scale) + roll, -.62, .62), max(0, lift) + g.clear * ramp * sin(PI * q) ** 2, pitch, down];
+  return [clamp((at - path(clamp(phase / cycles))) * seg.travel * dir / max(.01, scale) + roll, -.62, .62), max(0, lift) + g.clear * ramp * sin(PI * q ** .62) ** 1.3, pitch, down];
 }
 
 // The steps of one walk: whole steps only, so both feet arrive together. Faster is both longer and quicker.
@@ -76,21 +76,22 @@ function stepsOf(e, seg, scale) {
   return { g, phase, ramp, step: time / cycles / 2, feet: t => [0, .5].map(o => footfall(seg, phase(t) + o, cycles, size, g, ramp(t))) };
 }
 
-// How far the hips sink on a walk, planned for the whole of it. They keep almost level at the height the longest reach
-// needs, with a small smooth rise over each planted leg, and the knees take up the rest. Following the legs instead
-// throws the body up and down by a hand's breadth at every step. Only planted feet count: a swinging one just lifts.
-const HIP_HZ = 60, HIP_PAD = .4;
+// How far the hips sink on a walk, planned for the whole of it. A walker vaults over a nearly straight leg: highest as
+// the body passes the planted foot, lowest as the other heel lands, a few centimetres in all. RISE caps that, because
+// hips that follow a long reach all the way bounce; a gait that needs more creeps lower on bent knees instead. Only
+// planted feet count: a swinging one just lifts.
+const HIP_HZ = 60, HIP_PAD = .4, RISE = .034;
 function hipSink(e, seg, t, scale) {
   if (t < seg.t0 - HIP_PAD || t > seg.t1 + HIP_PAD) return 0;
   if (!seg.hips) {
     const w = stepsOf(e, seg, scale), run = seg.kind === 'run', n = Math.ceil((seg.t1 - seg.t0 + 2 * HIP_PAD) * HIP_HZ) + 1, at = i => seg.t0 - HIP_PAD + i / HIP_HZ, on = i => at(i) > seg.t0 && at(i) < seg.t1;
-    // Lowest between two planted feet on a walk, over the one planted foot on a run.
-    const wave = i => on(i) ? (run ? .03 : .011) * w.ramp(at(i)) * cos(4 * PI * (w.phase(at(i)) + (run ? -.02 : .213))) : 0;
-    const need = i => on(i) ? max(0, ...w.feet(at(i)).filter(f => f[3]).map(([z, h]) => LEG + .004 - h - sqrt(max(.2, LEG ** 2 - z * z)))) - wave(i) : 0;
-    const slide = (list, half, f) => list.map((_, i) => f(list.slice(max(0, i - half), i + half + 1)));
-    // The highest need within a step either way, then twice its mean over half that: smooth, and never less than the need.
-    const reach = 2 * Math.ceil(clamp(w.step, .2, HIP_PAD) * .55 * HIP_HZ / 2), mean = q => q.reduce((a, b) => a + b, 0) / q.length;
-    const top = slide(Array.from({ length: n }, (_, i) => need(i)), reach, q => max(...q)), level = slide(slide(top, reach / 2, mean), reach / 2, mean);
+    // A run is lowest over the one planted foot; a walker gives a little at the knee as the weight comes across.
+    const wave = i => on(i) ? w.ramp(at(i)) * (run ? .03 * cos(4 * PI * (w.phase(at(i)) - .02)) : .005 * (1 + cos(4 * PI * (w.phase(at(i)) + .13)))) : 0;
+    const need = Array.from({ length: n }, (_, i) => on(i) ? max(0, ...w.feet(at(i)).filter(f => f[3]).map(([z, h]) => LEG - .006 - h - sqrt(max(.2, LEG ** 2 - z * z)))) - (run ? wave(i) : 0) : 0);
+    const slide = (list, half, f) => list.map((_, i) => f(list.slice(max(0, i - half), i + half + 1))), mean = q => q.reduce((a, b) => a + b, 0) / q.length;
+    // The highest need nearby, then twice its mean over half that: smooth, and never less than the need.
+    const over = half => slide(slide(slide(need, 2 * half, q => max(...q)), half, mean), half, mean), step = clamp(w.step, .2, HIP_PAD) * HIP_HZ;
+    const long = over(Math.ceil(step * .28)), near = run ? long : over(Math.ceil(step * .12)), level = long.map((v, i) => max(near[i], v - RISE));
     seg.hips = level.map((v, i) => v + wave(i));
   }
   const x = (t - seg.t0 + HIP_PAD) * HIP_HZ, i = clamp(Math.floor(x), 0, seg.hips.length - 2);
@@ -705,6 +706,7 @@ export function play(sc, clock) {
       const w = weight(e.id, t, hash) * still;
       s.armL = mixv(s.armL, e.stance.armL, still); s.elbowL = lerp(s.elbowL, e.stance.elbowL, still);
       if (!rest) { s.armR = mixv(s.armR, e.stance.armR, still); s.elbowR = lerp(s.elbowR, e.stance.elbowR, still); }
+      if (e.contacts && e.stance === STANCES.behind) { reach(s, 'R', HAND.back, still); reach(s, 'L', HAND.over, still); }
       if (e.contacts && e.eyeLine) {
         s.support = 1.1 * w; s.sway += .035 * w; s.twist += .05 * w; s.head[2] -= .03 * w;
         // One foot stays a little forward for good. Someone who walks keeps both on their mark, or they would skate.
@@ -796,12 +798,14 @@ export function play(sc, clock) {
       if (release <= 0) continue;
       const env = smooth((t - g.at) / attack) * release;
       const { freeLeft } = g;
-      const resting = s.armR;
-      if (freeLeft) s.armR = s.armL;
+      const resting = s.armR, had = [s.reachL, s.reachR];
+      if (freeLeft) { s.armR = s.armL; s.reachL = s.reachR = undefined; }
       GESTURES[g.do].pose(s, t - g.at, env, g, e);
       if (freeLeft) {
         s.armL = [s.armR[0],s.armR[1],-s.armR[2]];
         s.armR = resting;
+        const flip = v => [-v[0], v[1], v[2]], other = (s.reachR || []).map(m => m.goal ? { ...m, goal: { ...m.goal, at: flip(m.goal.at), along: flip(m.goal.along), face: flip(m.goal.face) } } : m);
+        s.reachL = [...(had[0] || []), ...other]; s.reachR = had[1];
       }
       const bend = GESTURES[g.do].bend;
       // Impulse response of an underdamped spring, independent of sample order.
@@ -1470,8 +1474,9 @@ export function play(sc, clock) {
   b.stage.behind = perShot(([axis, sign, at], p) => sign * (p.eye[axis] - at) > -.2);
   b.stage.inTheWay = perShot((e, p, t) => {
     const [x, , z] = state(e, t).pos, dx = p.target[0] - p.eye[0], dz = p.target[2] - p.eye[2], len = hypot(dx, dz) || 1, px = x - p.eye[0], pz = z - p.eye[2];
-    if (p.eye[1] > 2.6) return false;
     const along = (px * dx + pz * dz) / len, off = abs(px * dz - pz * dx) / len;
+    // From above only a head right under the lens is in the way.
+    if (p.eye[1] > 2.6) return along > 0 && along < 1.6 * p.eye[1] && off < .6 * along + .4;
     return hypot(px, pz) < 1.2 || along > 0 && along < len - .5 && off < .35 + .14 * along;
   });
   return { objects: b.objects, people: b.people, extras: b.extras, rig: { arm: RIG.arm, fore: RIG.arm, thigh: RIG.thigh, shin: RIG.shin }, plan: { pose, shutter, adaptive: P.adaptive !== false }, light: lightAt, labels };
@@ -1485,7 +1490,7 @@ const osc = (tau, hz) => sin(tau * hz * 2 * PI);
 // A hand to the face, or to the other hand. The arm solves for the place itself, so it fits everybody. A creature or a
 // blob has no such reach and just lifts the arm.
 const touch = (s, q, where, by, apart = 0) => {
-  s['touch' + q] = { where, by, apart };
+  (s['reach' + q] ||= []).push({ where, by, apart });
   s['arm' + q] = mixv(s['arm' + q], where === 'clap' ? [1.25, -.2, 0] : [1.7, .1, 0], by * .5);
 };
 // Where the hands and the shaft go through a stroke, from the top of the backswing (-1) to the finish (1): the lower
@@ -1516,6 +1521,12 @@ function carryClub(s, going, busy) {
   if (busy < 1) s.touchL = { by: 1 - busy, goal: { at: [.012, .075, .262], along: [-.8, -.45, .3], face: [-.2, -.9, -.35], fingers: [.9, .9, .6, 0] } };
   if (going > 0) { s.touchL = s.touchL && { ...s.touchL, by: s.touchL.by * (1 - going) }; hands(s, [-.155, .33, .2], [.03, .5, -.86], [1, 0, 0], going, 0, false); }
 }
+// Hands sent to a place, for anyone with arms that can be aimed; `other` poses a creature or a blob instead.
+const send = (s, a, e, right, left, move, turn, other) => {
+  if (!a?.contacts) return other?.();
+  if (right) reach(s, 'R', HAND[right], e, move, turn); if (left) reach(s, 'L', HAND[left], e, move, turn);
+};
+const both = (s, e, pose) => { s.armL = mixv(s.armL, pose, e); s.armR = mixv(s.armR, pose, e); };
 export const GESTURES = {
   // Stage combat and big physical beats. The sword (or whatever is held) is in the right hand.
   lunge: { dur: .8, attack: .1, pose: (s, u, e) => { const k = sin(clamp(u / .75) * PI) * e; s.armR = mixv(s.armR, [1.6, .05, 0], e); s.lean += .38 * k; s.crouch += .14 * k; s.legL += .7 * k; s.kneeL += .5 * k; s.legR -= .45 * k; s.twist -= .25 * k; } },
@@ -1539,20 +1550,23 @@ export const GESTURES = {
     const k = smooth(clamp(u / .75)) * (1 - smooth(clamp((u - 1.5) / .7))) * e;
     s.sip = (s.sip || 0) + k; s.head[1] -= .2 * k; s.head[0] *= 1 - k;
     if (!['pint', 'mug', 'beaker'].includes(actor?.spec.hold)) s.armR = mixv(s.armR, [2.2, -.3, 0], k); } },
-  kick: { dur: .7, attack: .05, pose: (s, u, e) => { const k = sin(clamp(u / .6) * PI) * e; s.legR -= 1.3 * k; s.lean -= .22 * k; s.armL = mixv(s.armL, [.4, .9, 0], k); s.armR = mixv(s.armR, [.4, .9, 0], k); } },
+  kick: { dur: .7, attack: .05, pose: (s, u, e) => { const k = sin(clamp(u / .6) * PI) * e; s.legR -= 1.3 * k; s.lean -= .22 * k; s.armL = mixv(s.armL, [.5, .45, 0], k); s.armR = mixv(s.armR, [-.3, .4, 0], k); } },
   kneel: { dur: 2.4, attack: .35, pose: (s, u, e) => { s.crouch += .38 * e; s.legL += 1.5 * e; s.kneeL += 1.6 * e; s.legR -= .1 * e; s.kneeR += 1.5 * e; s.head[1] -= .1 * e; } },
-  stagger: { dur: 1.2, attack: .05, pose: (s, u, e) => { s.lean -= (.25 + .12 * osc(u, 2.2)) * e; s.sway += .2 * e * osc(u, 1.6); s.armL = mixv(s.armL, [.6, .6, 0], e); s.armR = mixv(s.armR, [.6, .6, 0], e); s.head[1] -= .15 * e; } },
+  stagger: { dur: 1.2, attack: .05, pose: (s, u, e, g, a) => { s.lean -= (.25 + .12 * osc(u, 2.2)) * e; s.sway += .14 * e * osc(u, 1.6); s.head[1] -= .15 * e; send(s, a, e, 'guard', 'guard', [-.08, -.04 + .03 * osc(u, 1.6), .04], undefined, () => both(s, e, [.6, .6, 0])); } },
   sceptical: { dur: 1.4, pose: (s, u, e) => { s.doubt = e; s.head[2] += .12 * e; s.head[1] += .075 * e; } },
   startled: { dur: .85, attack: .07, pose: (s, u, e) => { s.surprise = e; s.mouth = max(s.mouth, .65 * e); s.head[1] -= .1 * e; } },
-  wave: { dur: 1.6, bend: [.14, .95], pose: (s, u, e) => { s.armR = mixv(s.armR, [.25, 2.55 + .3 * osc(u, 2.2), 0], e); s.head[2] += .08 * e; } },
-  point: { dur: 1.6, pose: (s, u, e) => { s.armR = mixv(s.armR, [1.5, .12, 0], e); } },
-  shrug: { dur: 1, bend: [1.62, 1.62], attack: .15, pose: (s, u, e) => { s.armL = mixv(s.armL, [.95, .8, 0], e); s.armR = mixv(s.armR, [.95, .8, 0], e); s.head[2] += .16 * e; s.bob += .025 * e; } },
+  // A small hello: elbow by the ribs, hand up beside the face, and the hand does the waving from the wrist.
+  wave: { dur: 1.7, attack: .32, pose: (s, u, e, g, a) => { const k = osc(max(0, u - .22), 2) * smooth((u - .2) / .2); s.head[2] += .06 * e; s.head[1] += .02 * e;
+    send(s, a, e, 'wave', null, [.028 * k, 0, 0], [.36 * osc(max(0, u - .27), 2) * smooth((u - .2) / .2), 0, 0], () => { s.armR = mixv(s.armR, [.25, 2.2 + .3 * k, 0], e); }); } },
+  point: { dur: 1.6, attack: .3, pose: (s, u, e, g, a) => { const jab = sin(PI * clamp((u - .2) / .3)); s.twist += .08 * e; send(s, a, e, 'point', null, [0, .015 * jab, .03 * jab], undefined, () => { s.armR = mixv(s.armR, [1.5, .12, 0], e); }); } },
+  shrug: { dur: 1.1, attack: .22, pose: (s, u, e, g, a) => { s.head[2] += .12 * e; s.head[1] += .03 * e; s.bob += .012 * e; send(s, a, e, 'open', 'open', [-.03, .05, -.02], undefined, () => both(s, e, [.95, .8, 0])); } },
   nod: { dur: 1.2, pose: (s, u, e) => { s.head[1] += .17 * e * (1 - cos(u * 1.7 * 2 * PI)) / 2; } },
   'shake-head': { dur: 1.1, pose: (s, u, e) => { s.head[0] += .32 * e * osc(u, 2.3); } },
   slump: { dur: 2, attack: .5, pose: (s, u, e) => { s.lean += .16 * e; s.head[1] += .3 * e; s.armL = mixv(s.armL, [-.05, .02, 0], e); s.armR = mixv(s.armR, [-.05, .02, 0], e); s.crouch += .04 * e; } },
-  cheer: { dur: 1.6, pose: (s, u, e, g, actor) => { s.armL = mixv(s.armL, [.25, 2.6, 0], e); s.armR = mixv(s.armR, [.25, 2.6, 0], e); s.head[1] -= .2 * e;
+  cheer: { dur: 1.6, attack: .26, pose: (s, u, e, g, actor) => { const k = max(0, osc(u, 1.4)) * e, dip = max(0, -osc(u, 1.4)) * e; s.head[1] -= .12 * e;
+    send(s, actor, e, 'up', 'up', [0, .05 * k - .06 * dip, .02 * dip], undefined, () => both(s, e, [.25, 2.6, 0]));
     // Up on the toes and down again, with a little spring in the knees.
-    if (actor.contacts && s.feet !== null) { const k = max(0, osc(u, 1.4)) * e, dip = max(0, -osc(u, 1.4)) * e; s.crouch += .05 * dip; s.bob += .05 * k; s.feet = [0, 1].map(i => [s.feet?.[i]?.[0] ?? 0, BALL * sin(.42 * k) + ANKLE * (cos(.42 * k) - 1), .42 * k]); s.armL[0] += .12 * k; s.armR[0] += .2 * dip; } else s.bob += .18 * e * abs(osc(u, 1.4)); } },
+    if (actor.contacts && s.feet !== null) { s.crouch += .04 * dip; s.bob += .04 * k; s.feet = [0, 1].map(i => [s.feet?.[i]?.[0] ?? 0, BALL * sin(.34 * k) + ANKLE * (cos(.34 * k) - 1), .34 * k]); } else s.bob += .18 * e * abs(osc(u, 1.4)); } },
   facepalm: { dur: 1.8, attack: .4, pose: (s, u, e) => { touch(s, 'R', 'brow', e); s.head[1] += .38 * e; s.lean += .08 * e; } },
   // Typing at desk height: fingers on the keys (about .8 m), not hovering. Standing typists lean over the desk to reach it.
   type: { dur: 2, bend: [.55, .55], pose: (s, u, e) => { s.armL = mixv(s.armL, [.62 + .05 * osc(u, 5), -.24, 0], e); s.armR = mixv(s.armR, [.62 + .05 * osc(u + .1, 5.3), -.24, 0], e); s.lean += .32 * e; s.head[1] += .22 * e; } },
@@ -1560,19 +1574,21 @@ export const GESTURES = {
   think: { dur: 2, attack: .4, bend: [1.3, 0], pose: (s, u, e) => { touch(s, 'R', 'chin', e); s.armL = mixv(s.armL, [.9, -.6, 0], e); s.head[2] += .1 * e; s.head[1] += .03 * e; } },
   clap: { dur: 1.5, attack: .3, pose: (s, u, e) => { const apart = .1 * abs(sin(u * 1.9 * 2 * PI)) ** .8; touch(s, 'R', 'clap', e, apart); touch(s, 'L', 'clap', e, apart); } },
   bow: { dur: 1.6, attack: .4, pose: (s, u, e) => { s.lean += .85 * e; s.head[1] += .2 * e; } },
-  tremble: { dur: 1.5, attack: .05, pose: (s, u, e) => { s.jitter[0] += .018 * e * osc(u, 13); s.jitter[2] += .012 * e * osc(u, 11); s.armL = mixv(s.armL, [.4, .3, 0], e); s.armR = mixv(s.armR, [.4, .3, 0], e); } },
+  tremble: { dur: 1.5, attack: .05, pose: (s, u, e, g, a) => { s.jitter[0] += .012 * e * osc(u, 13); s.jitter[2] += .008 * e * osc(u, 11); send(s, a, e, 'fist', 'fist', [.05, -.06, -.06], undefined, () => both(s, e, [.4, .3, 0])); } },
   // People load, spring, hang and land; a creature or a thing squashes and stretches. `height` is in metres.
   jump: { dur: 1.35, attack: .02, pose: (s, u, e, g, actor) => {
     const span = g.end - g.at, n = max(1, Math.round(span / 1.35)), v = n > 1 ? u % (span / n) : u;
     if (actor.contacts) { if (v < 1.5) leap(s, v, g.height ?? .34, hash(actor.id, 41) < .5 ? 1 : 0); return; }
     const w = v - .1, h = max(0, sin(clamp(w / .6) * PI)); s.pos = add(s.pos, [0, .55 * h, 0]); s.squash *= v < .1 ? 1 - v * 1.6 : w > .55 && w < .7 ? .85 : 1 + .1 * h; s.armL = [.2, 1.2 * h + .1, 0]; s.armR = [.2, 1.2 * h + .1, 0]; } },
-  panic: { dur: 2, attack: .08, pose: (s, u, e) => { s.armL = mixv(s.armL, [.5 + .5 * osc(u, 3.1), 2.2 + .4 * osc(u, 4.3), 0], e); s.armR = mixv(s.armR, [.5 - .5 * osc(u, 3.3), 2.2 + .4 * osc(u + .2, 4.1), 0], e); s.head[0] += .3 * e * osc(u, 1.7); s.bob += .03 * e * abs(osc(u, 4)); } },
-  dance: { dur: 3, pose: (s, u, e) => { s.sway += .12 * e * osc(u, 1); s.bob += .05 * e * abs(osc(u, 2)); s.armL = mixv(s.armL, [.6 + .6 * osc(u, 1), 1.2, 0], e); s.armR = mixv(s.armR, [.6 - .6 * osc(u, 1), 1.2, 0], e); s.head[2] += .1 * e * osc(u, 1); } },
+  // Both hands to the head, and looking everywhere at once.
+  panic: { dur: 2, attack: .22, pose: (s, u, e, g, a) => { s.head[0] += .3 * e * osc(u, .9); s.head[1] += .06 * e; s.twist += .1 * e * osc(u, .9); s.surprise = max(s.surprise, .7 * e); s.bob += .012 * e * abs(osc(u, 2.4)); send(s, a, e, 'head', 'head', [0, .008 * osc(u, 3), 0], undefined, () => both(s, e, [.5 + .5 * osc(u, 3.1), 2.2 + .4 * osc(u, 4.3), 0])); } },
+  dance: { dur: 3, pose: (s, u, e, g, a) => { const k = osc(u, 1); s.sway += .09 * e * k; s.twist += .14 * e * osc(u + .12, 1); s.bob += .03 * e * abs(osc(u, 1)); s.crouch += .03 * e; s.head[2] += .08 * e * k; if (!a?.contacts) { s.armL = mixv(s.armL, [.6 + .6 * k, 1.2, 0], e); s.armR = mixv(s.armR, [.6 - .6 * k, 1.2, 0], e); return; } reach(s, 'R', HAND.fist, e, [-.02, -.12 - .06 * k, .02 + .06 * k]); reach(s, 'L', HAND.fist, e, [-.02, -.12 + .06 * k, .02 - .06 * k]); } },
   sleep: { dur: 3, pose: (s, u, e, g, actor) => { s.head[1] += (actor.critter || actor.duck ? .23 : .5) * e; s.head[2] += .2 * e; s.blink = max(s.blink, e); s.bob += .01 * e * osc(u, .3); } },
   // Both hands out, index fingers cocked; each shot kicks the hands up and the head tips with it.
   'finger-guns': { dur: 1.8, attack: .12, pose: (s, u, e) => { const kick = .22 * max(0, 1 - ((u * 2.2) % 1) * 4); s.gun = max(s.gun || 0, e); s.armR = mixv(s.armR, [1.45 + kick, -.12, 0], e); s.armL = mixv(s.armL, [1.4 + kick * .8, -.16, 0], e); s.head[2] -= .14 * e; s.lean -= .05 * e; } },
   brush: { dur: 3, attack: .35, pose: (s, u, e) => { touch(s, 'R', 'mouth', e, .02 * osc(u, 4.5)); s.mouth = max(s.mouth, .25 * e); s.head[1] -= .06 * e; } },
-  pump: { dur: 3, pose: (s, u, e) => { s.armR = mixv(s.armR, [1.05, .25, 0], e); s.head[0] += .4 * e; s.head[1] += .1 * e; } },
+  // One fist, pulled down hard.
+  pump: { dur: 1.5, attack: .22, pose: (s, u, e, g, a) => { const k = smooth((u - .24) / .16) - .5 * smooth((u - .55) / .4); s.head[1] += .1 * e * k; s.crouch += .03 * e * k; s.lean += .05 * e * k; send(s, a, e, 'fist', null, [0, .1 - .16 * k, .04 - .06 * k], undefined, () => { s.armR = mixv(s.armR, [1.05, .25, 0], e); }); } },
   salute: { dur: 1.4, attack: .3, pose: (s, u, e) => { touch(s, 'R', 'temple', e); } },
   'scratch-head': { dur: 1.6, attack: .35, pose: (s, u, e) => { touch(s, 'R', 'crown', e, .014 * osc(u, 4)); s.head[2] += .14 * e; } },
   sigh: { dur: 1.4, pose: (s, u, e) => { const k = e * sin(clamp(u / 1.2) * PI); s.bob -= .03 * k; s.head[1] += .18 * k; s.armL = mixv(s.armL, [0, .02, 0], k); s.armR = mixv(s.armR, [0, .02, 0], k); } },
@@ -1597,9 +1613,9 @@ export const GESTURES = {
   // Lying where they landed: arms and legs splayed, one knee up.
   sprawl: { dur: 3, attack: .25, pose: (s, u, e) => { s.armL = mixv(s.armL, [.2, 1.5, 0], e); s.armR = mixv(s.armR, [-.1, 1.2, 0], e); s.legL -= .3 * e; s.legR += .5 * e; s.kneeR += .9 * e; s.head[2] += .3 * e; s.blink = max(s.blink, .7 * e); } },
   'lean-in': { dur: 1.8, attack: .5, pose: (s, u, e) => { s.lean += .13 * e; s.head[1] -= .08 * e; } },
-  recoil: { dur: 1.1, attack: .14, pose: (s, u, e, g, a) => { const held = a?.spec?.hold && a.spec.hold !== 'none'; s.lean -= .15 * e; s.head[1] -= .1 * e; s.armL = mixv(s.armL, [.5, .3, 0], e * .7); if (!held) s.armR = mixv(s.armR, [.5, .3, 0], e * .7); } },
+  recoil: { dur: 1.1, attack: .14, pose: (s, u, e, g, a) => { const held = a?.spec?.hold && a.spec.hold !== 'none'; s.lean -= .12 * e; s.head[1] -= .06 * e; send(s, a, e * .8, held ? null : 'guard', 'guard', [0, -.03, -.04], undefined, () => both(s, e * .7, [.5, .3, 0])); } },
   peek: { dur: 1.5, pose: (s, u, e) => { s.sway += .35 * e; s.head[2] -= .2 * e; } },
-  talk: { dur: 2, bend: [.14, 1.35], pose: (s, u, e, g, actor) => { if (actor.speech.some(x => x.strokes.length)) return; if (!actor.speech.length) s.mouth = max(s.mouth, e * (.3 + .7 * abs(osc(u, 3.8)))); s.armR = mixv(s.armR, [1.3 + .2 * osc(u, .9), .4, 0], e * .85); } },
+  talk: { dur: 2, pose: (s, u, e, g, actor) => { if (actor.speech.some(x => x.strokes.length)) return; if (!actor.speech.length) s.mouth = max(s.mouth, e * (.3 + .7 * abs(osc(u, 3.8)))); const k = osc(u, .9); send(s, actor, e * .9, 'offer', null, [.02 * k, -.02 + .025 * osc(u, 1.3), 0], [0, .12 * osc(u + .1, 1.3), 0], () => { s.armR = mixv(s.armR, [1.3 + .2 * k, .4, 0], e * .85); }); } },
   wobble: { dur: 1, attack: .02, pose: (s, u, e) => { s.roll += .25 * exp(-3 * u) * sin(u * 18) * e; } },
   squash: { dur: .6, attack: .02, pose: (s, u, e) => { s.squash *= 1 - .35 * exp(-6 * u) * cos(u * 20) * e; } },
   bounce: { dur: 2, attack: .02, pose: (s, u, e, g, actor) => { if (actor.contacts) { const n = max(1, Math.round((g.end - g.at) / .62)); if (u < g.end - g.at) leap(s, u % ((g.end - g.at) / n), .1, 0, .55); return; } const h = abs(sin(u * 2 * PI * 1.3)); s.pos = add(s.pos, [0, .4 * h * e, 0]); s.squash *= h < .15 ? .8 : 1.05; } },

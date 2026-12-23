@@ -108,7 +108,9 @@ test('a planted foot keeps its mark while the body passes over it, and a gait ca
     // It pivots on the heel as it lands and on the ball as it leaves.
     const slip = Math.min(...sole(-.055), ...sole(.125));
     if (slip < .004) planted++;
-    assert.ok(Math.min(a.ankleL[13], a.ankleR[13]) < .1);
+    // A heel may be up, but the heel or the ball of one foot is on the floor.
+    const low = ['ankleL', 'ankleR'].flatMap(n => [-.055, .125].map(z => a[n][13] - .075 * a[n][5] + z * a[n][9]));
+    assert.ok(Math.min(...low) < .008, `both feet off the floor by ${Math.min(...low)}`);
   }
   assert.ok(planted > times.length * .8, `${planted} of ${times.length}`);
   for (const kind of ['person', 'critter']) {
@@ -391,10 +393,10 @@ test('hands answer the words, one stroke at a time, and rest between lines', () 
   assert.equal(strokes.at(-1).kind, 'open');
   strokes.slice(1).forEach((s, i) => { assert.ok(s.at - strokes[i].at >= 1.05); assert.ok(strokes[i].until <= s.from + 1e-9); });
   const pose = t => { const s = { armR: [0, .1, 0], armL: [0, .1, 0], elbowR: .3, elbowL: .3, head: [0, 0, 0], twist: 0 }; talkingHands(s, strokes, t, { right: false, left: true }, 1); return s; };
-  assert.deepEqual(pose(0).armL, [0, .1, 0]);
-  assert.deepEqual(pose(6).armL, [0, .1, 0]);
-  assert.deepEqual(pose(strokes[0].at).armR, [0, .1, 0], 'a hand that holds something keeps still');
-  assert.ok(pose(strokes[0].at + .1).armL[0] > .3);
+  assert.equal(pose(0).reachL, undefined);
+  assert.equal(pose(6).reachL, undefined);
+  assert.equal(pose(strokes[0].at).reachR, undefined, 'a hand that holds something keeps still');
+  assert.ok(pose(strokes[0].at + .1).reachL[0].by > .5);
 });
 
 test('weight moves from hip to hip while both feet stay on their marks', () => {

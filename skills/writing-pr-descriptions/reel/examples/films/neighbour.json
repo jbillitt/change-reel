@@ -174,7 +174,8 @@
             {
               "at": {
                 "line": 5,
-                "word": "sugars"
+                "end": true,
+                "offset": 0.25
               },
               "who": "nbr",
               "do": "sit"

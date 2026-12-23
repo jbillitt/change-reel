@@ -24,7 +24,12 @@
     "ending": "button",
     "lift": true
   },
-  "story": {"want": "Barry wants drama.", "obstacle": "Nova has read the notes.", "turn": "The goal is real; the silence after it is the point.", "button": "The old play still works."},
+  "story": {
+    "want": "Barry wants drama.",
+    "obstacle": "Nova has read the notes.",
+    "turn": "The goal is real; the silence after it is the point.",
+    "button": "The old play still works."
+  },
   "scenes": [
     {
       "type": "frame",
@@ -442,8 +447,8 @@
               "who": "saga",
               "do": "run",
               "to": [
-                1,
-                -27
+                6,
+                -26
               ]
             },
             {
@@ -651,8 +656,13 @@
               },
               "on": "ref",
               "size": "full",
-              "lens": 40,
-              "move": "push"
+              "lens": 42,
+              "move": "push",
+              "from": [
+                -4.6,
+                1.6,
+                -7.6
+              ]
             },
             {
               "at": {
@@ -726,8 +736,13 @@
               },
               "on": "saga",
               "size": "full",
-              "lens": 40,
-              "move": "track"
+              "lens": 45,
+              "move": "pan",
+              "from": [
+                10.5,
+                1.7,
+                -20
+              ]
             },
             {
               "at": {

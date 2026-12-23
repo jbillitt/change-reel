@@ -23,7 +23,12 @@
   "colour": "tremolo",
   "ending": "stinger"
  },
- "story": {"want": "The farmer wants to keep his resizes.", "obstacle": "The aliens have the flag on their side.", "turn": "They do not want his crops.", "button": "He is a little hurt about it."},
+ "story": {
+  "want": "The farmer wants to keep his resizes.",
+  "obstacle": "The aliens have the flag on their side.",
+  "turn": "They do not want his crops.",
+  "button": "He is a little hurt about it."
+ },
  "scenes": [
   {
    "type": "frame",
@@ -504,7 +509,8 @@
        "at": {
         "line": 7
        },
-       "on": "saga", "side": -70,
+       "on": "saga",
+       "side": -70,
        "size": "full",
        "lens": 40,
        "move": "track"
@@ -515,8 +521,13 @@
        },
        "on": "farmer",
        "size": "full",
-       "lens": 35,
-       "move": "track"
+       "lens": 32,
+       "move": "pan",
+       "from": [
+        -7.4,
+        1.5,
+        7.2
+       ]
       },
       {
        "at": {

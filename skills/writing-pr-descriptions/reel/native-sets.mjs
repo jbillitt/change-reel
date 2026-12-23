@@ -69,6 +69,22 @@ const ground = (b, color, material = 'matte', size = 240) => b.part(b.node(null,
 // Standing grass round the playing area: one draw, whatever the count.
 const lawn = (b, { colour, height = .12, spacing = .3, spread = .15 }) => PROPS.swarm(b, b.node(null, M()), { id: 'lawn', figure: 'tuft', colour, members: 16900, cols: 130, spacing, height, spread, variation: .5 });
 
+// The ground floor of a street building: a lit window with something in it, a door, an awning and a sign. `side` is the
+// side of the street it stands on.
+const SHOPS = [['#7a2f2a', '#ffd9a0'], ['#2f4f45', '#ffe6bd'], ['#2e3f5c', '#ffcf90'], ['#5c4a2c', '#fff0d0'], ['#4a2f4a', '#ffd0b0']];
+function shopfront(b, [x, z], side, length, pick) {
+  const n = b.node(null, M([x, 0, z], [0, -side * PI / 2, 0])), [paint, light] = SHOPS[pick % SHOPS.length], shut = pick % 4 === 3, w = length / 2;
+  b.part(n, 'box', 'stone', '#3c3936', [0, 1.6, .03], [length, 3.2, .1]);
+  for (const [at, wide] of [[-w * .42, w * .95], [w * .72, w * .4]]) {
+    b.part(n, 'box', 'lacquer', paint, [at, 1.5, .09], [wide + .16, 2.2, .06]);
+    b.part(n, 'box', 'matte', shut ? '#20242a' : light, [at, 1.55, .125], [wide, 1.9, .03], undefined, shut ? 0 : .26);
+    if (!shut) for (let i = 0; i < 4; i++) b.part(n, 'box', 'matte', shadeOf(paint, i), [at + (i - 1.5) * wide * .23, .78 + (i % 2) * .1, .15], [wide * .15, .36 + (i % 3) * .16, .03]);
+  }
+  b.part(n, 'box', 'lacquer', paint, [w * .28, 1.18, .1], [.95, 2.36, .08]); b.part(n, 'box', 'matte', shut ? '#20242a' : light, [w * .28, 1.45, .145], [.62, 1.4, .02], undefined, shut ? 0 : .18); b.part(n, 'sphere', 'metal', '#c8a050', [w * .28 + .36, 1.08, .17], [.035, .035, .035]);
+  b.part(n, 'box', 'lacquer', paint, [0, 2.9, .14], [length * .96, .5, .1]); b.part(n, 'box', 'matte', '#f2e6cc', [-w * .2, 2.9, .195], [length * .34, .14, .02], undefined, shut ? 0 : .2);
+  if (pick % 2) for (let i = 0; i < 8; i++) b.part(n, 'box', 'cloth', i % 2 ? '#e8e0d0' : paint, [-w * .42 + (i - 3.5) * w * .13, 2.5, .62], [w * .13, .03, 1.05], [.38, 0, 0]);
+}
+const shadeOf = (c, i) => ['#c8a878', c, '#8a9a8a', '#d8c8b0'][i];
 export const SETS = {
   stage(b, o) {
     ground(b, o.floor || '#121418', 'lacquer', 160);
@@ -134,8 +150,27 @@ export const SETS = {
       place(b, 'house', [-7, -9], { width: 4, colour: '#a87a52', roof: '#6a4a32' });
       place(b, 'house', [7, -9], { width: 4, colour: '#b88a5a', roof: '#5a3a2a' });
       place(b, 'barrel', [-4.4, -7.2]); place(b, 'barrel', [4.6, -7.4]);
+      // The rest of the town: a street of plank fronts taller than the sheds behind them, boardwalks, a water tower.
+      const n = b.node(null, M());
+      for (const [x, z, w, h, c, trim] of [[-13.2, -11, 5.4, 4.6, '#9a6a44', '#d8c8a0'], [0, -19, 7.4, 5.6, '#8a4a3a', '#e8d8b0'], [13.4, -11.5, 5.8, 4.9, '#7a7a62', '#d8d0b8']]) {
+        b.part(n, 'box', 'wood', c, [x, h / 2, z], [w, h, .3]); b.part(n, 'box', 'wood', c, [x, h * .36, z - 2.2], [w - .4, h * .72, 4]); b.part(n, 'box', 'wood', trim, [x, h - .1, z + .1], [w + .3, .22, .4]);
+        b.part(n, 'box', 'wood', trim, [x, h - 1, z + .18], [w * .62, .7, .08]); b.part(n, 'box', 'matte', '#3a2a1e', [x, h - 1, z + .23], [w * .5, .2, .02]);
+        for (const q of [-1, 1]) { b.part(n, 'box', 'lacquer', '#2a2420', [x + q * w * .3, 1.7, z + .17], [w * .2, 1.1, .04]); b.part(n, 'box', 'wood', trim, [x + q * w * .3, 1.12, z + .2], [w * .24, .08, .12]); b.part(n, 'cylinder', 'wood', '#6a4a30', [x + q * (w / 2 - .15), 1.35, z + 1.7], [.07, 2.7, .07]); }
+        b.part(n, 'box', 'matte', '#1c1612', [x, 1.1, z + .17], [1.1, 2.2, .04]); for (const q of [-1, 1]) b.part(n, 'box', 'wood', trim, [x + q * .27, 1.25, z + .22], [.5, .9, .05], [0, q * .3, 0]);
+        b.part(n, 'box', 'wood', '#6a4a30', [x, 2.75, z + .95], [w, .1, 1.8], [.1, 0, 0]); b.part(n, 'box', 'wood', '#7a5a3a', [x, .1, z + .95], [w, .2, 1.8]);
+      }
+      for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) b.part(n, 'cylinder', 'wood', '#5a4028', [9.6 + x * .9, 2.2, -15 + z * .9], [.1, 4.4, .1]);
+      b.part(n, 'cylinder', 'wood', '#7a5434', [9.6, 5.3, -15], [1.35, 1.9, 1.35]); b.part(n, 'lathe', 'wood', '#5a3a26', [9.6, 6.25, -15], undefined, undefined, 0, [[1.5, 0], [.05, .9]]);
+      // Across the way: a corral with a horse trough, a wagon at rest, and the hills going on behind.
+      for (let i = 0; i < 9; i++) { b.part(n, 'cylinder', 'wood', '#6a4a30', [-8 + i * 2, .65, 26], [.07, 1.3, .07]); if (i < 8) for (const y of [.5, 1.05]) b.part(n, 'box', 'wood', '#7a5a3a', [-7 + i * 2, y, 26], [2, .1, .05], [0, 0, (i % 2 ? 1 : -1) * .015]); }
+      b.part(n, 'box', 'wood', '#6a4a30', [-4, .35, 24.9], [2.2, .5, .7]); b.part(n, 'box', 'wet', '#4a6a70', [-4, .58, 24.9], [2, .05, .5]);
+      b.part(n, 'box', 'wood', '#8a5a34', [10, 1.05, 23], [3.4, .5, 1.5]); b.part(n, 'cylinder', 'cloth', '#e8dcc0', [10, 1.5, 23], [.95, 3.2, .8], [0, 0, PI / 2]);
+      for (const x of [-1.1, 1.1]) for (const z of [-.85, .85]) { b.part(n, 'torus', 'wood', '#5a3a24', [10 + x, .55, 23 + z], [.55, .9, .55], [PI / 2, 0, 0]); for (let k = 0; k < 4; k++) b.part(n, 'box', 'wood', '#6a4a30', [10 + x, .55, 23 + z], [.05, 1.05, .04], [0, 0, k * PI / 4]); }
+      for (let i = 0; i < 5; i++) place(b, 'mesa', [-64 + i * 31 + r() * 9, 74 + r() * 24], { radius: 7 + r() * 6, height: 6 + r() * 7, colour: ['#b8643a', '#a85a36', '#c47848'][i % 3] });
+      for (const x of [-10.4, 10.2]) { for (const q of [-1, 1]) b.part(n, 'cylinder', 'wood', '#5a4028', [x + q, .5, -6.6], [.06, 1, .06]); b.part(n, 'cylinder', 'wood', '#5a4028', [x, .92, -6.6], [.05, 2.3, .05], [0, 0, PI / 2]); }
     }
-    return { mood: 'noon', extent: 18 };
+    return { mood: 'noon', extent: 18, extras: o.town === false ? [] : [{ id: 'folk1', kind: 'cowboy', at: [-10.8, -8], face: 60, with: 'folk2' }, { id: 'folk2', at: [-9.6, -7.6], face: -110, costume: 'dress', with: 'folk1' }, { id: 'folk3', kind: 'cowboy', at: [1.9, -16.9], face: 0, busy: ['think', 'nod'] },
+      { id: 'folk4', at: [-1.9, -17], face: 20, busy: ['nod', 'think'] }, { id: 'folk5', kind: 'cowboy', at: [11.4, -8.6], face: -60, busy: ['think', 'sweep'] }, { id: 'folk6', at: [4.5, -13.5], face: -90, route: [[-6, -13.2]] }] };
   },
   savanna(b, o) {
     ground(b, '#a08a4c', 'grass'); lawn(b, { colour: '#b39a55', height: .26, spacing: .42, spread: .22 });
@@ -242,14 +277,16 @@ export const SETS = {
     const r = rand(17);
     for (let i = -4; i <= 4; i++) for (let j = -5; j <= 1; j++) {
       if (Math.abs(i) < 1 && j > -2) continue;
-      place(b, 'building', [i * 9, j * 9 - 4], { id: `c${i}${j}`, width: 6 + r() * 1.5, depth: 6, height: 6 + r() * 22, colour: ['#5a5e66', '#6a625a', '#4a5058', '#7a7066'][(i + j + 9) % 4], lit: .5 });
+      const w = 6 + r() * 1.5;
+      if (Math.abs(i) === 1) shopfront(b, [i * (9 - w / 2), j * 9 - 4], i, 5.6, (j + 9) * 2 + (i > 0));
+      place(b, 'building', [i * 9, j * 9 - 4], { id: `c${i}${j}`, width: w, depth: 6, height: 6 + r() * 22, colour: ['#5a5e66', '#6a625a', '#4a5058', '#7a7066'][(i + j + 9) % 4], lit: .5 });
     }
     // The street: kerbs, a worn centre line, a crossing, lights, and cars left where they stopped.
     const n = b.node(null, M());
     for (const s of [-1, 1]) { b.part(n, 'box', 'concrete', '#6a6a6c', [s * 4.6, .06, 10], [2, .12, 70]); b.part(n, 'box', 'stone', '#8a8a8a', [s * 3.55, .065, 10], [.14, .13, 70]); }
     for (let z = -12; z < 44; z += 3) b.part(n, 'box', 'matte', '#d8d4c4', [0, .004, z], [.12, .006, 1.6]);
     for (let i = 0; i < 7; i++) b.part(n, 'box', 'matte', '#e4e0d4', [-3 + i, .005, 7.4], [.5, .008, 2.2]);
-    for (const [i, j] of [[-1, 2], [1, 2], [-1, 3], [1, 3], [-1, 4], [1, 4], [-2, 3], [2, 3]]) place(b, 'building', [i * 9, j * 9 - 4], { id: `d${i}${j}`, width: 6.4, depth: 7, height: 9 + r() * 14, colour: ['#5a5e66', '#6a625a', '#4a5058'][(i + j + 9) % 3], lit: .5 });
+    for (const [i, j] of [[-1, 2], [1, 2], [-1, 3], [1, 3], [-1, 4], [1, 4], [-2, 3], [2, 3]]) { if (Math.abs(i) === 1) shopfront(b, [i * 5.8, j * 9 - 4], i, 6.4, j * 2 + (i > 0) + 3); place(b, 'building', [i * 9, j * 9 - 4], { id: `d${i}${j}`, width: 6.4, depth: 7, height: 9 + r() * 14, colour: ['#5a5e66', '#6a625a', '#4a5058'][(i + j + 9) % 3], lit: .5 }); }
     for (const [x, z, f, c] of [[-2.5, 12.5, 0, '#8a2f2a'], [2.5, 16, 180, '#d8d4ca'], [-2.5, 19, 0, '#2f4a6a'], [2.5, 24, 180, '#3a3e44']]) place(b, 'car', [x, z], { face: f, colour: c });
     for (const x of [-3.9, 3.9]) { b.part(n, 'cylinder', 'metal', '#2a2c30', [x, 1.7, 6], [.05, 3.4, .05]); b.part(n, 'box', 'lacquer', '#1c1d20', [x, 3.2, 6.1], [.28, .8, .22]); ['#ff4a3a', '#ffb23a', '#3aff8a'].forEach((c, i) => b.part(n, 'sphere', 'matte', c, [x, 3.45 - i * .24, 6.22], [.08, .08, .04], undefined, t => (Math.floor(t / 2.5) % 3 === i ? 2.6 : .15))); }
     for (const x of [-4.9, 4.9]) place(b, 'bin', [x, 9.4]);
@@ -681,7 +718,11 @@ export const SETS = {
     place(b, 'tee', [0, .012, 6]);  // films bring their own ball, sat on this tee at y .068
     for (const x of [-7.6, 7.6]) { for (let z = 10; z > -40; z -= 4) b.part(n, 'cylinder', 'enamel', '#f4f0e8', [x, .4, z], [.025, .8, .025]); b.part(n, 'box', 'cloth', '#f4f0e8', [x, .72, -15], [.02, .02, 50]); }
     place(b, 'house', [0, -52], { width: 12, colour: '#f0ece2', roof: '#3a5a3a' });
-    return { mood: o.mood || 'noon', extent: 16, marks: { tee: [0, 6], green: [0, -28], gallery: [-9, 0] }, obstacles: [[9, 3, .8, 1.4]] };
+    // Behind the tee: the clubhouse terrace, a hedge and the wood, so no way of looking finds an empty horizon.
+    for (let i = 0; i < 22; i++) place(b, 'tree', [-30 + i * 2.9 + r() * 1.6, 25 + r() * 10], { style: r() > .45 ? 'round' : 'pine', scale: 1 + r() * .7 });
+    for (let i = 0; i < 13; i++) b.part(n, 'sphere', 'grass', ['#2f4a26', '#37542b'][i % 2], [-15 + i * 2.5, .55, 20.5 + r() * .5], [1.6, 1, 1]);
+    place(b, 'house', [11, 21], { width: 8, face: 200, colour: '#efe9dc', roof: '#4a3a32' });
+    return { mood: o.mood || 'noon', extent: 16, extras: [{ id: 'marshal', at: [-6.9, 11.4], face: 130, hold: 'sign', busy: ['nod'] }, { id: 'scorer', at: [5.8, 12.6], face: -150, hold: 'clipboard', busy: ['nod', 'think'] }, { id: 'member1', at: [-3.6, 15.4], face: 160, with: 'member2' }, { id: 'member2', at: [-2.5, 15.8], face: -150, hold: 'mug', with: 'member1' }, { id: 'member3', at: [2.2, 16], face: 180, busy: ['clap', 'think'] }], marks: { tee: [0, 6], green: [0, -28], gallery: [-9, 0] }, obstacles: [[9, 3, .8, 1.4]] };
   },
   // A long straight highway through empty country: lanes, a guardrail, a sign that is no help.
   highway(b, o) {
@@ -761,7 +802,15 @@ export const SETS = {
     for (const s of [-1, 1]) { line(0, s * 22, 40, .12); line(-20, s * 26, .12, 8); line(20, s * 26, .12, 8); place(b, 'goal', [0, s * 30], { face: s > 0 ? 180 : 0 }); }
     place(b, 'commentary-box', [-40, 4], { face: 90 });
     for (const [x, z] of [[-44, -36], [44, -36], [-44, 36], [44, 36]]) place(b, 'floodlight', [x, z], { face: x > 0 ? -90 : 90 });
-    return { mood: o.mood || 'night', extent: 30, marks: { box: [-40, 4], centre: [0, 0], goal: [0, -28], spot: [0, -19] } };
+    // Hoardings all round, and the two stands a film does not bring for itself.
+    for (let i = 0; i < 12; i++) for (const s of [-1, 1]) b.part(n, 'box', 'enamel', ['#e8e4d8', '#2a4a7a', '#c8a03a', '#7a2a2a'][(i + (s > 0)) % 4], [-33 + i * 6, .45, s * 33], [5.8, .9, .08]);
+    for (let i = 0; i < 10; i++) for (const s of [-1, 1]) if (s > 0 || Math.abs(-27 + i * 6 - 4) > 4) b.part(n, 'box', 'enamel', ['#2a4a7a', '#e8e4d8', '#7a2a2a'][i % 3], [s * 37, .45, -27 + i * 6], [.08, .9, 5.8]);
+    if (o.stands !== false) for (const [id, at, face, members, cols, colour] of [['north', [0, -37], 0, 6000, 240, '#c8282a'], ['west', [-46, 0], 90, 3600, 160, '#8a8f98']]) {
+      place(b, 'terrace', at, { face, members, cols, spacing: .62, colour });
+      place(b, 'swarm', at, { id: `${id}-crowd`, face, figure: 'person', layout: 'stands', members, cols, spacing: .62, variation: id === 'west' ? .9 : .3, bob: .05, ...(id === 'north' && { colour }) });
+    }
+    return { mood: o.mood || 'golden', extent: 30, extras: [{ id: 'steward1', kind: 'worker', at: [-22, -31.8], face: 180, busy: ['think', 'nod'] }, { id: 'steward2', kind: 'worker', at: [21, -31.6], face: 180, busy: ['nod', 'think'] }, { id: 'ballkid', at: [-9, -31.4], face: 10, outfit: '#e8c23a', busy: ['clap', 'nod'] },
+      { id: 'sub1', at: [-35.4, -9], face: 90, kit: '#2a5ad8', with: 'sub2' }, { id: 'sub2', at: [-35.5, -10.2], face: 60, kit: '#2a5ad8', with: 'sub1' }, { id: 'coach', at: [-35.2, -5.6], face: 90, outfit: '#22262e', busy: ['point', 'think', 'facepalm'] }], marks: { box: [-40, 4], centre: [0, 0], goal: [0, -28], spot: [0, -19] } };
   },
   // A baking tent on a lawn: white canvas, bunting, two rows of benches with ovens behind, the judges' table at the front.
   tent(b, o) {

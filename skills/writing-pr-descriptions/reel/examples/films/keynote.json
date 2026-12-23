@@ -21,7 +21,12 @@
   "ending": "button",
   "lift": true
  },
- "story": {"want": "The host wants to finish without a slide.", "obstacle": "A latecomer has a question.", "turn": "The answer proves the point.", "button": "Nobody noticed."},
+ "story": {
+  "want": "The host wants to finish without a slide.",
+  "obstacle": "A latecomer has a question.",
+  "turn": "The answer proves the point.",
+  "button": "Nobody noticed."
+ },
  "scenes": [
   {
    "type": "frame",
@@ -59,6 +64,28 @@
        "face": 90,
        "voice": "am_michael",
        "outfit": "#3a6a5a"
+      },
+      {
+       "id": "cameraman",
+       "kind": "person",
+       "at": [
+        -5.6,
+        5.4
+       ],
+       "face": 140,
+       "outfit": "#22252b",
+       "hat": "headset"
+      },
+      {
+       "id": "stagehand",
+       "kind": "person",
+       "at": [
+        6.6,
+        1.4
+       ],
+       "face": -80,
+       "outfit": "#22252b",
+       "hold": "clipboard"
       }
      ],
      "props": [
@@ -149,6 +176,15 @@
        "face": 180,
        "variation": 0.8,
        "bob": 0.02
+      },
+      {
+       "id": "cam",
+       "kind": "camera",
+       "at": [
+        -5.1,
+        4.8
+       ],
+       "face": 140
       }
      ],
      "action": [
@@ -301,6 +337,46 @@
        "who": "audience",
        "do": "cheer",
        "to": 0.35
+      },
+      {
+       "at": {
+        "line": 1
+       },
+       "who": "stagehand",
+       "do": "nod"
+      },
+      {
+       "at": {
+        "line": 4,
+        "word": "removed"
+       },
+       "who": "stagehand",
+       "do": "double-take",
+       "target": "gear-b"
+      },
+      {
+       "at": {
+        "line": 6
+       },
+       "who": "stagehand",
+       "do": "look",
+       "target": "heckler"
+      },
+      {
+       "at": {
+        "line": 6,
+        "word": "late"
+       },
+       "who": "stagehand",
+       "do": "facepalm"
+      },
+      {
+       "at": {
+        "line": 6
+       },
+       "who": "cameraman",
+       "do": "look",
+       "target": "heckler"
       }
      ],
      "shots": [

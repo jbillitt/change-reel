@@ -24,7 +24,12 @@
   "ending": "button",
   "lift": true
  },
- "story": {"want": "The general wants his war.", "obstacle": "The enemy came for three values.", "turn": "There is nothing to fight over.", "button": "Next time, bring fewer men."},
+ "story": {
+  "want": "The general wants his war.",
+  "obstacle": "The enemy came for three values.",
+  "turn": "There is nothing to fight over.",
+  "button": "Next time, bring fewer men."
+ },
  "scenes": [
   {
    "type": "frame",
@@ -314,7 +319,8 @@
       },
       {
        "at": {
-        "line": 8
+        "line": 8,
+        "offset": -0.7
        },
        "who": "bff",
        "do": "turn",
@@ -423,9 +429,9 @@
        },
        "on": "bff",
        "from": [
-        0.6,
-        1.5,
-        5.2
+        -6.6,
+        1.6,
+        4.4
        ],
        "size": "full",
        "lens": 30
@@ -470,9 +476,9 @@
        },
        "on": "bff",
        "from": [
-        -4.2,
-        1.1,
-        6.5
+        -7,
+        1.3,
+        3.8
        ],
        "size": "full",
        "lens": 28

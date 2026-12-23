@@ -13,7 +13,12 @@
  "music": {
   "style": "rocksteady"
  },
- "story": {"want": "The prosecutor wants the flag convicted.", "obstacle": "It reached only one percent of shoppers.", "turn": "It was turned off in seconds.", "button": "Case dismissed; try again on Monday."},
+ "story": {
+  "want": "The prosecutor wants the flag convicted.",
+  "obstacle": "It reached only one percent of shoppers.",
+  "turn": "It was turned off in seconds.",
+  "button": "Case dismissed; try again on Monday."
+ },
  "scenes": [
   {
    "type": "frame",
@@ -332,12 +337,11 @@
        },
        "on": "prosecutor",
        "size": "medium",
-       "lens": 70,
-       "side": 15,
+       "lens": 50,
        "from": [
-        1.8,
-        1.5,
-        0.8
+        1.2,
+        1.55,
+        -2.9
        ]
       },
       {

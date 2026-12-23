@@ -14,7 +14,8 @@ export const STANCES = {
   behind: { armL: [-.42, -.06, 0], elbowL: .5, armR: [-.46, -.06, 0], elbowR: .56 },
   attention: { armL: [0, .05, 0], elbowL: .1, armR: [0, .05, 0], elbowR: .1 }
 };
-const NATURAL = ['easy', 'easy', 'easy', 'clasp', 'hip', 'behind'];
+// Hands on hips is a pose for a reason, so it is only ever asked for.
+const NATURAL = ['easy', 'easy', 'easy', 'clasp', 'behind'];
 const FORMAL = { knight: 'attention', judge: 'clasp', royal: 'clasp', guide: 'clasp', ghost: 'easy' };
 
 export function stanceFor(spec, hash) {
@@ -35,17 +36,35 @@ export function weight(id, t, hash) {
   return lerp(side(n - 1), side(n), smooth((beat - n) / .16));
 }
 
-// Hands for speech: right arm, right elbow, left arm, left elbow, and a nod. Kept below the chin and clear of the lens.
-const HANDS = {
-  offer: [[.78, .3, 0], 1.18, null, null, .03],
-  offerLeft: [null, null, [.74, .32, 0], 1.22, .03],
-  both: [[.74, .36, 0], 1.12, [.7, .34, 0], 1.2, .05],
-  chop: [[.92, .06, 0], 1.02, null, null, .09],
-  self: [[.72, -.34, 0], 1.72, null, null, .04],
-  away: [null, null, [.62, .72, 0], .74, -.03],
-  small: [[.5, .16, 0], 1.05, null, null, .05],
-  open: [[.68, .74, 0], .88, [.64, .7, 0], .94, -.04]
+// Where a hand goes, for the right one: the middle of the palm in the trunk's space (x is out to the left, y up from the
+// hips, shoulders at .49), the way the fingers point, the way the palm faces, and [curl, index, thumb, spread]. Aiming
+// the hand and not the arm keeps the elbow low by the ribs and lets the wrist turn, as people do.
+export const HAND = {
+  offer: { at: [-.17, .25, .36], along: [-.12, .14, 1], face: [.4, .9, -.1], fingers: [.34, .2, .2, .12] },
+  away: { at: [-.26, .24, .33], along: [-.42, .06, .9], face: [.3, .9, 0], fingers: [.3, .2, .15, .15] },
+  hold: { at: [-.15, .25, .36], along: [.12, .16, 1], face: [1, .15, 0], fingers: [.4, .3, .25, .1] },
+  chop: { at: [-.12, .27, .37], along: [.08, .3, 1], face: [1, 0, 0], fingers: [.14, .1, .3, .02] },
+  self: { at: [-.035, .33, .165], along: [.86, .36, .1], face: [.1, 0, -1], fingers: [.22, .18, .2, .12] },
+  small: { at: [-.13, .2, .35], along: [.18, .22, 1], face: [.75, -.6, 0], fingers: [.8, .5, .55, .04] },
+  open: { at: [-.22, .23, .33], along: [-.36, .04, .93], face: [.2, .96, .1], fingers: [.26, .16, .12, .18] },
+  wave: { at: [-.27, .57, .25], along: [-.12, 1, .06], face: [.05, 0, 1], fingers: [.16, .1, .12, .2] },
+  point: { at: [-.12, .45, .59], along: [.04, .03, 1], face: [.75, -.66, 0], fingers: [1.95, .03, .9, 0] },
+  up: { at: [-.24, .97, .1], along: [.05, 1, .1], face: [.6, 0, 1], fingers: [1.95, 1.9, 1.1, 0] },
+  fist: { at: [-.15, .42, .29], along: [.1, .95, .3], face: [.9, 0, -.4], fingers: [1.95, 1.9, 1.1, 0] },
+  guard: { at: [-.15, .34, .3], along: [.05, .85, .4], face: [.1, -.1, 1], fingers: [.24, .16, .15, .2] },
+  // Held together in the small of the back: one palm out, the other laid in it.
+  back: { at: [.015, -.005, -.205], along: [.93, -.34, -.06], face: [.05, .1, -1], fingers: [.45, .4, .35, .04], pole: [1, -.15, -.7] },
+  over: { at: [-.02, .0, -.24], along: [.9, -.42, .05], face: [-.05, -.1, 1], fingers: [.7, .65, .4, .04], pole: [1, -.15, -.7] },
+  head: { head: 1, at: [-.115, .1, .03], along: [.45, .8, -.42], face: [1, -.25, -.1], fingers: [.45, .4, .3, .2] },
 };
+// Sends a hand to a goal from wherever it was by then. Goals stack, so one gesture runs into the next.
+export function reach(s, side, goal, by, move = [0, 0, 0], turn = [0, 0, 0]) {
+  if (!(by > 0)) return;
+  const x = side === 'L' ? -1 : 1, flip = v => [v[0] * x, v[1], v[2]], sum = (p, q) => p.map((v, i) => v + q[i]);
+  (s['reach' + side] ||= []).push({ by, goal: { pole: [.22, -1, -.05], ...goal, at: flip(sum(goal.at, move)), along: flip(sum(goal.along, turn)), face: flip(goal.face) } });
+}
+// Which hands each kind of stroke uses, right then left, and its nod.
+const HANDS = { offer: ['offer', null, .03], offerLeft: [null, 'offer', .03], both: ['hold', 'hold', .05], chop: ['chop', null, .09], self: ['self', null, .04], away: [null, 'away', -.03], small: ['small', null, .05], open: ['open', 'open', -.04] };
 const SELF = /^(i|i'm|i've|i'll|me|my|mine|myself)$/, NO = /^(no|not|never|nothing|nobody|none|don't|doesn't|didn't|can't|won't|isn't|wasn't)$/;
 const ALL = /^(all|every|everyone|everything|everybody|both|whole|we|us|our|together)$/, THIN = /^(a|an|the|of|to|in|on|at|is|it|its|and|or|but|for|as|so|be|by|if|was|are|that|this|with|from|has|had)$/;
 
@@ -80,23 +99,22 @@ export function talkingHands(s, strokes, t, free, amount) {
     if (t < g.from || t > g.until + .5) continue;
     const rise = smooth((t - g.from) / .34), k = rise * (1 - smooth((t - g.until) / .5)) * amount;
     if (k <= 0) continue;
-    const [armR, elbowR, armL, elbowL, nod] = HANDS[g.kind];
-    // A small drop as the word lands, then stillness.
-    const beat = .13 * g.size * sin(PI * clamp((t - g.at + .1) / .26));
-    const lay = (arm, elbow, right) => {
-      if (!arm) return;
+    const [R, L, nod] = HANDS[g.kind];
+    // The hand lifts a little before the word, drops as it lands from the wrist, then stays still.
+    const u = t - g.at, drop = g.size * (sin(PI * clamp((u + .1) / .26)) - .5 * sin(PI * clamp((u + .3) / .24)));
+    const lay = (name, right) => {
+      if (!name) return;
       let hand = right;
-      if (!free[right ? 'right' : 'left']) { if (!free[right ? 'left' : 'right'] || (HANDS[g.kind][0] && HANDS[g.kind][2])) return; hand = !right; }
-      const A = hand ? 'armR' : 'armL', E = hand ? 'elbowR' : 'elbowL', size = lerp(.75, 1, g.size);
-      s[A] = mixv(s[A], [arm[0] * size - beat, arm[1], arm[2]], k);
-      s[E] = lerp(s[E], elbow - beat * .6, k);
+      if (!free[right ? 'right' : 'left']) { if (!free[right ? 'left' : 'right'] || (R && L)) return; hand = !right; }
+      const goal = HAND[name], low = (1 - g.size) * .06 + (right ? 0 : .012);
+      reach(s, hand ? 'R' : 'L', goal, k, [0, name === 'self' ? 0 : -.03 * drop - low, .01 * drop], name === 'self' ? undefined : [0, -.22 * drop, 0]);
     };
-    lay(armR, elbowR, true); lay(armL, elbowL, false);
+    lay(R, true); lay(L, false);
     // The head marks the word a little; the hands do the work.
     s.head[1] += (nod * .4 + .022 * sin(PI * clamp((t - g.at + .06) / .42))) * k;
     if (g.no) s.head[0] += .07 * sin((t - g.at) * 8) * k * clamp(1 - (t - g.at) / .7);
     if (g.kind === 'open') s.head[2] += .09 * k;
-    s.twist += (armR && !armL ? .05 : armL && !armR ? -.05 : 0) * k;
+    s.twist += (R && !L ? .05 : L && !R ? -.05 : 0) * k;
   }
 }
 

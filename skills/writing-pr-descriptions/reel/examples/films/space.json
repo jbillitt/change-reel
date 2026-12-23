@@ -13,7 +13,12 @@
  "music": {
   "style": "techno"
  },
- "story": {"want": "Mission control wants a clean launch.", "obstacle": "Checkout stops after liftoff.", "turn": "The rocket flies backwards, but the database does not.", "button": "Nobody mention this at lunch."},
+ "story": {
+  "want": "Mission control wants a clean launch.",
+  "obstacle": "Checkout stops after liftoff.",
+  "turn": "The rocket flies backwards, but the database does not.",
+  "button": "Nobody mention this at lunch."
+ },
  "scenes": [
   {
    "type": "frame",
@@ -48,6 +53,27 @@
        "hairStyle": "bun",
        "skin": "#c68a5e",
        "voice": "af_nova"
+      },
+      {
+       "id": "tech",
+       "kind": "person",
+       "at": [
+        5.7,
+        0.2
+       ],
+       "face": -60,
+       "outfit": "#e8e4da",
+       "hat": "headset",
+       "hold": "clipboard"
+      },
+      {
+       "id": "crew",
+       "kind": "astronaut",
+       "at": [
+        -5.2,
+        -3.4
+       ],
+       "face": 70
       }
      ],
      "props": [
@@ -231,6 +257,72 @@
        },
        "who": "control",
        "do": "pump"
+      },
+      {
+       "at": 0,
+       "who": "tech",
+       "do": "look",
+       "target": "rocket"
+      },
+      {
+       "at": {
+        "line": 2,
+        "word": "stopped"
+       },
+       "who": "tech",
+       "do": "startled"
+      },
+      {
+       "at": {
+        "line": 3
+       },
+       "who": "tech",
+       "do": "look",
+       "target": "control"
+      },
+      {
+       "at": {
+        "line": 5
+       },
+       "who": "tech",
+       "do": "nod"
+      },
+      {
+       "at": {
+        "line": 7,
+        "word": "lunch"
+       },
+       "who": "tech",
+       "do": "nod"
+      },
+      {
+       "at": 1,
+       "who": "crew",
+       "do": "point",
+       "target": "rocket"
+      },
+      {
+       "at": {
+        "line": 1
+       },
+       "who": "crew",
+       "do": "look",
+       "target": "rocket"
+      },
+      {
+       "at": {
+        "line": 4,
+        "word": "redeploys"
+       },
+       "who": "crew",
+       "do": "startled"
+      },
+      {
+       "at": {
+        "line": 6
+       },
+       "who": "crew",
+       "do": "cheer"
       }
      ],
      "shots": [
