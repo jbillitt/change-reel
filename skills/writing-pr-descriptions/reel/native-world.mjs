@@ -8,9 +8,9 @@ const smooth = u => u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u);
 const materials = {
   metal: [1, .22, .2, 1, 0], steel: [1, .36, .1, 1, 0], lacquer: [0, .35, .8, 1, 0], enamel: [0, .3, .6, 1, 0],
   matte: [0, .7, 0, 1, 0], paper: [0, .85, 0, 1, 0], glass: [0, .03, 1, .09, 0], wood: [0, .44, .4, 1, 1],
-  cloth: [0, .92, 0, 1, 0], skin: [0, .61, .025, 1, 0], stone: [0, .95, 0, 1, 0], wet: [0, .18, .9, 1, 0],
-  flesh: [0, .5, .02, 1, 0], eye: [0, .3, 0, 1, 0], garment: [0, .86, 0, 1, 0], plate: [1, .34, .1, 1, 0], leather: [0, .5, .12, 1, 0], strands: [0, .6, 0, 1, 0], enamelled: [0, .28, .35, 1, 0],
-  grass: [0, .92, 0, 1, 0], sand: [0, .95, 0, 1, 0], asphalt: [0, .82, 0, 1, 0], plaster: [0, .9, 0, 1, 0], concrete: [0, .84, 0, 1, 0], boards: [0, .5, .18, 1, 0], carpet: [0, .97, 0, 1, 0], tiles: [0, .3, .4, 1, 0],
+  cloth: [0, .92, 0, 1, 0], felt: [0, .94, 0, 1, 0], skin: [0, .61, .025, 1, 0], stone: [0, .95, 0, 1, 0], wet: [0, .18, .9, 1, 0],
+  flesh: [0, .5, .02, 1, 0], eye: [0, .3, 0, 1, 0], garment: [0, .86, 0, 1, 0], plate: [1, .34, .1, 1, 0], leather: [0, .5, .12, 1, 0], strands: [0, .6, 0, 1, 0], coils: [0, .98, 0, 1, 0], enamelled: [0, .28, .35, 1, 0],
+  grass: [0, .92, 0, 1, 0], turf: [0, .9, 0, 1, 0], green: [0, .86, 0, 1, 0], sand: [0, .95, 0, 1, 0], asphalt: [0, .82, 0, 1, 0], plaster: [0, .9, 0, 1, 0], concrete: [0, .84, 0, 1, 0], boards: [0, .5, .18, 1, 0], carpet: [0, .97, 0, 1, 0], tiles: [0, .3, .4, 1, 0],
   feather: [0, .8, 0, 1, 0], fur: [0, .85, 0, 1, 0]
 };
 
@@ -91,7 +91,7 @@ function project(m, [x, y, z]) {
   return [960 * (1 + v(0) / v(3)), 540 * (1 - v(1) / v(3))];
 }
 
-const FIGURE = { flesh: 12, eye: 13, garment: 14, leather: 14, plate: 14, strands: 15, enamelled: 16, grass: 20, sand: 21, asphalt: 22, plaster: 23, concrete: 24, boards: 25, carpet: 26, tiles: 27 };
+const FIGURE = { flesh: 12, eye: 13, garment: 14, leather: 14, plate: 14, strands: 15, coils: 15, enamelled: 16, grass: 20, sand: 21, asphalt: 22, plaster: 23, concrete: 24, boards: 25, carpet: 26, tiles: 27, turf: 28, green: 29 };
 const round = (v, k = 1e4) => Math.round(v * k) / k;
 
 // Bound displacement over the entire mesh, not just the joint. A hand can
@@ -147,7 +147,12 @@ export function staged(def) {
     const shared = cache.has(key) && !o.crowd && o.shape !== 'figure';
     const g = geometry(shared ? { ...o, shape: 'mesh' } : { ...o, positions: [], normals: [] });
     if (shared) g.of = cache.get(key); else if (!o.crowd && o.shape !== 'figure') cache.set(key, i);
-    if (o.shape === 'figure') for (const f of ['figure', 'picture', 'relief', 'cutout', 'dye']) if (o[f] != null) g[f] = o[f];
+    if (o.shape === 'figure') {
+      for (const f of ['figure', 'picture', 'relief', 'cutout', 'dye']) if (o[f] != null) g[f] = o[f];
+      // An extra comes after everybody who acts.
+      if (o.extra != null) g.figure = { ...o.figure, who: (def.people || []).length + o.extra };
+    }
+    if (o.poses) g.poses = o.poses.map(m => m.map(v => round(v, 1e5)));
     // Real edges are never razor sharp: a box catches light along a rounded one.
     if (o.shape === 'box' && !o.crowd && !o.glow && !FIGURE[o.material]) {
       const m = o.matrix(0), least = Math.min(...[0, 4, 8].map(i => Math.hypot(m[i], m[i + 1], m[i + 2])));
@@ -184,8 +189,8 @@ export function staged(def) {
     g.positions = g.positions.map(v => round(v)); g.normals = g.normals.map(v => round(v, 1e3));
     meshes.push(g);
   });
-  const people = def.people || [];
-  return { meshes, cast: people.length ? { actors: people.map(({ pose, ...a }) => a), rig: def.rig } : null, draw(p, time) {
+  const people = def.people || [], extras = (def.extras || []).map(e => ({ ...e, poses: e.poses.map(settle) }));
+  return { meshes, cast: people.length || extras.length ? { actors: people.map(({ pose, ...a }) => a), extras, rig: def.rig } : null, draw(p, time) {
     const view = def.plan.pose(time);
     def.labels?.(p, time, view.camera);
     const samples = def.plan.shutter(time).map((t, i) => {

@@ -281,14 +281,14 @@ export const SETS = {
   // A corner shop: three aisles, a fridge humming, one till and nowhere to hide.
   shop(b, o) {
     const n = b.node(null, M());
-    room(b, n, { floor: '#c8c4b8', wall: '#e8e4d8', width: 14, depth: 11, material: 'enamel' });
+    room(b, n, { floor: '#c8c4b8', wall: '#e8e4d8', width: 14, depth: 11, material: 'enamel', doors: [{ side: -1, z: 4 }] });
     for (let i = -4; i <= 4; i++) b.part(n, 'box', 'matte', '#f8fbff', [i * 1.5, 3.4, -1], [.2, .03, 5], undefined, 3.4);
     for (const x of [-3.4, 0, 3.4]) for (const s of [-1, 1]) place(b, 'shelf', [x + s * .25, -1.6], { id: `aisle${x}${s}`, face: s * 90, width: 3.4 });
     place(b, 'fridge', [-6, -4.9]); place(b, 'fridge', [-4.9, -4.9]);
     // The till counter faces the shop floor; the clerk stands between it and the cigarette shelf on the back wall.
     place(b, 'counter', [4.6, 3], { width: 2.6, face: -90 });
     place(b, 'shelf', [6.75, 3], { id: 'behind', face: -90, width: 3 });
-    place(b, 'door', [-6.85, 4], { face: 90 });
+    place(b, 'door', [-7, 4], { face: 90 });
     return { mood: 'office', extent: 9, marks: { clerk: [5.8, 3], till: [3.5, 3], door: [-6.2, 4], aisle: [1.7, -1.6], fridges: [-5.4, -3.8] },
       obstacles: [[4.6, 3, .5, 1.4], [6.75, 3, .3, 1.6], ...[-3.4, 0, 3.4].map(x => [x, -1.6, .55, 1.8])] };
   },
@@ -382,7 +382,7 @@ export const SETS = {
   // A front room and kitchen: sofa, rug, telly, a table set for tea, and the front door.
   home(b, o) {
     const n = b.node(null, M()), white = '#f0ebe0', leaf = o.cupboards || '#6f8a80';
-    room(b, n, { floor: '#8a6a4a', wall: o.wall || '#c9c2b0', width: 14, depth: 10, deep: true });
+    room(b, n, { floor: '#8a6a4a', wall: o.wall || '#c9c2b0', width: 14, depth: 10, deep: true, doors: [{ side: -1, z: 2.5 }] });
     for (let i = -6; i <= 6; i++) b.part(n, 'box', 'wood', i % 2 ? '#7a5a3c' : '#8a6a48', [i * 1, .002, 0], [.98, .004, 10]);
     b.part(n, 'box', 'enamel', white, [0, .07, -4.87], [13.8, .14, .03]); b.part(n, 'box', 'enamel', white, [-6.87, .07, -1.6], [.03, .14, 6.6]);
     place(b, 'rug', [-2.5, 0], { width: 3.4, depth: 2.4 }); place(b, 'sofa', [-2.5, -1.6]); place(b, 'tv', [-6.45, -.6], { face: 90 });
@@ -403,19 +403,19 @@ export const SETS = {
     b.part(n, 'shell', 'enamel', '#e6e4dc', [6.5, .92, -3.3], undefined, [0, -PI / 2, 0], 0, { w: .7, h: 1.8, d: .68, r: .06 }); b.part(n, 'cylinder', 'metal', '#b8bcc2', [6.12, 1.15, -3.05], [.014, .5, .014]);
     place(b, 'table', [4, -.6], { width: 1.4, depth: 1, colour: '#8a5a3a', material: 'wood' });
     place(b, 'chair', [4, -1.4], { style: 'wood' }); place(b, 'chair', [4, .3], { face: 180, style: 'wood' }); place(b, 'teacup', [3.8, .77, -.6]); place(b, 'teacup', [4.3, .77, -.4]); place(b, 'hanging-lamp', [4, -.6], { height: 2.1, power: 2 });
-    place(b, 'door', [-6.85, 2.5], { face: 90 }); place(b, 'plant', [-6.2, -3.9]); place(b, 'lamp', [-4.4, .02, -1.9]);
+    place(b, 'door', [-7, 2.5], { face: 90 }); place(b, 'plant', [-6.2, -3.9]); place(b, 'lamp', [-4.4, .02, -1.9]);
     return { mood: 'interior', extent: 8, marks: { door: [-6, 2.5], sofa: [-2.5, -1], table: [4, .9], kitchen: [4.5, -3.2] }, obstacles: [[-2.5, -1.6, 1.2, .5], [4, -.6, .8, .6], [4.5, -4.2, 2.1, .45]] };
   },
   // A dive bar after eleven: a long bar, bottles lit from below, neon, a pool table, and stools.
   bar(b, o) {
     const n = b.node(null, M());
-    room(b, n, { floor: '#241a14', wall: '#3a2a22', width: 16, depth: 11, material: 'wood', deep: true });
+    room(b, n, { floor: '#241a14', wall: '#3a2a22', width: 16, depth: 11, material: 'wood', deep: true, doors: [{ side: -1, z: 3 }] });
     place(b, 'counter', [0, -2.6], { width: 7, till: false, colour: '#3a2418', top: '#2c1a12' }); place(b, 'bottles', [0, -5.2], { width: 6 });
     for (let i = 0; i < 6; i++) place(b, 'stool', [-3 + i * 1.2, -1.6], { colour: '#7a1a1a' });
     place(b, 'neon', [-5.5, 2.6, -5.3], { colour: '#ff3aa8' }); place(b, 'neon', [5.5, 2.8, -5.3], { colour: '#3affd8', width: 1.6 });
     place(b, 'pool-table', [5, 2]); place(b, 'hanging-lamp', [5, 2], { height: 2.3, power: 8 });
     for (const x of [-2.5, 0, 2.5]) place(b, 'hanging-lamp', [x, -2.4], { height: 2.7, power: 1.5 });
-    place(b, 'door', [-7.85, 3], { face: 90 }); place(b, 'poster', [-7.9, 2, 0], { face: 90, colour: '#c8822a' });
+    place(b, 'door', [-8, 3], { face: 90 }); place(b, 'poster', [-7.9, 2, 0], { face: 90, colour: '#c8822a' });
     return { mood: 'neon', extent: 8, marks: { bar: [0, -1.4], left: [-1.2, -1.2], right: [1.2, -1.2], pool: [5, 3.8] }, obstacles: [[0, -2.6, 3.6, .45], [5, 2, .8, 1.4]] };
   },
   // A skatepark half-pipe along x: flat bottom 6 m, quarter pipes of radius 3 to the coping at 3 m, decks, a crowd.
@@ -445,7 +445,7 @@ export const SETS = {
   // A haunted house hall: a grand stair, dust sheets, portraits, guttering candles, cobwebs, a chandelier.
   haunted(b, o) {
     const n = b.node(null, M());
-    room(b, n, { floor: '#2a2018', wall: '#3a3040', width: 16, depth: 12, material: 'wood', height: 5, deep: true });
+    room(b, n, { floor: '#2a2018', wall: '#3a3040', width: 16, depth: 12, material: 'wood', height: 5, deep: true, doors: [{ side: -1, z: 3.6, w: 1.6, h: 2.8 }] });
     for (let i = 0; i < 10; i++) b.part(n, 'box', 'wood', '#3a2a20', [4.2, .12 + i * .25, -5.6 + i * .32], [2.4, .25, .4]);
     b.part(n, 'box', 'wood', '#2a1c14', [3, 1.8, -3.6], [.08, 1, 3.4], [-.66, 0, 0]);
     for (const [x, c] of [[-5, '#7a4a3a'], [-2.6, '#3a5a4a'], [0, '#5a3a5a']]) {
@@ -463,13 +463,13 @@ export const SETS = {
     b.part(ch, 'cylinder', 'metal', '#2a2a2a', [0, .5, 0], [.01, 1, .01]); b.part(ch, 'torus', 'metal', '#8a7a4a', [0, 0, 0], [.7, .2, .7]);
     for (let i = 0; i < 8; i++) b.part(ch, 'sphere', 'matte', '#ffb347', [.7 * cos(i * PI / 4), .1, .7 * sin(i * PI / 4)], [.03, .05, .03], undefined, 2);
     for (const [x, y, z, r] of [[-7.7, 4.6, -5.7, .8], [7.7, 4.6, -5.7, -.8], [-7.7, 4.6, 5, .8]]) for (let i = 0; i < 4; i++) b.part(n, 'box', 'matte', '#c8c8c0', [x - Math.sign(r) * i * .12, y - i * .12, z], [.01, .9 - i * .15, .01], [0, 0, r + i * .3]);
-    place(b, 'door', [-7.85, 3.6], { face: 90, width: 1.6, height: 2.8 });
+    place(b, 'door', [-8, 3.6], { face: 90, width: 1.6, height: 2.8 });
     return { mood: o.mood || 'night', extent: 9, marks: { hall: [0, 1], stair: [4.2, -2.6], portraits: [-2.6, -4.6], door: [-6.8, 3.6] }, obstacles: [[-6, -1, .9, .45], [-3.4, 2.2, .9, .45], [4.2, -4, 1.2, 1.8]] };
   },
   // A small-town diner at dusk: booths, a counter with pie and coffee, blinds, a jukebox, and red curtains in the back room.
   diner(b, o) {
     const n = b.node(null, M());
-    room(b, n, { floor: '#1a1414', wall: '#6a4a32', width: 16, depth: 12, material: 'wood', deep: true });
+    room(b, n, { floor: '#1a1414', wall: '#6a4a32', width: 16, depth: 12, material: 'wood', deep: true, doors: [{ side: 1, z: 3.8 }] });
     for (let i = 0; i < 16; i++) for (let j = 0; j < 10; j++) if ((i + j) % 2) b.part(n, 'box', 'enamel', '#e8e0d0', [-7.5 + i, .004, -5.5 + j], [1, .006, 1]);
     place(b, 'counter', [-2, -3], { width: 6, till: false, colour: '#8a2a2a' });
     for (let i = 0; i < 5; i++) place(b, 'stool', [-4.4 + i * 1.2, -2], { colour: '#b82a2a' });
@@ -479,7 +479,7 @@ export const SETS = {
     b.part(n, 'box', 'lacquer', '#c8622a', [-7.4, .9, 1], [.7, 1.8, 1], undefined); b.part(n, 'cylinder', 'matte', '#ffd27a', [-7.05, 1.4, 1], [.3, .02, .3], [0, 0, PI / 2], t => 1.4 + .4 * sin(t * 3));
     for (let i = 0; i < 14; i++) b.part(n, 'box', 'cloth', i % 2 ? '#8a0a14' : '#a0141e', [1.4 + i * .45, 1.8, -5.75], [.45, 3.6, .14 + .08 * (i % 3)]);
     for (const x of [-2, 2]) place(b, 'hanging-lamp', [x, -2.8], { height: 2.5, power: 7, colour: '#4a2a1a' });
-    place(b, 'door', [7.85, 3.8], { face: -90 });
+    place(b, 'door', [8, 3.8], { face: -90 });
     return { mood: o.mood || 'dusk', extent: 8, marks: { counter: [-2, -1.6], booth: [5.2, .4], curtains: [4.4, -4.6], door: [6.8, 3.8] }, obstacles: [[-2, -3, 3.1, .45], [6.2, -1, 1, .9], [6.2, 1.8, 1, .9]] };
   },
   // The town hall steps at night: columns, a big double door, a clock, lamps, cobbles: room for a mob.
@@ -582,21 +582,22 @@ export const SETS = {
   // A fairway to a green: bunkers, a flag, trees down both sides and a cart path.
   golf(b, o) {
     const n = b.node(null, M());
-    ground(b, '#3a642c', 'grass');
-    b.part(n, 'box', 'grass', '#4a7a38', [0, .003, -10], [14, .006, 60]);
-    b.part(n, 'cylinder', 'grass', '#5f8f48', [0, .006, -30], [7, .006, 6]);
-    place(b, 'golf-flag', [0, -30]); b.part(n, 'cylinder', 'matte', '#0e0f0c', [0, .004, -30], [.06, .01, .06]);  // the cup
+    // One surface in rings round the hole, so the hole is a hole: green, collar, then rough to the horizon.
+    const ring = (y, colour, material, ...profile) => b.part(b.node(null, M([0, y, -30])), 'lathe', material, colour, undefined, undefined, undefined, 0, profile);
+    ring(0, '#527045', 'green', [.07, 0], [.5, 0], [6.2, 0]); ring(0, '#42603a', 'turf', [6.2, 0], [7.3, 0]); ring(0, '#38502c', 'grass', [7.3, 0], [30, 0], [140, 0]);
+    ring(0, '#4a3a28', 'matte', [.07, 0], [.07, -.03]); ring(0, '#e8e6de', 'enamel', [.067, -.024], [.067, -.13]); ring(-.13, '#4a4a46', 'matte', [0, 0], [.067, 0]);
+    place(b, 'golf-flag', [0, -30], { cup: false });
+    b.part(n, 'box', 'turf', '#43623a', [0, .001, -5.6], [13.4, .01, 34.6]);
+    for (const x of [-1, 1]) PROPS.swarm(b, b.node(null, M([x * 8.1, 0, -14])), { id: `rough${x}`, figure: 'tuft', layout: 'stream', speed: 0, lanes: 19, length: 60, colour: '#4a6334', members: 7600, spacing: .16, height: .11, spread: .12, variation: .5 });
     place(b, 'bunker', [-6, -26], { radius: 2.6 }); place(b, 'bunker', [5, -34], { radius: 2 });
     const r = rand(61);
     for (let i = 0; i < 18; i++) place(b, 'tree', [(i % 2 ? 1 : -1) * (11 + r() * 8), 10 - i * 4], { style: r() > .4 ? 'round' : 'pine', scale: .9 + r() * .5 });
-    b.part(n, 'box', 'stone', '#b8b0a0', [9, .004, 0], [1.6, .008, 50]);
+    b.part(n, 'box', 'concrete', '#a8a296', [9.6, .004, 0], [1.6, .012, 50]);
     place(b, 'golf-cart', [9, 3]);
-    // Mown stripes, darker rough, a raised tee box with markers, a gallery rope and the clubhouse beyond the green.
-    for (let i = 0; i < 10; i++) b.part(n, 'box', 'grass', i % 2 ? '#4f8039' : '#467434', [0, .0045, 14 - i * 6 - 3], [13.6, .004, 3]);
-    for (const x of [-12, 12]) b.part(n, 'box', 'grass', '#345a28', [x, .002, -10], [10, .004, 70]);
-    b.part(n, 'box', 'grass', '#568a40', [0, .08, 7], [5, .16, 4]);
-    for (const x of [-1.2, 1.2]) b.part(n, 'sphere', 'enamel', '#e83a2a', [x, .22, 6], [.07, .07, .07]);
-    place(b, 'tee', [0, .16, 6]);  // films bring their own ball, sat on this tee at y .22
+    // The tee, cut close with its two markers, a gallery rope and the clubhouse beyond the green.
+    b.part(n, 'box', 'green', '#4d6b41', [0, .004, 7], [5, .016, 4]);
+    for (const x of [-1.5, 1.5]) b.part(n, 'sphere', 'enamel', '#c8362a', [x, .05, 5.6], [.05, .05, .05]);
+    place(b, 'tee', [0, .012, 6]);  // films bring their own ball, sat on this tee at y .068
     for (const x of [-7.6, 7.6]) { for (let z = 10; z > -40; z -= 4) b.part(n, 'cylinder', 'enamel', '#f4f0e8', [x, .4, z], [.025, .8, .025]); b.part(n, 'box', 'cloth', '#f4f0e8', [x, .72, -15], [.02, .02, 50]); }
     place(b, 'house', [0, -52], { width: 12, colour: '#f0ece2', roof: '#3a5a3a' });
     return { mood: o.mood || 'noon', extent: 16, marks: { tee: [0, 6], green: [0, -28], gallery: [-9, 0] }, obstacles: [[9, 3, .8, 1.4]] };
@@ -617,12 +618,12 @@ export const SETS = {
   // Move-in day: a small shared room, bunk beds, a desk, posters, and boxes everywhere.
   dorm(b, o) {
     const n = b.node(null, M());
-    room(b, n, { floor: '#9a8a76', wall: '#d8d4c8', width: 12, depth: 10, deep: true });
+    room(b, n, { floor: '#9a8a76', wall: '#d8d4c8', width: 12, depth: 10, deep: true, doors: [{ side: 1, z: 2.4 }] });
     place(b, 'bunk-bed', [-3.6, -4]); place(b, 'desk', [3, -4.3]); place(b, 'chair', [3, -3.5], { face: 180 }); place(b, 'lamp', [3.5, .77, -4.5]);
     for (const [x, c] of [[-1.5, '#e8a23a'], [0, '#3a8ac8'], [1.4, '#c83a5a']]) place(b, 'poster', [x, 2.2, -4.88], { colour: c });
     const r = rand(71);
     for (let i = 0; i < 9; i++) place(b, 'crate', [(r() - .5) * 5, (r() - .2) * 3], { scale: .5 + r() * .3, face: r() * 40 });
-    place(b, 'door', [5.85, 2.4], { face: -90 });
+    place(b, 'door', [6, 2.4], { face: -90 });
     b.part(n, 'box', 'matte', '#fff4d8', [-.5, 2.3, -4.88], [1.4, 1.2, .02], undefined, 2.2);
     return { mood: 'interior', extent: 6, marks: { door: [5, 2.4], bunk: [-2, -1.8], desk: [2.4, -1.8] } };
   },
@@ -698,16 +699,25 @@ export const SETS = {
 
 // Four walls with the camera's wall left out: floor, back, left and right, and a ceiling strip.
 // `deep` runs the side walls forward past the open side, so a wide lens inside the room never sees out.
-function room(b, n, { floor, wall, width, depth, height = 3.6, material = 'paper', deep = false, under }) {
+function room(b, n, { floor, wall, width, depth, height = 3.6, material = 'paper', deep = false, under, doors = [] }) {
   // The floor suits the walls: boards at home, tiles where it is washed, concrete below ground.
   ground(b, floor, under || { paper: 'boards', wood: 'boards', enamel: 'tiles', stone: 'concrete', cloth: 'carpet', lacquer: 'lacquer' }[material] || 'concrete', 60);
   if (material === 'paper') material = 'plaster';
   if (material === 'wood') material = 'boards';
   if (material === 'stone') material = 'concrete';
   b.part(n, 'box', material, wall, [0, height / 2, -depth / 2], [width, height, .2]);
-  for (const s of [-1, 1]) b.part(n, 'box', material, wall, [s * width / 2, height / 2, deep ? depth / 2 : 0], [.2, height, deep ? depth * 2 : depth]);
+  // Side walls, cut for their doors. Behind each door is a dim hall, so nobody arrives through a wall.
+  for (const s of [-1, 1]) {
+    let from = -depth / 2;
+    const to = deep ? depth * 1.5 : depth / 2, x = s * width / 2, run = (z0, z1) => { if (z1 > z0) { b.part(n, 'box', material, wall, [x, height / 2, (z0 + z1) / 2], [.2, height, z1 - z0]); b.walls.push([x, z0, x, z1]); } };
+    for (const { z, w = 1, h = 2.2, side } of doors.filter(d => d.side === s).sort((a, c) => a.z - c.z)) {
+      run(from, z - w / 2 - .06); from = z + w / 2 + .06; b.part(n, 'box', material, wall, [x, (h + height) / 2 + .03, z], [.2, height - h - .06, w + .12]);
+      const dim = shade(wall, .5), far = x + side * 2.6, wide = w + 1.2;
+      b.part(n, 'box', material, dim, [far, 1.4, z], [.1, 2.8, wide]); for (const q of [-1, 1]) b.part(n, 'box', material, dim, [x + side * 1.35, 1.4, z + q * wide / 2], [2.5, 2.8, .1]); b.part(n, 'box', 'paper', '#1c1b1a', [x + side * 1.35, 2.82, z], [2.6, .06, wide + .1]);
+    }
+    run(from, to);
+  }
   b.walls.push([-width / 2, -depth / 2, width / 2, -depth / 2]);
-  for (const s of [-1, 1]) b.walls.push([s * width / 2, -depth / 2, s * width / 2, deep ? depth * 1.5 : depth / 2]);
   b.part(n, 'box', 'paper', '#2a2a2a', [0, height + .05, -depth / 2 + .5], [width, .1, 1]);
 }
 

@@ -140,6 +140,12 @@ pub struct Part {
     /// Metres outwards, so a pullover clears the trousers under it.
     #[serde(default)]
     pub puff: f32,
+    /// Metres a top hangs lower than it was cut, so it meets the trousers.
+    #[serde(default)]
+    pub hem: f32,
+    /// Hair under a hat: the brim's height over the neck joint, then half the hat's inside width, depth and height.
+    #[serde(default)]
+    pub under: Option<[f32; 4]>,
 }
 
 /// The rig's answer for one actor and one moment.
@@ -224,6 +230,75 @@ impl Garment {
             uv: pairs(p.u16s("uv")?), vertex: p.u16s("vertex")?, index: p.u16s("index")?, region: p.u8s("region")?,
             hides: p.u16s("hides")?.chunks_exact(2).map(|h| (h[0], h[1])).collect(),
         })
+    }
+}
+
+/// Where a garment's vertices sit on this body.
+fn fitted(body: &Body, g: &Garment) -> Vec<V3> {
+    let size: V3 = std::array::from_fn(|k| { let (a, b, d) = g.scale[k]; (body.at[a][k] - body.at[b][k]).abs() / d });
+    g.refs.iter().zip(&g.bary).zip(&g.off).map(|((r, w), o)| {
+        let p = (0..3).fold([0.0; 3], |p, k| add(p, mul(body.at[r[k] as usize], w[k])));
+        [p[0] + o[0] * size[0], p[1] + o[1] * size[1], p[2] + o[2] * size[2]]
+    }).collect()
+}
+
+pub struct Thin { pub acts: Vec<Vec<(V3, V3)>>, pub uv: Vec<[u16; 2]>, pub scalp: Vec<f32> }
+
+/// Fewer triangles for a small figure: the vertices of each cell become one. Seams split the picture, not the surface,
+/// so both sides of one share the cell's position and keep their own place in the picture.
+pub fn thin(rest: &[V3], acts: &[Vec<(V3, V3)>], uv: &[[u16; 2]], scalp: &[f32], index: &[u32], step: impl Fn(V3) -> f32) -> Thin {
+    let mut island: Vec<u32> = (0..rest.len() as u32).collect();
+    fn find(p: &mut [u32], mut i: u32) -> u32 { while p[i as usize] != i { p[i as usize] = p[p[i as usize] as usize]; i = p[i as usize]; } i }
+    for t in index.chunks_exact(3) { for k in 1..3 { let (a, b) = (find(&mut island, t[0]), find(&mut island, t[k])); island[a.max(b) as usize] = a.min(b); } }
+    let mut cells: HashMap<[i32; 4], usize> = HashMap::new();
+    let mut corners: HashMap<(usize, u32), usize> = HashMap::new();
+    let (mut sums, mut pictures): (Vec<(Vec<(V3, V3)>, f32)>, Vec<([u16; 2], f32, f32, usize)>) = (vec![], vec![]);
+    let mut used = vec![false; rest.len()];
+    for &i in index { used[i as usize] = true; }
+    let at: Vec<usize> = (0..rest.len()).map(|i| {
+        if !used[i] { return usize::MAX; }
+        let c = step(rest[i]);
+        let key = rest[i].map(|v| (v / c).floor() as i32);
+        let cell = *cells.entry([key[0], key[1], key[2], (c * 1e5) as i32]).or_insert_with(|| { sums.push((vec![([0.0; 3], [0.0; 3]); acts.len()], 0.0)); sums.len() - 1 });
+        for (s, a) in sums[cell].0.iter_mut().zip(acts) { *s = (add(s.0, a[i].0), add(s.1, a[i].1)); }
+        sums[cell].1 += 1.0;
+        let own = find(&mut island, i as u32);
+        let corner = *corners.entry((cell, own)).or_insert_with(|| { pictures.push(([0; 2], 0.0, f32::MAX, cell)); pictures.len() - 1 });
+        let p = &mut pictures[corner];
+        // Averaging the picture would smear a mouth into its lips: keep the vertex nearest the middle of the cell.
+        let off = (0..3).map(|k| (rest[i][k] / c - key[k] as f32 - 0.5).powi(2)).sum::<f32>();
+        if off < p.2 { *p = (uv.get(i).copied().unwrap_or_default(), scalp.get(i).copied().unwrap_or(0.0), off, cell); }
+        corner
+    }).collect();
+    let mut out = Thin { acts: vec![vec![]; acts.len()], uv: vec![], scalp: vec![] };
+    let mut seen = std::collections::HashSet::new();
+    for t in index.chunks_exact(3) {
+        let c = [0, 1, 2].map(|k| at[t[k] as usize]);
+        let mut cell = c.map(|c| pictures[c].3);
+        if cell[0] == cell[1] || cell[1] == cell[2] || cell[2] == cell[0] { continue; }
+        cell.sort();
+        if !seen.insert(cell) { continue; }
+        for c in c {
+            let (uv, scalp, _, cell) = pictures[c];
+            let (sum, m) = &sums[cell];
+            for (o, s) in out.acts.iter_mut().zip(sum) { o.push((mul(s.0, 1.0 / m), unit(s.1))); }
+            out.uv.push(uv);
+            out.scalp.push(scalp);
+        }
+    }
+    out
+}
+
+/// Points in a grid, to ask whether any lies within a distance.
+struct Near { reach: f32, cells: HashMap<[i32; 3], Vec<V3>> }
+impl Near {
+    fn new(reach: f32) -> Self { Near { reach, cells: HashMap::new() } }
+    fn cell(&self, p: V3) -> [i32; 3] { p.map(|v| (v / self.reach).floor() as i32) }
+    fn put(&mut self, p: V3) { let c = self.cell(p); self.cells.entry(c).or_default().push(p); }
+    fn any(&self, p: V3) -> bool {
+        let c = self.cell(p);
+        (0..27).any(|i| self.cells.get(&[c[0] + i % 3 - 1, c[1] + i / 3 % 3 - 1, c[2] + i / 9 - 1])
+            .is_some_and(|near| near.iter().any(|&q| { let d = sub(p, q); d[0] * d[0] + d[1] * d[1] + d[2] * d[2] < self.reach * self.reach })))
     }
 }
 
@@ -438,12 +513,64 @@ impl Wardrobe {
             "eyes" => Ok(self.eyes(body, who)),
             "skin" => {
                 let mut hidden = vec![false; self.base.mean.len()];
-                for g in &actor.wear { for &(a, b) in &self.garment(g)?.hides { hidden[a as usize..=b as usize].fill(true); } }
+                let mut cloth = Near::new(0.075);
+                for name in &actor.wear {
+                    // "stripes:1" wears only that region of it.
+                    let (name, regions) = name.split_once(':').unwrap_or((name, ""));
+                    let g = self.garment(name)?;
+                    if g.hides.is_empty() { continue; }
+                    for &(a, b) in &g.hides { hidden[a as usize..=b as usize].fill(true); }
+                    let at = fitted(body, &g);
+                    for (t, r) in g.index.chunks_exact(3).zip(&g.region) {
+                        if !regions.is_empty() && !regions.split(',').any(|w| w.parse() == Ok(*r)) { continue; }
+                        let [a, b, c] = [0, 1, 2].map(|k| at[g.vertex[t[k] as usize] as usize]);
+                        for p in [a, b, c, mul(add(add(a, b), c), 1.0 / 3.0), mul(add(a, b), 0.5), mul(add(b, c), 0.5), mul(add(c, a), 0.5)] { cloth.put(p); }
+                    }
+                }
+                // A garment lists more skin than it covers. Skin with no cloth near it shows, and so does a margin
+                // of it inside each hem, so nobody ends at a sleeve. The lists also name helper points that are not skin.
+                let mut bare = Near::new(0.11);
+                for v in self.base.pack.u16s("body:vertex")?.iter().map(|&v| v as usize).filter(|&v| hidden[v]) { if !cloth.any(body.at[v]) { bare.put(body.at[v]); } }
+                for v in 0..hidden.len() { if hidden[v] && bare.any(body.at[v]) { hidden[v] = false; } }
                 self.base_surface(body, who, "body", |v| hidden[v], 0.0)
             }
             "tongue" => self.base_surface(body, who, "tongue", |_| false, 0.0),
-            name => self.worn(body, &*self.garment(name)?, part.region, part.puff, who),
+            name => self.worn(body, &*self.garment(name)?, part, who),
         }
+    }
+
+    /// A surface frozen in several poses and thinned to each of `cells` metres, for people seen by the hundred. The index is
+    /// expanded: every three vertices are a triangle.
+    pub fn still(&self, part: &Part, poses: &[Pose], cells: &[f32]) -> Result<Vec<Thin>> {
+        let s = self.surface(part, part.who as u32)?;
+        let mut acts = vec![];
+        for pose in poses {
+            let mut palette = vec![[[0.0f32; 4]; 3]; JOINTS];
+            self.palette(part.who, pose, &mut palette)?;
+            let mut face = [0.0f32; UNITS];
+            for &(u, w) in &pose.face { if u < UNITS { face[u] = w; } }
+            acts.push(s.rest.iter().map(|r| {
+                let (mut p, mut n) = (r.at, r.normal);
+                for q in &s.shifts[r.unit as usize..(r.unit + r.units) as usize] {
+                    let w = face[q.unit as usize];
+                    p = add(p, mul(q.by, w)); n = add(n, mul(q.turn, w));
+                }
+                let mut m = [[0.0f32; 4]; 3];
+                for k in 0..4 { for (row, from) in m.iter_mut().zip(&palette[r.joints[k] as usize]) { for (a, b) in row.iter_mut().zip(from) { *a += b * r.parts[k] as f32 / 255.0; } } }
+                (m.map(|r| r[0] * p[0] + r[1] * p[1] + r[2] * p[2] + r[3]), unit(m.map(|r| r[0] * n[0] + r[1] * n[1] + r[2] * n[2])))
+            }).collect::<Vec<_>>());
+        }
+        let rest: Vec<V3> = s.rest.iter().map(|r| r.at).collect();
+        let cloth = !part.part.starts_with("skin") && s.scalp.is_empty();
+        // Heads and hands need finer steps than a coat, or the features go.
+        let joints = &self.bodies[part.who].joints;
+        let (head, hand) = (joints[HEAD][1] - 0.05, joints[TORSO + HAND][0].abs() - 0.02);
+        Ok(cells.iter().map(|&cell| {
+            // Coarse triangles cut corners, so the skin under clothes draws in and cloth fills out.
+            let give = if cloth { (0.15 * cell).min(0.012) } else { -(0.3 * cell).min(0.022) };
+            let acts: Vec<Vec<(V3, V3)>> = acts.iter().map(|a| a.iter().zip(&rest).map(|(&(p, n), r)| if r[1] > head || r[0].abs() > hand { (p, n) } else { (add(p, mul(n, give)), n) }).collect()).collect();
+            thin(&rest, &acts, &s.uv, &s.scalp, &s.index, |p: V3| if p[1] > head { cell * if p[2] > joints[HEAD][2] + 0.03 { 0.27 } else { 0.42 } } else if p[0].abs() > hand { cell * 0.42 } else { cell })
+        }).collect())
     }
 
     fn base_surface(&self, body: &Body, who: u32, set: &str, hidden: impl Fn(usize) -> bool, puff: f32) -> Result<Surface> {
@@ -475,12 +602,42 @@ impl Wardrobe {
         Ok(out)
     }
 
-    fn worn(&self, body: &Body, g: &Garment, region: Option<u8>, puff: f32, who: u32) -> Result<Surface> {
-        let size: V3 = std::array::from_fn(|k| { let (a, b, d) = g.scale[k]; (body.at[a][k] - body.at[b][k]).abs() / d });
-        let at: Vec<V3> = g.refs.iter().zip(&g.bary).zip(&g.off).map(|((r, w), o)| {
-            let p = (0..3).fold([0.0; 3], |p, k| add(p, mul(body.at[r[k] as usize], w[k])));
-            [p[0] + o[0] * size[0], p[1] + o[1] * size[1], p[2] + o[2] * size[2]]
-        }).collect();
+    fn worn(&self, body: &Body, g: &Garment, part: &Part, who: u32) -> Result<Surface> {
+        let &Part { region, puff, hem, under, .. } = part;
+        let mut at = fitted(body, g);
+        if let Some([brim, wide, deep, tall]) = under {
+            // Hair is pressed flat where the hat goes, and falls free below it.
+            let j = body.joints[HEAD];
+            for p in &mut at {
+                let q = [p[0] - j[0], p[1] - j[1] - brim - 0.09 * (p[2] - j[2]), p[2] - j[2] - 0.001];
+                let in_ = ((q[1] + 0.014) / 0.014).clamp(0.0, 1.0);
+                if in_ == 0.0 { continue; }
+                let up = (q[1] / tall).clamp(0.0, 0.97);
+                let room = (1.0 - up.powf(2.5)).powf(0.4);
+                let r = ((q[0] / wide).powi(2) + (q[2] / deep).powi(2)).sqrt().max(1e-5);
+                let k = 1.0 + in_ * ((room / r).min(1.0) - 1.0);
+                *p = [j[0] + q[0] * k, p[1] - (q[1] - up * tall).max(0.0), j[2] + 0.001 + q[2] * k];
+            }
+        }
+        if hem < 0.0 {
+            // A shoe tucked under trousers: its top is drawn in round the ankle.
+            for side in [-1.0f32, 1.0] {
+                let top = |p: &V3| p[1] > 0.075 && p[0] * side > 0.0;
+                let n = at.iter().filter(|p| top(p)).count().max(1) as f32;
+                let mid = [0, 2].map(|k| at.iter().filter(|p| top(p)).map(|p| p[k]).sum::<f32>() / n);
+                for p in at.iter_mut().filter(|p| top(p)) {
+                    let (x, z) = (p[0] - mid[0], p[2] - mid[1]);
+                    let r = (x * x + z * z).sqrt().max(1e-4);
+                    let k = 1.0 + hem * ((p[1] - 0.075) / 0.03).clamp(0.0, 1.0) / r;
+                    p[0] = mid[0] + x * k.max(0.5); p[2] = mid[1] + z * k.max(0.5);
+                }
+            }
+        }
+        if hem > 0.0 {
+            let (low, high) = at.iter().fold((f32::MAX, f32::MIN), |(l, h), p| (l.min(p[1]), h.max(p[1])));
+            let mid = at.iter().map(|p| p[2]).sum::<f32>() / at.len() as f32;
+            for p in &mut at { let d = ((high - p[1]) / (high - low)).clamp(0.0, 1.0); p[1] -= hem * d * d * d; p[0] *= 1.0 + 1.5 * hem * d * d; p[2] = mid + (p[2] - mid) * (1.0 + 1.2 * hem * d * d); }
+        }
         let normal = normals(&at, g.index.chunks_exact(3).map(|t| [0, 1, 2].map(|k| g.vertex[t[k] as usize] as usize)));
         let mut out = Surface { rest: vec![], shifts: vec![], uv: g.uv.clone(), index: vec![], scalp: vec![] };
         for &v in &g.vertex {

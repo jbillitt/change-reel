@@ -29,6 +29,9 @@ Mistakes that real reels made. Read this before you write a frame, and add to it
 - **White specks on cloth or a nose.** A rough surface mirrored the sun. See the finishes note in `HANDOFF.md`.
 - **Buttons, cuffs or a tie in the wrong colour.** The garment's colour list was shorter than its regions, so the last colour ran on. Name every region in `people.mjs`.
 - **A prop detail is missing.** It is inside the thing behind it. The necks of the bar's bottles were buried in the back panel.
+- **Somebody sits on thin air.** No free seat was within 1.5 m when they sat. Put a chair or a crate behind them, or walk them to one. Rehearsal says `sits with no seat within reach`.
+- **The renderer stops with `Parent device is lost`.** One pass drew too much and the GPU gave up. Crowds of people keep to a triangle budget (`troupe.rs`); look for a heavy mesh repeated by another crowd figure or a large `count`.
+- **A held thing goes through the floor.** Give it a node that knows its hand's height, as `golfClub` in `native-cast.mjs` does, instead of a fixed angle.
 
 ## Layout
 

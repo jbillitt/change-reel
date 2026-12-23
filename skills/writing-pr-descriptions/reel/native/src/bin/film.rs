@@ -2,6 +2,8 @@
 mod lit;
 #[path = "../people.rs"]
 mod people;
+#[path = "../troupe.rs"]
+mod troupe;
 #[path = "../textures.rs"]
 mod textures;
 

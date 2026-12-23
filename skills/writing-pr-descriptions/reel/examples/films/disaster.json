@@ -60,6 +60,16 @@
        "colour": "#3a5a7a"
       },
       {
+       "id": "step",
+       "kind": "crate",
+       "at": [
+        -1.05,
+        -0.35
+       ],
+       "face": 20,
+       "scale": 0.62
+      },
+      {
        "id": "requests",
        "kind": "parcel",
        "count": 420,

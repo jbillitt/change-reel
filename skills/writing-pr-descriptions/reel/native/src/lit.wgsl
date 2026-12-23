@@ -2,7 +2,7 @@ struct Object {
     model: mat4x4f,
     tint: vec4f,
     surface: vec4f, // metalness, roughness, clearcoat, wood
-    emission: vec4f, // glow, finish (1 weave, 2 stone, 6 pelt, 7 crowd, 12 skin, 13 eye, 14 garment, 15 hair, 16 wet, 20 and up ground), unused, unused
+    emission: vec4f, // glow, finish (1 weave, 2 stone, 6 pelt, 7 crowd, 12 skin, 13 eye, 14 garment, 15 hair, 16 wet, 20 and up ground), then for a crowd of people: where its other poses start, and pace * 65536 + figures * 256 + which figure
     crowd: vec4f,    // members, layout (0 field, 1 stands, 2 stream, 3 cloud, 4 heap), spacing, columns or lanes
     look: vec4f,     // seed, variation, bob, speed
     motion: vec4f,   // clock, members shown, stream length, 1 for a crowd
@@ -20,13 +20,22 @@ fn mix_hash(n: u32, salt: f32) -> f32 {
     return f32((x >> 22u) ^ x) / 4294967295.0;
 }
 
-struct Member { offset: vec3f, yaw: f32, scale: f32, variety: vec3f }
+// Linear colours a crowd dresses in.
+const SHIRTS = array<vec3f, 16>(vec3f(0.62, 0.6, 0.54), vec3f(0.04, 0.09, 0.2), vec3f(0.24, 0.035, 0.035), vec3f(0.03, 0.045, 0.04), vec3f(0.1, 0.15, 0.09), vec3f(0.4, 0.25, 0.07),
+    vec3f(0.18, 0.07, 0.13), vec3f(0.035, 0.037, 0.045), vec3f(0.36, 0.42, 0.48), vec3f(0.5, 0.14, 0.06), vec3f(0.06, 0.15, 0.17), vec3f(0.15, 0.1, 0.07),
+    vec3f(0.75, 0.74, 0.7), vec3f(0.24, 0.27, 0.32), vec3f(0.09, 0.2, 0.38), vec3f(0.3, 0.32, 0.22));
+
+struct Member { offset: vec3f, yaw: f32, scale: f32, variety: vec3f, k: u32 }
 
 // Where member k of a crowd stands, which way it faces, its size and its colour, from the reel clock.
 fn member(id: u32, instance: u32) -> Member {
     let o = objects[id];
-    if instance < CROWD { return Member(vec3f(0.0), 0.0, 1.0, vec3f(1.0)); }
-    let k = instance & 0xfffffu;
+    if instance < CROWD { return Member(vec3f(0.0), 0.0, 1.0, vec3f(1.0), 0u); }
+    // In a crowd of people the draw names a line of the roll: troupe.rs lists who is in the picture. It also repeats
+    // the placing below, so keep the two alike.
+    let troupe = u32(o.emission.w);
+    var k = instance & 0xfffffu;
+    if troupe > 0u { k = roll[k]; }
     let f = f32(k);
     let seed = o.look.x;
     let spacing = o.crowd.z;
@@ -75,15 +84,57 @@ fn member(id: u32, instance: u32) -> Member {
     }
     // A bounce on the member's own phase, like a cheering crowd.
     let phase = mix_hash(k, seed + 5.0) * 6.28318;
-    p.y += o.look.z * abs(sin(time * 5.0 * max(0.2, o.look.w) + phase));
     let v = o.look.y;
     var scale = 1.0 + v * (mix_hash(k, seed + 6.0) - 0.5) * 0.5;
+    if troupe > 0u {
+        // People: the figure has its own height, and only some of an excited crowd leaves the ground.
+        scale = 1.0 + v * (mix_hash(k, seed + 6.0) - 0.5) * 0.1;
+        p.y += o.look.z * 0.3 * step(0.55, mix_hash(k, seed + 14.0)) * abs(sin(time * 5.5 + phase));
+    } else {
+        p.y += o.look.z * abs(sin(time * 5.0 * max(0.2, o.look.w) + phase));
+    }
     // Members beyond the count shown are not there yet; the newest grows in.
     scale *= saturate(o.motion.y - f);
     // Mostly lighter and darker, with a little hue: a crowd of one colour family, not confetti.
     let hue = vec3f(mix_hash(k, seed + 7.0), mix_hash(k, seed + 8.0), mix_hash(k, seed + 9.0)) - 0.5;
     let variety = vec3f(1.0 + v * (mix_hash(k, seed + 13.0) - 0.5) * 0.9) + v * hue * 0.45;
-    return Member(p, yaw, scale, max(variety, vec3f(0.15)));
+    // Hair and skin are lighter or darker, never tinted.
+    let finish = o.emission.y;
+    if troupe > 0u && (finish == 12.0 || finish == 15.0 || finish == 13.0) { return Member(p, yaw, scale, vec3f(1.0 + 0.3 * (variety.x - 1.0) * f32(finish == 15.0)), k); }
+    if finish == 14.0 && (troupe & 0x8000u) != 0u {
+        // People in their own clothes: tops from an ordinary wardrobe, trousers and shoes only lighter or darker.
+        let light_ = dot(o.tint.rgb, vec3f(0.3, 0.55, 0.15));
+        if light_ < 0.055 { return Member(p, yaw, scale, vec3f(0.6 + 1.5 * mix_hash(k, seed + 17.0) * mix_hash(k, seed + 18.0)), k); }
+        var shirts = SHIRTS;
+        let shirt = shirts[u32(mix_hash(k, seed + 19.0) * 15.99)] * (0.8 + 0.4 * mix_hash(k, seed + 20.0));
+        return Member(p, yaw, scale, shirt / max(o.tint.rgb, vec3f(0.02)), k);
+    }
+    return Member(p, yaw, scale, max(variety, vec3f(0.15)), k);
+}
+
+struct Stood { at: vec3f, normal: vec3f }
+
+// A member of a crowd of people, waiting or moving between its two excited poses, about its own feet.
+fn stand(id: u32, vertex: u32, who: Member, pos: vec3f, normal: vec3f) -> Stood {
+    let o = objects[id];
+    let troupe = u32(o.emission.w);
+    if troupe == 0u || o.motion.w == 0.0 { return Stood(pos, normal); }
+    let from_ = u32(i32(o.emission.z) + 2 * i32(vertex));
+    let a = acts[from_];
+    let b = acts[from_ + 1u];
+    let phase = mix_hash(who.k, o.look.x + 5.0) * 6.28318;
+    let own = 0.85 + 0.3 * mix_hash(who.k, o.look.x + 15.0);
+    let time = o.motion.x;
+    let swing = 0.5 + 0.5 * sin(time * f32(troupe >> 16u) * own + phase);
+    // The mood spreads unevenly: some are on their feet well before others.
+    let stir = 0.24 * mix_hash(who.k, o.look.x + 16.0);
+    let e = smoothstep(0.04 + stir, 0.14 + stir, o.look.z);
+    var p = mix(pos, mix(a.xyz, b.xyz, swing), e);
+    let n = mix(normal, mix(unpack4x8snorm(bitcast<u32>(a.w)).xyz, unpack4x8snorm(bitcast<u32>(b.w)).xyz, swing), e);
+    // Nobody stands perfectly still.
+    let lean = 0.011 * vec2f(sin(time * 0.9 * own + phase), sin(time * 0.67 * own + phase * 1.7));
+    p += vec3f(lean.x, 0.0, lean.y) * p.y;
+    return Stood(p, n);
 }
 
 fn rotate_y(v: vec3f, a: f32) -> vec3f {
@@ -129,6 +180,8 @@ struct Camera {
 @group(0) @binding(11) var skins: texture_2d_array<f32>;
 @group(0) @binding(12) var cloths: texture_2d_array<f32>;
 @group(0) @binding(13) var trilinear: sampler;
+@group(0) @binding(14) var<storage, read> acts: array<vec4f>;
+@group(0) @binding(15) var<storage, read> roll: array<u32>;
 
 // Orthographic key projection around a fixed centre keeps texels stable as the camera moves.
 fn light_clip(p: vec3f) -> vec3f {
@@ -163,10 +216,10 @@ fn sky_seen(dir: vec3f, sharp: f32) -> vec3f {
 }
 
 @vertex
-fn shadow_vs(@location(0) pos: vec3f, @builtin(instance_index) instance: u32) -> @builtin(position) vec4f {
+fn shadow_vs(@location(0) pos: vec3f, @builtin(vertex_index) vertex: u32, @builtin(instance_index) instance: u32) -> @builtin(position) vec4f {
     let id = object_of(instance);
     let who = member(id, instance);
-    let local = rotate_y(pos * who.scale, who.yaw) + who.offset;
+    let local = rotate_y(stand(id, vertex, who, pos, vec3f(0.0)).at * who.scale, who.yaw) + who.offset;
     return vec4f(light_clip((objects[id].model * vec4f(local, 1.0)).xyz), 1.0);
 }
 
@@ -189,12 +242,18 @@ struct Cut {
 
 // Hair and lashes in the shadow map and the depth prepass: the picture's alpha cuts them out.
 @vertex
-fn shadow_cut_vs(@location(0) pos: vec3f, @location(2) uv: vec2f, @builtin(instance_index) id: u32) -> Cut {
+fn shadow_cut_vs(@location(0) at: vec3f, @location(2) uv: vec2f, @builtin(vertex_index) vertex: u32, @builtin(instance_index) instance: u32) -> Cut {
+    let id = object_of(instance);
+    let who = member(id, instance);
+    let pos = rotate_y(stand(id, vertex, who, at, vec3f(0.0)).at * who.scale, who.yaw) + who.offset;
     return Cut(vec4f(light_clip((objects[id].model * vec4f(pos, 1.0)).xyz), 1.0), uv, id);
 }
 
 @vertex
-fn cut_vs(@location(0) pos: vec3f, @location(2) uv: vec2f, @builtin(instance_index) id: u32) -> Cut {
+fn cut_vs(@location(0) at: vec3f, @location(2) uv: vec2f, @builtin(vertex_index) vertex: u32, @builtin(instance_index) instance: u32) -> Cut {
+    let id = object_of(instance);
+    let who = member(id, instance);
+    let pos = rotate_y(stand(id, vertex, who, at, vec3f(0.0)).at * who.scale, who.yaw) + who.offset;
     var clip = camera.projection_view * (objects[id].model * vec4f(pos, 1.0));
     clip.z = (clip.z + clip.w) * 0.5;
     return Cut(clip, uv, id);
@@ -207,11 +266,12 @@ fn cut(input: Cut) {
 }
 
 @vertex
-fn vs(@location(0) pos: vec3f, @location(1) normal: vec3f, @location(2) uv: vec2f, @location(3) paint: vec4f, @builtin(instance_index) instance: u32) -> Vertex {
+fn vs(@location(0) pos: vec3f, @location(1) normal: vec3f, @location(2) uv: vec2f, @location(3) paint: vec4f, @builtin(vertex_index) vertex: u32, @builtin(instance_index) instance: u32) -> Vertex {
     let id = object_of(instance);
     let m = objects[id].model;
     let who = member(id, instance);
-    let p = m * vec4f(rotate_y(pos * who.scale, who.yaw) + who.offset, 1.0);
+    let stood = stand(id, vertex, who, pos, normal);
+    let p = m * vec4f(rotate_y(stood.at * who.scale, who.yaw) + who.offset, 1.0);
     var clip = camera.projection_view * p;
     clip.z = (clip.z + clip.w) * 0.5; // WebGL [-w,w] to WebGPU [0,w].
     let a = m[0].xyz;
@@ -219,7 +279,7 @@ fn vs(@location(0) pos: vec3f, @location(1) normal: vec3f, @location(2) uv: vec2
     let c = m[2].xyz;
     // Inverse transpose up to sign; the fragment normal is face-forwarded.
     let transform = mat3x3f(cross(b,c), cross(c,a), cross(a,b));
-    return Vertex(clip, p.xyz, normalize(transform * rotate_y(normal, who.yaw)), pos, id, who.variety, uv, paint);
+    return Vertex(clip, p.xyz, normalize(transform * rotate_y(stood.normal, who.yaw)), pos, id, who.variety, uv, paint);
 }
 
 fn visibility(p: vec3f, n: vec3f) -> f32 {
@@ -363,6 +423,7 @@ fn octave(q: vec2f, freq: f32, pixel: f32) -> f32 {
 }
 fn relief_at(kind: i32, q: vec2f, px: f32) -> f32 {
     switch kind {
+        case 28, 29: { return 0.0011 * octave(q, 260.0, px) + 0.0016 * octave(q * vec2f(1.0, 0.5), 90.0, px); }
         case 20: { return 0.008 * octave(q, 14.0, px) + 0.004 * octave(q * vec2f(1.0, 0.4), 90.0, px); }
         case 21: {
             let wave = sin(q.y * 34.0 + 3.0 * noise(q * 0.9) * 6.0 + 2.0 * noise(q * 3.0)) * (1.0 - smoothstep(0.02, 0.07, px));
@@ -413,7 +474,18 @@ fn ground_of(kind: i32, world: vec3f, n: vec3f, px: f32) -> Ground {
     switch kind {
         case 20: {
             let blades = octave(q * vec2f(1.0, 0.35), 150.0, px) + 0.8 * octave(q * vec2f(0.4, 1.0) + 3.1, 95.0, px) + octave(q, 24.0, px);
-            g.tint = (1.0 + 0.55 * broad + 0.5 * blades) * mix(vec3f(1.0), vec3f(1.22, 1.03, 0.75), saturate(0.5 + 1.8 * broad) * 0.6);
+            g.tint = (1.0 + 0.24 * broad + 0.42 * blades) * mix(vec3f(1.0), vec3f(1.16, 1.02, 0.82), saturate(0.5 + 1.2 * broad) * 0.5);
+        }
+        // Mown turf: short, even, and striped where the mower turned. A putting green is cut finer, on the diagonal.
+        case 28, 29: {
+            let green = kind == 29;
+            let lie = select(q.y, (q.x + q.y) * 0.7071, green) / select(3.2, 0.62, green);
+            let edge = select(0.035, 0.07, green) + px;
+            let along = abs(fract(lie) - 0.5) - 0.25;
+            let stripe = smoothstep(-edge, edge, along) * 2.0 - 1.0;
+            let fine = octave(q, 520.0, px) + 0.8 * octave(q * vec2f(1.0, 0.45) + 3.1, 210.0, px) + 0.35 * octave(q, 46.0, px);
+            g.tint = vec3f(1.0 + 0.1 * broad + select(0.34, 0.2, green) * fine + select(0.075, 0.035, green) * stripe) * mix(vec3f(1.0), vec3f(1.07, 1.01, 0.88), saturate(0.5 + broad));
+            g.rough = 0.05 * stripe;
         }
         case 21: { g.tint = (1.0 + 0.2 * broad + 0.12 * octave(q, 5.0, px) + 0.3 * octave(q, 330.0, px)) * mix(vec3f(1.0), vec3f(0.9, 0.93, 1.0), saturate(0.5 - 2.0 * broad) * 0.35); }
         case 22: {
@@ -519,7 +591,7 @@ fn lit(input: Vertex) -> vec4f {
     var strand = vec3f(0.0);
     let metal = saturate(obj.surface.x);
     var rough = clamp(obj.surface.y, 0.03, 1.0);
-    let coat = saturate(obj.surface.z);
+    var coat = saturate(obj.surface.z);
     var tint = obj.tint.rgb * input.variety;
     if obj.emission.y == 7.0 {
         // A crowd figure's head part: a skin tone from the member's own variety, not the clothing.
@@ -538,6 +610,7 @@ fn lit(input: Vertex) -> vec4f {
     let local_normal = cross(dpdx(input.local), dpdy(input.local));
     var alpha = 1.0;
     var wet = 0.0;
+    var mat = 0.0;
     if finish >= 20.0 {
         let g = ground_of(i32(finish), input.world, input.normal, pixel);
         tint *= max(g.tint, vec3f(0.05));
@@ -576,12 +649,12 @@ fn lit(input: Vertex) -> vec4f {
             let c = from_srgb(colour.rgb);
             let detail = clamp(c / max(obj.dye.rgb, vec3f(0.012)), vec3f(0.18), vec3f(2.4));
             let grey = dot(detail, vec3f(0.3, 0.55, 0.15));
-            tint = mix(c * select(vec3f(1.0), obj.tint.rgb, obj.dye.w <= 0.0), obj.tint.rgb * mix(vec3f(grey), detail, 0.25), obj.dye.w);
+            tint = mix(c * select(vec3f(1.0), obj.tint.rgb, obj.dye.w <= 0.0), obj.tint.rgb * input.variety * mix(vec3f(grey), detail, 0.25), obj.dye.w);
             alpha = colour.a;
         } else if finish == 15.0 {
             let c = from_srgb(colour.rgb);
             let grey = clamp(dot(c, vec3f(0.3, 0.55, 0.15)) / max(0.01, dot(obj.dye.rgb, vec3f(0.3, 0.55, 0.15))), 0.12, 2.6);
-            tint = mix(c, obj.tint.rgb * grey, obj.dye.w);
+            tint = mix(c, obj.tint.rgb * grey, obj.dye.w) * input.variety.x;
             alpha = colour.a;
             // Two highlights shifted along the strand, as light leaves its surface and its core.
             let flow = normalize(grain_at.b - n * dot(grain_at.b, n) + vec3f(1e-5));
@@ -592,6 +665,8 @@ fn lit(input: Vertex) -> vec4f {
             let shine = select(0.0, 1.0, obj.pictures.z < 1.5);
             let lobe = shine * pow(saturate(1.0 - a * a), 60.0) * 0.12 + pow(saturate(1.0 - b * b), 18.0) * 0.5 * dot(tint, vec3f(1.0)) * 0.6;
             strand = (vec3f(0.05) + tint * 0.9) * lobe * saturate(dot(n, camera.key.xyz) * 0.8 + 0.2) * camera.key_color.rgb;
+            // Coils scatter the light every way.
+            if obj.surface.y > 0.9 { strand *= 0.22; mat = 0.8; }
         } else {
             tint = from_srgb(colour.rgb) * obj.tint.rgb;
             alpha = colour.a;
@@ -631,11 +706,21 @@ fn lit(input: Vertex) -> vec4f {
             strand = (0.016 + 0.09*tint) * (1.0+detail) * pow(band,18.0) * saturate(dot(n,camera.key.xyz)) * camera.key_color.rgb;
         }
     }
+    // Scalp under hair is a mat of short hair, not skin: no shine, and a broken surface.
+    if finish == 12.0 && obj.dye.w > 0.0 {
+        mat = smoothstep(0.15, 0.6, input.paint.r);
+        let q = input.uv * 900.0;
+        let near = 1.0 - smoothstep(0.0004, 0.0016, pixel);
+        tint *= 1.0 + mat * (0.9 * (noise(q) - 0.5) + 0.8 * (noise(q * 2.7) - 0.5)) * near;
+        n = normalize(n + mat * near * 0.7 * (grain_at.t * (noise(q + 3.1) - 0.5) + grain_at.b * (noise(q + 7.7) - 0.5)));
+        rough = mix(rough, 1.0, mat);
+        coat *= 1.0 - mat;
+    }
     n = seen_from(n, v);
     nv = dot(n, v);
     let diffuse = tint * (1.0-metal);
     let r = reflect(-v, n);
-    let f0 = mix(vec3f(select(0.04, 0.028, skin)), tint, metal);
+    let f0 = mix(vec3f(select(0.04, 0.028, skin)), tint, metal) * (1.0 - 0.9 * mat);
     let key = direct(n,v,camera.key.xyz,diffuse,f0,rough,coat,tissue) * camera.key_color.rgb + strand;
     // A kicker is flagged off the floor: level surfaces take its light but not its highlight,
     // which at a grazing angle is a mirror of the lamp whatever the material.
@@ -666,7 +751,7 @@ fn lit(input: Vertex) -> vec4f {
         open = saturate(1.0 - camera.screen.w * hidden);
     }
     var color = key * visibility(input.world,n) + (rim + lamps) * mix(1.0, open, 0.5) + ambient * open
-        + reflection * mix(1.0, open, 0.75);
+        + reflection * mix(1.0, open, 0.75) * (1.0 - 0.85 * mat);
     var opacity = obj.tint.a;
     if finish == 14.0 {
         // Fibres standing off the cloth catch light at the edge.

@@ -1,3 +1,4 @@
+use crate::troupe::{Muster, Troupe, View, CELLS, DETAILS};
 use std::sync::{mpsc, Arc, Mutex};
 use std::{error::Error, ops::Range};
 use wgpu::{util::DeviceExt, *};
@@ -53,6 +54,9 @@ pub struct Mesh {
     /// Round the edges of a box this much, in its own metres.
     #[serde(default)]
     pub bevel: f32,
+    /// A rigid thing a crowd carries: its triangles in each of the crowd's three poses, as model matrices.
+    #[serde(default)]
+    pub poses: Vec<[f32; 16]>,
 }
 
 /// The people of one world and the proportions of the rig that moves them.
@@ -60,6 +64,16 @@ pub struct Mesh {
 pub struct Cast {
     pub actors: Vec<crate::people::Actor>,
     pub rig: crate::people::Rig,
+    /// People a crowd is made of: each stands still in three poses (waiting, then two to move between).
+    #[serde(default)]
+    pub extras: Vec<Extra>,
+}
+
+#[derive(serde::Deserialize)]
+pub struct Extra {
+    #[serde(flatten)]
+    pub actor: crate::people::Actor,
+    pub poses: Vec<crate::people::Pose>,
 }
 
 /// One draw call for up to a million members: the shader lays them out from these numbers.
@@ -78,11 +92,20 @@ pub struct Crowd {
     pub variation: f32,
     pub bob: f32,
     pub speed: f32,
+    /// Every `of`th member is this figure, from the `which`th; 0 when all are.
+    pub of: u32,
+    pub which: u32,
+    /// How far apart the vertices of a figure may be, in metres.
+    pub cell: f32,
+    /// How fast an excited member moves between its two poses.
+    pub pace: f32,
+    /// Members dress each in their own colours.
+    pub mixed: bool,
 }
 
 impl Default for Crowd {
     fn default() -> Self {
-        Self { count: 0, layout: 0, spacing: 1.0, extent: 1.0, length: 20.0, seed: 0.0, variation: 0.5, bob: 0.0, speed: 1.0 }
+        Self { count: 0, layout: 0, spacing: 1.0, extent: 1.0, length: 20.0, seed: 0.0, variation: 0.5, bob: 0.0, speed: 1.0, of: 0, which: 0, cell: 0.05, pace: 9.0, mixed: false }
     }
 }
 
@@ -347,6 +370,8 @@ fn camera_block(sample: &Sample, weight: f32, size: Extent3d) -> [f32; CAMERA_FL
 #[derive(Clone)]
 struct Draw {
     vertices: Range<u32>,
+    /// A crowd of people: which troupe, and its triangles at each detail.
+    troupe: Option<(usize, [Range<u32>; DETAILS])>,
     /// Set for a figure: its triangles, by index into the shared vertices.
     index: Option<Range<u32>>,
     instances: Range<u32>,
@@ -360,6 +385,8 @@ impl Draw {
 /// The compute pass that poses people, and what it reads.
 struct Posing {
     wardrobe: crate::people::Wardrobe,
+    /// How many of them move; the rest are extras, already posed.
+    live: usize,
     pipeline: ComputePipeline,
     group: BindGroup,
     groups: u32,
@@ -436,6 +463,12 @@ pub struct Renderer {
     upload: Buffer,
     /// The solid draw lists never change: recorded once, replayed every pass (shadow, then main).
     bundles: [RenderBundle; 3],
+    /// The same passes for crowds of people, solid and cut out: who is drawn changes with every sample.
+    people: [[Stage; 2]; 3],
+    troupes: Vec<Troupe>,
+    crowded: Vec<(u32, bool)>,
+    musters: Vec<Muster>,
+    roll: Buffer,
     data: Vec<[f32; OBJECT_FLOATS]>,
     draws: Vec<Draw>,
     transparent: Vec<u32>,
@@ -477,14 +510,27 @@ impl Renderer {
         let mut transparent = Vec::new();
         let mut moving = Vec::new();
         let mut cutout = Vec::new();
+        let (mut troupes, mut listed, mut crowded): (Vec<Troupe>, usize, Vec<(u32, bool)>) = (Vec::new(), 0, Vec::new());
         let mut looks: Vec<[u16; 4]> = Vec::new();
         let mut index: Vec<u32> = Vec::new();
         let mut rest: Vec<crate::people::Rest> = Vec::new();
         let mut shifts: Vec<crate::people::Shift> = Vec::new();
+        let (mut live, mut stills) = (0, Vec::new());
         let wardrobe = match cast {
-            Some(c) if !c.actors.is_empty() => Some(crate::people::Wardrobe::open(c.actors, c.rig)?),
+            Some(c) if !c.actors.is_empty() || !c.extras.is_empty() => {
+                live = c.actors.len();
+                let mut actors = c.actors;
+                for e in c.extras {
+                    if e.poses.len() != 3 { return Err("an extra stands in three poses".into()); }
+                    actors.push(e.actor);
+                    stills.push(e.poses);
+                }
+                Some(crate::people::Wardrobe::open(actors, c.rig)?)
+            }
             _ => None,
         };
+        // Where a crowd's vertices go in its second and third poses.
+        let mut acts: Vec<[f32; 4]> = Vec::new();
         for (i, mesh) in meshes.into_iter().enumerate() {
             let shared = match mesh.of {
                 Some(j) if j < i && mesh.positions.is_empty() => {
@@ -502,10 +548,44 @@ impl Renderer {
                 return Err(format!("mesh {i}: expected complete triangles with normals").into());
             }
             let start = vertices.len() / 6;
+            let mut acting = 0.0;
+            let mut act = |thin: &crate::people::Thin, vertices: &mut Vec<f32>, looks: &mut Vec<[u16; 4]>| {
+                let from = vertices.len() / 6;
+                acting = acts.len() as f32 - 2.0 * from as f32;
+                for (k, (p, n)) in thin.acts[0].iter().enumerate() {
+                    vertices.extend_from_slice(p);
+                    vertices.extend_from_slice(n);
+                    for a in &thin.acts[1..3] {
+                        let (p, n) = a[k];
+                        let small = n.map(|v| ((v * 127.0).round() as i32 & 0xff) as u32);
+                        acts.push([p[0], p[1], p[2], f32::from_bits(small[0] | small[1] << 8 | small[2] << 16)]);
+                    }
+                }
+                looks.extend(thin.uv.iter().zip(&thin.scalp).map(|(uv, s)| [uv[0], uv[1], (s * 255.0) as u16, 0]));
+                from as u32..(vertices.len() / 6) as u32
+            };
+            let mut details: Vec<Range<u32>> = vec![];
             let mut low = [f32::INFINITY; 3];
             let mut high = [f32::NEG_INFINITY; 3];
-            for (p, n) in mesh
-                .positions
+            let rigid = mesh.poses.len() == 3;
+            if rigid {
+                let v3 = |v: &[f32]| [v[0], v[1], v[2]];
+                let stood: Vec<Vec<([f32; 3], [f32; 3])>> = mesh.poses.iter().map(|m| mesh.positions.chunks_exact(3).zip(mesh.normals.chunks_exact(3)).map(|(p, n)| {
+                    (std::array::from_fn(|r| m[r] * p[0] + m[4 + r] * p[1] + m[8 + r] * p[2] + m[12 + r]), std::array::from_fn(|r| {
+                        let size = |c: usize| (m[c] * m[c] + m[c + 1] * m[c + 1] + m[c + 2] * m[c + 2]).max(1e-12);
+                        m[r] * n[0] / size(0) + m[4 + r] * n[1] / size(4) + m[8 + r] * n[2] / size(8)
+                    }))
+                }).collect()).collect();
+                let rest: Vec<[f32; 3]> = stood[0].iter().map(|p| p.0).collect();
+                let index: Vec<u32> = (0..rest.len() as u32).collect();
+                let extent = (0..3).map(|k| rest.iter().fold((f32::MAX, f32::MIN), |(a, b), p| (a.min(v3(p)[k]), b.max(p[k])))).fold(0.0f32, |a, (l, h)| a.max(h - l));
+                // Thinning would eat something slight, such as a pole.
+                for cell in CELLS.map(|k| k * mesh.crowd.map_or(0.05, |c| c.cell) * 0.5) {
+                    let fine = if rest.len() < 200 { 1e-4 } else { cell.min(extent * 0.12) };
+                    details.push(act(&crate::people::thin(&rest, &stood, &vec![[0, 0]; rest.len()], &[], &index, |_| fine), &mut vertices, &mut looks));
+                }
+            }
+            for (p, n) in mesh.positions[..if rigid { 0 } else { mesh.positions.len() }]
                 .chunks_exact(3)
                 .zip(mesh.normals.chunks_exact(3))
             {
@@ -516,9 +596,14 @@ impl Renderer {
                 vertices.extend_from_slice(p);
                 vertices.extend_from_slice(n);
             }
-            looks.resize(vertices.len() / 6, [0, 0, u16::MAX, u16::MAX]);
+            if !rigid { looks.resize(vertices.len() / 6, [0, 0, u16::MAX, u16::MAX]); }
             let mut triangles = None;
-            if let Some(part) = &mesh.figure {
+            if let (Some(part), Some(c)) = (&mesh.figure, &mesh.crowd) {
+                let wardrobe = wardrobe.as_ref().ok_or_else(|| format!("mesh {i}: a figure needs a cast"))?;
+                let poses = part.who.checked_sub(live).and_then(|k| stills.get(k)).ok_or_else(|| format!("mesh {i}: a crowd is made of extras"))?;
+                for t in wardrobe.still(part, poses, &CELLS.map(|k| k * c.cell))? { details.push(act(&t, &mut vertices, &mut looks)); }
+                (low, high) = ([0.0; 3], [0.0; 3]);
+            } else if let Some(part) = &mesh.figure {
                 let wardrobe = wardrobe.as_ref().ok_or_else(|| format!("mesh {i}: a figure needs a cast"))?;
                 let mut s = wardrobe.surface(part, part.who as u32)?;
                 let (vertex, shift) = (start as u32, shifts.len() as u32);
@@ -554,11 +639,23 @@ impl Renderer {
                 }
                 Some(c) => {
                     let base = CROWD | (i as u32) << 20;
-                    base..base + c.count
+                    base..base + if c.of > 0 { (c.count + c.of - 1 - c.which.min(c.of - 1)) / c.of } else { c.count }
                 }
                 None => i as u32..i as u32 + 1,
             };
+            // Meshes of one figure follow each other and share its members.
+            let mut troupe = None;
+            if let (Some(c), Ok(details)) = (mesh.crowd, <[Range<u32>; DETAILS]>::try_from(details)) {
+                if c.count as usize + listed > CROWD_MEMBERS as usize / 2 { return Err(format!("mesh {i}: too many people in one world").into()); }
+                let same = |t: &Troupe| { let q = t.crowd; (q.count, q.of, q.which, q.seed.to_bits()) == (c.count, c.of, c.which, c.seed.to_bits()) };
+                if !troupes.last().is_some_and(same) { listed += c.count.div_ceil(c.of.max(1)) as usize; troupes.push(Troupe { crowd: c, mesh: i, triangles: [0; DETAILS] }); }
+                let last = troupes.len() - 1;
+                for (n, d) in troupes[last].triangles.iter_mut().zip(&details) { *n += d.len() / 3; }
+                troupe = Some((last, details));
+            }
+            let people = troupe.is_some();
             draws.push(Draw {
+                troupe,
                 vertices: range,
                 index: triangles,
                 instances,
@@ -588,6 +685,10 @@ impl Renderer {
                     0.0, c.count as f32, c.length, 1.0,
                 ]);
             }
+            if let Some(c) = mesh.crowd {
+                object[26] = acting;
+                object[27] = if c.of > 0 { (c.pace as u32 * 65536 + u32::from(c.mixed) * 32768 + c.of * 256 + c.which) as f32 } else { 0.0 };
+            }
             if let Some(name) = &mesh.picture {
                 object[40] = if mesh.finish == 12 { library.skins.get(name) } else { library.cloths.get(name) };
             }
@@ -601,7 +702,9 @@ impl Renderer {
             }
             data.push(object);
             if start != end && mesh.opacity > 0.0 {
-                if mesh.opacity < 1.0 {
+                if people {
+                    crowded.push((i as u32, mesh.cutout));
+                } else if mesh.opacity < 1.0 {
                     transparent.push(i as u32);
                 } else if mesh.cutout {
                     cutout.push(i as u32);
@@ -620,6 +723,8 @@ impl Renderer {
         });
         let fixed = |contents: &[u8], usage| device.create_buffer_init(&util::BufferInitDescriptor { label: None, contents, usage });
         let looks = fixed(bytemuck::cast_slice(&looks), BufferUsages::VERTEX);
+        if acts.is_empty() { acts.push([0.0; 4]); }
+        let acts = fixed(bytemuck::cast_slice(&acts), BufferUsages::STORAGE);
         if index.is_empty() { index.push(0); }
         let index = fixed(bytemuck::cast_slice(&index), BufferUsages::INDEX);
         let [skins, cloths] = &library.views;
@@ -635,7 +740,7 @@ impl Renderer {
             Some(wardrobe) if !rest.is_empty() => {
                 use crate::people::{Shift, JOINTS, UNITS};
                 if shifts.is_empty() { shifts.push(bytemuck::Zeroable::zeroed()); }
-                let people = wardrobe.bodies.len() as u64;
+                let people = live as u64;
                 let module = device.create_shader_module(include_wgsl!("skin.wgsl"));
                 let constants = std::collections::HashMap::from([("JOINTS".to_string(), JOINTS as f64), ("UNITS".to_string(), UNITS as f64)]);
                 let pipeline = device.create_compute_pipeline(&ComputePipelineDescriptor {
@@ -654,7 +759,7 @@ impl Renderer {
                     entries: &[&rest, &shifts, &palette, &face, &vertices].iter().enumerate()
                         .map(|(i, b)| BindGroupEntry { binding: i as u32, resource: b.as_entire_binding() }).collect::<Vec<_>>(),
                 });
-                Some(Posing { wardrobe, pipeline, group, groups, palette, face })
+                Some(Posing { wardrobe, live, pipeline, group, groups, palette, face })
             }
             _ => None,
         };
@@ -801,6 +906,9 @@ impl Renderer {
             BindGroupEntry { binding: 12, resource: BindingResource::TextureView(cloths) },
             BindGroupEntry { binding: 13, resource: BindingResource::Sampler(&trilinear) },
         ];
+        let acted = BindGroupEntry { binding: 14, resource: acts.as_entire_binding() };
+        let roll = buffer(listed.max(1) as u64 * 8, BufferUsages::STORAGE | BufferUsages::COPY_DST);
+        let named = BindGroupEntry { binding: 15, resource: roll.as_entire_binding() };
         let scene = [
             BindGroupEntry {
                 binding: 0,
@@ -829,13 +937,16 @@ impl Renderer {
             pictures[0].clone(),
             pictures[1].clone(),
             pictures[2].clone(),
+            acted.clone(),
+            named.clone(),
         ];
-        let cut_scene = [scene[0].clone(), scene[1].clone(), pictures[1].clone(), pictures[2].clone()];
+        let placed = [scene[0].clone(), scene[1].clone(), acted.clone(), named.clone()];
+        let cut_scene = [scene[0].clone(), acted.clone(), named.clone(), scene[1].clone(), pictures[1].clone(), pictures[2].clone()];
         let shadows_cut = stage("shadow_cut_vs", Some("cut"), &mesh_layout, Some(true), 1, HDR, None, &cut_scene);
         let depths_cut = stage("cut_vs", Some("cut"), &mesh_layout, Some(true), 1, HDR, None, &cut_scene);
         let opaque_cut = stage("vs", Some("shade_cut"), &mesh_layout, Some(true), MSAA, HDR, None, &scene);
         // The lit vertex stage with no fragment: depth only, at one sample.
-        let depths = stage("vs", None, &mesh_layout, Some(true), 1, HDR, None, &scene[..2]);
+        let depths = stage("vs", None, &mesh_layout, Some(true), 1, HDR, None, &placed);
         let occlude = stage(
             "screen",
             Some("occlude"),
@@ -862,7 +973,7 @@ impl Renderer {
             1,
             HDR,
             None,
-            &scene[..2],
+            &placed,
         );
         let opaque = stage(
             "vs",
@@ -1125,6 +1236,11 @@ impl Renderer {
             objects,
             upload,
             bundles,
+            people: [[shadows, shadows_cut], [opaque, opaque_cut], [depths, depths_cut]],
+            troupes,
+            crowded,
+            musters: vec![],
+            roll,
             data,
             draws,
             transparent,
@@ -1160,7 +1276,8 @@ impl Renderer {
         let camera_bytes = CAMERA_FLOATS as u64 * 4;
         let scene_bytes = camera_bytes + self.data.len() as u64 * OBJECT_BYTES;
         let (palette_bytes, face_bytes) = self.posing.as_ref().map_or((0, 0), |p| (p.palette.size(), p.face.size()));
-        let stride = scene_bytes + palette_bytes + face_bytes;
+        let roll_bytes = self.roll.size();
+        let stride = scene_bytes + palette_bytes + face_bytes + roll_bytes;
         if self.upload.size() < stride * samples.len() as u64 {
             self.upload = self.device.create_buffer(&BufferDescriptor {
                 label: None,
@@ -1206,7 +1323,7 @@ impl Renderer {
             );
             if let Some(p) = &self.posing {
                 use crate::people::{JOINTS, UNITS};
-                let n = p.wardrobe.bodies.len();
+                let n = p.live;
                 if sample.people.len() != n { return Err("each sample requires a pose per person".into()); }
                 let mut palette = vec![[[0.0f32; 4]; 3]; n * JOINTS];
                 let mut face = vec![0.0f32; n * UNITS];
@@ -1225,6 +1342,15 @@ impl Renderer {
                 pass.set_bind_group(0, &p.group, &[]);
                 pass.dispatch_workgroups(p.groups, 1, 1);
             }
+            let mut roll = Vec::with_capacity(roll_bytes as usize / 4);
+            let data = &self.data;
+            self.musters = crate::troupe::muster(&self.troupes, |t| { let o = &data[t.mesh]; (std::array::from_fn(|k| o[k]), o[36], o[37]) }, &View {
+                camera: &sample.camera, height: self.size.height as f32,
+                key: [camera[36], camera[37], camera[38]], centre: [camera[68], camera[69], camera[70]], reach: camera[39],
+            }, &mut roll);
+            roll.resize(roll_bytes as usize / 4, 0);
+            upload.extend_from_slice(bytemuck::cast_slice(&roll));
+            encoder.copy_buffer_to_buffer(&self.upload, at + stride - roll_bytes, &self.roll, 0, roll_bytes);
             // Projected w is view-space depth for a WebGL perspective camera.
             let depth = |i: &u32| {
                 let [x, y, z] = self.draws[*i as usize].center;
@@ -1348,6 +1474,7 @@ impl Renderer {
             pass.draw(0..3, 0..1);
         }
         pass.execute_bundles(std::iter::once(&self.bundles[usize::from(!shadow)]));
+        self.crowds(&mut pass, usize::from(!shadow));
         if !shadow && !self.transparent.is_empty() {
             // A bundle leaves the pass with no state bound.
             pass.set_vertex_buffer(0, self.vertices.slice(..));
@@ -1377,6 +1504,26 @@ impl Renderer {
             ..Default::default()
         });
         pass.execute_bundles(std::iter::once(&self.bundles[2]));
+        self.crowds(&mut pass, 2);
+    }
+
+    /// The people of every crowd who are in the picture, each at the detail their size there needs.
+    fn crowds<'a>(&'a self, pass: &mut RenderPass<'a>, which: usize) {
+        if self.crowded.is_empty() { return; }
+        pass.set_vertex_buffer(0, self.vertices.slice(..));
+        pass.set_vertex_buffer(1, self.looks.slice(..));
+        for (cut, stage) in self.people[which].iter().enumerate() {
+            let mut bound = false;
+            for &(i, _) in self.crowded.iter().filter(|c| usize::from(c.1) == cut) {
+                let Some((troupe, details)) = &self.draws[i as usize].troupe else { continue };
+                for (slots, triangles) in self.musters[*troupe][usize::from(which == 0)].iter().zip(details) {
+                    if slots.is_empty() || triangles.is_empty() { continue; }
+                    if !bound { stage.bind(pass); bound = true; }
+                    let base = CROWD | i << 20;
+                    pass.draw(triangles.clone(), base + slots.start..base + slots.end);
+                }
+            }
+        }
     }
 
     fn fullscreen(

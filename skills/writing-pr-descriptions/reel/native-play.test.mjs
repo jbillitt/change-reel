@@ -59,7 +59,8 @@ test('every costume on every kind of body names garments that exist and colours 
   assert.equal(w.cast.actors.length, cast.length);
   for (const a of w.cast.actors) {
     assert.ok(a.wear.length > 4);
-    for (const garment of a.wear) assert.ok(WEAR[garment], garment);
+    // "stripes:1" wears only that region of a garment.
+    for (const garment of a.wear) { const [name, regions = ''] = garment.split(':'); assert.ok(WEAR[name], garment); for (const r of regions.split(',').filter(Boolean)) assert.ok(r in WEAR[name].dye, garment); }
   }
   for (const mesh of w.meshes.filter(m => m.positions)) {
     assert.equal(mesh.positions.length, mesh.normals.length);
@@ -103,7 +104,9 @@ test('a planted foot keeps its mark while the body passes over it, and a gait ca
   for (let i = 1; i < times.length; i++) {
     const [a, b] = [times[i - 1], times[i]].map(t => body(people[0], t));
     // One foot at least is always still on the ground while the other swings.
-    const slip = Math.min(...['ankleL', 'ankleR'].map(n => gap(a[n], b[n])));
+    const sole = z => ['ankleL', 'ankleR'].map(n => { const at = m => m.slice(0, 12).reduce((q, v, i) => (q[i % 4] += v * [0, -.075, z][i >> 2], q), [m[12], m[13], m[14], 1]); return Math.hypot(...at(a[n]).map((v, i) => v - at(b[n])[i])); });
+    // It pivots on the heel as it lands and on the ball as it leaves.
+    const slip = Math.min(...sole(-.055), ...sole(.125));
     if (slip < .004) planted++;
     assert.ok(Math.min(a.ankleL[13], a.ankleR[13]) < .1);
   }
@@ -486,14 +489,22 @@ test('a spun vault turns its wheel, not its body, and a carried prop rides in th
   assert.ok(box.matrix(5.5)[12] < -1, 'and walks off with the carrier');
 });
 
-test('a swarm is one crowd layout (body, head, arms) that grows, cheers and reaches the renderer as samples', () => {
+test('a swarm is seven dressed people on one crowd layout that grows, cheers and reaches the renderer as samples', () => {
   const props = [{ id: 'fans', kind: 'swarm', figure: 'person', members: 50000, layout: 'stands', cols: 250, at: [0, 10], face: 180,
     appear: { at: 1, until: 3, curve: 'exponential' } }];
   const action = [{ at: 4, who: 'fans', do: 'cheer', to: .4 }, { at: 5, who: 'fans', do: 'hush' }];
   const sc = scene({ cast: [{ id: 'ana', at: [0, 0] }], props, action, shots: [{ at: 0, on: 'ana', size: 'wide' }] });
-  const crowd = play(sc, clock).objects.filter(o => o.crowd);
-  assert.equal(crowd.length, 11, 'every part of the figure');
-  assert.ok(crowd.every(o => o.crowd === crowd[0].crowd && o.shown === crowd[0].shown), 'every part lands on the same members');
+  const { objects, extras } = play(sc, clock), crowd = objects.filter(o => o.crowd);
+  assert.equal(extras.length, 7);
+  for (const e of extras) assert.equal(e.poses.length, 3, 'waiting, then two to move between');
+  const placing = ({ which, cell, pace, mixed, ...c }) => c;
+  assert.ok(crowd.every(o => o.shown === crowd[0].shown), 'every part shares one count');
+  for (const o of crowd) assert.deepEqual(placing(o.crowd), placing(crowd[0].crowd), 'every part lands on the same members');
+  for (let i = 0; i < 7; i++) {
+    const own = crowd.filter(o => o.crowd.which === i);
+    assert.ok(own.length > 4 && own.some(o => o.figure?.part === 'skin'), 'each is a whole person');
+    assert.ok(own.every(o => o.extra === own[0].extra || o.poses?.length === 3));
+  }
   assert.equal(crowd[0].crowd.count, 50000);
   assert.equal(crowd[0].shown(.5), 0);
   assert.ok(crowd[0].shown(2) > 0 && crowd[0].shown(2) < 25000, 'exponential: most arrive late');
@@ -505,3 +516,42 @@ test('a swarm is one crowd layout (body, head, arms) that grows, cheers and reac
   assert.throws(() => play(scene({ props: [{ ...props[0], members: 2e6 }] }), clock), /members/);
 });
 
+
+test('whoever sits by a seat ends up on it, and sitting on nothing is reported', t => {
+  const warnings = t.mock.method(console, 'warn', () => {}), action = [{ at: 1, who: 'ana', do: 'sit' }];
+  const { people } = play(scene({ cast: [{ id: 'ana', at: [0, .75] }], props: [{ id: 's', kind: 'sofa', at: [0, 0] }], action }), clock);
+  const p = body(people[0], 4), hips = ['L', 'R'].map(s => spot(p['hip' + s])), high = hips[0][1];
+  assert.ok(high > .4 && high < .75, `hips at ${high}`);
+  assert.ok(hips.every(h => Math.abs(h[2]) < .45), 'the hips are over the cushions');
+  for (const s of 'LR') assert.ok(p['ankle' + s][13] < .16, 'feet on the floor');
+  assert.ok(!warnings.mock.calls.some(c => /no seat/.test(c.arguments[0])));
+  play(scene({ cast: [{ id: 'ana', at: [0, 0] }], action }), clock);
+  assert.ok(warnings.mock.calls.some(c => /ana sits with no seat within reach/.test(c.arguments[0])));
+});
+
+test('a hand sent to the face gets there and no arm goes through its own trunk', () => {
+  const at = (act, t) => body(play(scene({ cast: [{ id: 'ana' }], action: [{ at: 1, who: 'ana', do: act }] }), clock).people[0], t);
+  for (const act of ['facepalm', 'think', 'salute']) {
+    const reach = Math.min(...[1.6, 1.9, 2.2].map(t => { const p = at(act, t); return Math.min(gap(p.palmR, p.head), gap(p.palmL, p.head)); }));
+    assert.ok(reach < .3, `${act}: ${reach}`);
+  }
+  for (const act of ['clap', 'facepalm', 'think', 'shrug', 'cheer', 'cross-arms'].filter(a => a !== 'cross-arms')) for (let t = 1; t < 3; t += .2) {
+    const p = at(act, t), size = Math.hypot(...p.torso.slice(0, 3));
+    for (const s of 'LR') {
+      const local = spot(p['palm' + s]).map((v, i) => v - p.torso[12 + i]), side = local[0] * p.torso[0] + local[2] * p.torso[2], front = local[0] * p.torso[8] + local[2] * p.torso[10];
+      const high = p['palm' + s][13];
+      if (high > 1 * size && high < 1.4 * size) assert.ok(Math.hypot(side / size / .12, front / size / .08) > size * .9, `${act} at ${t.toFixed(1)}: ${s} hand inside the chest`);
+    }
+  }
+});
+
+test('a golf club stays above the grass through a whole swing and rests on it at address', () => {
+  for (const [hold, act] of [['driver', 'golf-swing'], ['putter', 'putt'], ['club', 'shrug']]) {
+    const { objects } = play(scene({ cast: [{ id: 'ana', hold }], action: [{ at: 1, who: 'ana', do: act }] }), clock);
+    const shaft = objects.filter(o => o.color === '#c8ccd2' && o.shape === 'cylinder');
+    assert.ok(shaft.length, hold);
+    let low = 9;
+    for (let t = 0; t < 5; t += .05) for (const o of shaft) { const m = o.matrix(t), y = m[13] - Math.abs(m[5]) / 2; low = Math.min(low, y); }
+    assert.ok(low > 0 && low < .15, `${hold}: ${low}`);
+  }
+});
