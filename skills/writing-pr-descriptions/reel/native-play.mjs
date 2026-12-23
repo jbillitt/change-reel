@@ -37,14 +37,14 @@ const EASE = {
   stride: u => { u = clamp(u); const a = .15; return u < a ? u * u / (2 * a * (1 - a)) : u > 1 - a ? 1 - (1 - u) ** 2 / (2 * a * (1 - a)) : (u - a / 2) / (1 - a); }
 };
 
-export const MOVES = { walk: 1.35, run: 3.8, waddle: .75, hop: 1.6, slide: 2.4, fly: 3, drive: 5, move: 2, march: 1.5, sneak: .7, stride: 1.9, roll: 2 };
+export const MOVES = { walk: 1.25, run: 3.8, waddle: .75, hop: 1.6, slide: 2.4, fly: 3, drive: 5, move: 2, march: 1.5, sneak: .7, stride: 1.9, roll: 2 };
 const GAIT = { walk: [1.7, .5], run: [2.9, .95], waddle: [2.6, .3], hop: [2.2, .2], march: [1.9, .75], sneak: [1.2, .35], stride: [1.6, .7] };
 
 // How people walk. `rate` is full cycles (two steps) a second at `pace` metres a second, `duty` the share of a cycle
 // each foot is down, `toe` the heel's rise at push-off, `clear` the height of the swinging foot, `arm` the arm's swing.
 const STEPS = {
-  walk: { rate: .94, pace: 1.35, duty: .61, toe: .62, clear: .022, arm: .25, elbow: .2, lean: .035 },
-  stride: { rate: 1.02, pace: 1.9, duty: .57, toe: .85, clear: .035, arm: .48, elbow: .5, lean: .07 },
+  walk: { rate: 1.04, pace: 1.25, duty: .62, back: .62, off: .38, toe: .78, clear: .018, arm: .25, elbow: .2, lean: .035 },
+  stride: { rate: 1.22, pace: 1.9, duty: .58, back: .61, off: .4, toe: .85, clear: .03, arm: .48, elbow: .5, lean: .07 },
   march: { rate: 1, pace: 1.5, duty: .56, toe: .5, clear: .19, arm: .62, elbow: .16, lean: 0 },
   sneak: { rate: .72, pace: .7, duty: .64, toe: .6, clear: .09, arm: .14, elbow: .9, lean: .26 },
   waddle: { rate: 1.3, pace: .75, duty: .6, toe: .3, clear: .05, arm: .12, elbow: .2, lean: 0 },
@@ -55,17 +55,46 @@ const BALL = .125, HEEL = .055, ANKLE = .075, LEG = .866;
 // One foot at a time: planted on a mark on the authored path, it lands on the heel, rolls flat, leaves by the toe and
 // swings to the next mark. Returns [ahead of the body, ankle height, pitch], so a planted foot never skates.
 function footfall(seg, phase, cycles, scale, g, ramp) {
-  const back = g.duty * .56, front = g.duty - back, cycle = Math.floor(phase + front), u = phase - cycle;
+  const back = g.duty * (g.back ?? .56), front = g.duty - back, cycle = Math.floor(phase + front), u = phase - cycle;
   const path = EASE[seg.ease] || EASE.stride, dir = seg.backwards ? -1 : 1;
   const mark = c => path(clamp(c / cycles));
   const down = u < back, q = down ? 0 : (u - back) / (1 - g.duty), s = down ? (u + front) / g.duty : 0;
-  let pitch = down ? (s < .16 ? -.3 * (1 - smooth(s / .16)) : g.toe * smooth((s - .55) / .45) * .999) : q < .55 ? g.toe * (1 - smooth(q / .55)) : -.3 * smooth((q - .55) / .45);
+  let pitch = down ? (s < .16 ? -.3 * (1 - smooth(s / .16)) : g.toe * smooth((s - (g.off ?? .55)) / (1 - (g.off ?? .55))) * .999) : q < .55 ? g.toe * (1 - smooth(q / .55)) : -.3 * smooth((q - .55) / .45);
   pitch *= ramp * (dir > 0 ? 1 : .3);
   // The ankle rides round the ball as the heel lifts, and round the heel as the toe does.
   const lift = pitch > 0 ? BALL * sin(pitch) + ANKLE * (cos(pitch) - 1) : HEEL * sin(-pitch) + ANKLE * (cos(pitch) - 1);
   const roll = pitch > 0 ? BALL * (1 - cos(pitch)) + ANKLE * sin(pitch) : HEEL * (cos(pitch) - 1) + ANKLE * sin(pitch);
   const at = down ? mark(cycle) : lerp(mark(cycle), mark(cycle + 1), smooth(q));
-  return [clamp((at - path(clamp(phase / cycles))) * seg.travel * dir / max(.01, scale) + roll, -.62, .62), max(0, lift) + g.clear * ramp * sin(PI * q) ** 2, pitch];
+  return [clamp((at - path(clamp(phase / cycles))) * seg.travel * dir / max(.01, scale) + roll, -.62, .62), max(0, lift) + g.clear * ramp * sin(PI * q) ** 2, pitch, down];
+}
+
+// The steps of one walk: whole steps only, so both feet arrive together. Faster is both longer and quicker.
+function stepsOf(e, seg, scale) {
+  const g = STEPS[seg.kind], size = max(.01, (e.spec.scale ?? 1) * scale), time = seg.t1 - seg.t0, speed = seg.travel / (time * size);
+  const cycles = max(1, Math.round(2 * time * g.rate * Math.sqrt(clamp(speed / g.pace, .3, 2.2)) * (e.spec.pace || 1))) / 2;
+  const phase = t => (t - seg.t0) / time * cycles, ramp = t => smooth((t - seg.t0) / .22) * smooth((seg.t1 - t) / .22) * min(1, .35 + .65 * speed / g.pace);
+  return { g, phase, ramp, step: time / cycles / 2, feet: t => [0, .5].map(o => footfall(seg, phase(t) + o, cycles, size, g, ramp(t))) };
+}
+
+// How far the hips sink on a walk, planned for the whole of it. They keep almost level at the height the longest reach
+// needs, with a small smooth rise over each planted leg, and the knees take up the rest. Following the legs instead
+// throws the body up and down by a hand's breadth at every step. Only planted feet count: a swinging one just lifts.
+const HIP_HZ = 60, HIP_PAD = .4;
+function hipSink(e, seg, t, scale) {
+  if (t < seg.t0 - HIP_PAD || t > seg.t1 + HIP_PAD) return 0;
+  if (!seg.hips) {
+    const w = stepsOf(e, seg, scale), run = seg.kind === 'run', n = Math.ceil((seg.t1 - seg.t0 + 2 * HIP_PAD) * HIP_HZ) + 1, at = i => seg.t0 - HIP_PAD + i / HIP_HZ, on = i => at(i) > seg.t0 && at(i) < seg.t1;
+    // Lowest between two planted feet on a walk, over the one planted foot on a run.
+    const wave = i => on(i) ? (run ? .03 : .011) * w.ramp(at(i)) * cos(4 * PI * (w.phase(at(i)) + (run ? -.02 : .213))) : 0;
+    const need = i => on(i) ? max(0, ...w.feet(at(i)).filter(f => f[3]).map(([z, h]) => LEG + .004 - h - sqrt(max(.2, LEG ** 2 - z * z)))) - wave(i) : 0;
+    const slide = (list, half, f) => list.map((_, i) => f(list.slice(max(0, i - half), i + half + 1)));
+    // The highest need within a step either way, then twice its mean over half that: smooth, and never less than the need.
+    const reach = 2 * Math.ceil(clamp(w.step, .2, HIP_PAD) * .55 * HIP_HZ / 2), mean = q => q.reduce((a, b) => a + b, 0) / q.length;
+    const top = slide(Array.from({ length: n }, (_, i) => need(i)), reach, q => max(...q)), level = slide(slide(top, reach / 2, mean), reach / 2, mean);
+    seg.hips = level.map((v, i) => v + wave(i));
+  }
+  const x = (t - seg.t0 + HIP_PAD) * HIP_HZ, i = clamp(Math.floor(x), 0, seg.hips.length - 2);
+  return lerp(seg.hips[i], seg.hips[i + 1], clamp(x - i));
 }
 
 // A jump, or a small hop: load the legs with the arms back, drive up off the toes, hang, land on soft knees, settle.
@@ -672,17 +701,9 @@ export function play(sc, clock) {
     }
     // Gait.
     if (e.contacts && !seg?.strafe && seg && t < seg.t1 && STEPS[seg.kind] && seg.travel > .01) {
-      const g = STEPS[seg.kind], size = max(.01, (e.spec.scale ?? 1) * s.scale), time = seg.t1 - seg.t0, speed = seg.travel / (time * size);
-      // Faster is both longer and quicker. Whole steps only, so both feet arrive together.
-      const steps = max(1, Math.round(2 * time * g.rate * Math.sqrt(clamp(speed / g.pace, .3, 2.2)) * (e.spec.pace || 1))), cycles = steps / 2;
-      const phase = (t - seg.t0) / time * cycles, ramp = smooth((t - seg.t0) / .22) * smooth((seg.t1 - t) / .22) * min(1, .35 + .65 * speed / g.pace);
-      const a = 2 * PI * phase, sw = sin(a - .25) * ramp * (seg.backwards ? -1 : 1);
-      s.feet = [0, .5].map(o => footfall(seg, phase + o, cycles, size, g, ramp));
+      const w = stepsOf(e, seg, s.scale), g = w.g, ramp = w.ramp(t), a = 2 * PI * w.phase(t), sw = sin(a - .25) * ramp * (seg.backwards ? -1 : 1);
+      s.feet = w.feet(t);
       if (g.lean > .2) s.crouch += .15 * ramp;
-      // The hips sink as far as the longer leg needs, and ride up over a straight one.
-      const need = s.feet.map(([z, h]) => LEG + .004 - h - sqrt(max(.2, LEG ** 2 - z * z)) - s.crouch);
-      const sink = Math.log(need.reduce((q, n) => q + Math.exp(n * 70), Math.exp(0))) / 70;
-      s.bob = -sink - .006 * ramp + (seg.kind === 'run' ? -.05 * ramp * cos(2 * a) ** 2 : 0);
       s.support = (seg.kind === 'waddle' ? 1.1 : .3) * cos(a) * ramp; s.sway += (seg.kind === 'waddle' ? .12 : .006) * cos(a) * ramp; s.twist -= .05 * sw * (1 + g.arm); s.head[0] += .045 * sw * (1 + g.arm);
       s.lean += g.lean * ramp; s.head[1] -= g.lean * .7 * ramp;
       // Each arm goes with the other leg, the elbow folding as it comes forward.
@@ -711,6 +732,7 @@ export function play(sc, clock) {
       if (seg.kind === 'march') { s.armL = [-swing * 1.5, .1, 0]; s.armR = [swing * 1.5, .1, 0]; }
       if (seg.kind === 'hop') { s.pos[1] += abs(sin(ph)) * .35 * ramp; s.squash *= 1 + .15 * cos(2 * ph) * ramp; }
     } else if (seg && t < seg.t1 && seg.kind === 'fly' && !seg.curve) s.pos[1] += .06 * sin(t * 4);
+    if (e.contacts) s.bob -= max(0, e.segs.reduce((q, x) => STEPS[x.kind] && !x.strafe && x.travel > .01 ? max(q, hipSink(e, x, t, s.scale)) : q, 0) - s.crouch);
     // Sitting.
     const sit = keyed(e.keys.sit, t, e.spec.sitting ? 1 : 0);
     if (sit && natural) { s.support = 0; s.sway *= 1 - sit; }

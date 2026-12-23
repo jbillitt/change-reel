@@ -76,10 +76,8 @@ export const SETS = {
   },
   office(b, o) {
     const n = b.node(null, M());
-    ground(b, '#6c6f72', 'carpet', 60);
-    b.part(n, 'box', 'plaster', '#dcd6c8', [0, 2, -6], [28, 4.2, .2]);
-    b.part(n, 'box', 'plaster', '#d2ccbd', [-9, 2, 2], [.2, 4.2, 16]);
-    b.part(n, 'box', 'wood', '#5a4a3a', [0, .08, -5.88], [28, .16, .05]);
+    room(b, n, { floor: '#6c6f72', wall: '#dcd6c8', width: 18, depth: 12, height: 4.2, under: 'carpet', deep: true });
+    b.part(n, 'box', 'wood', '#5a4a3a', [0, .08, -5.88], [17.8, .16, .05]); for (const x of [-8.88, 8.88]) b.part(n, 'box', 'wood', '#5a4a3a', [x, .08, 6], [.05, .16, 24]);
     for (const x of [-6, 0, 6]) {
       if (o.screens) continue;
       b.part(n, 'box', 'metal', '#9aa0a8', [x, 2.2, -5.88], [3.2, 1.9, .06]);
