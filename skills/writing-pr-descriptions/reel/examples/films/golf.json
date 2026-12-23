@@ -21,7 +21,12 @@
     "colour": "horn",
     "ending": "button"
   },
-  "story": {"want": "The golfer wants his old club.", "obstacle": "The caddie will not hand it over.", "turn": "The new club sinks it.", "button": "The caddie is not impressed."},
+  "story": {
+    "want": "The golfer wants his old club.",
+    "obstacle": "The caddie will not hand it over.",
+    "turn": "The new club sinks it.",
+    "button": "The caddie is not impressed."
+  },
   "scenes": [
     {
       "type": "frame",
@@ -182,7 +187,7 @@
             {
               "at": {
                 "line": 4,
-                "offset": 3.1
+                "offset": 3.2
               },
               "who": "gallery",
               "do": "cheer",
@@ -227,7 +232,7 @@
             {
               "at": {
                 "line": 4,
-                "offset": -1.3
+                "offset": -1.8
               },
               "who": "golfer",
               "do": "golf-swing"
@@ -235,47 +240,16 @@
             {
               "at": {
                 "line": 4,
-                "offset": 0.32
+                "offset": -0.18
               },
               "who": "ball",
-              "do": "fly",
-              "to": [
-                0.5,
-                0.0,
-                -29.4
-              ],
-              "for": 2.0,
-              "arc": 8,
-              "ease": "linear"
-            },
-            {
-              "at": {
-                "line": 4,
-                "offset": 2.32
-              },
-              "who": "ball",
-              "do": "roll",
+              "do": "hole-out",
               "to": [
                 0,
                 0,
                 -30
               ],
-              "for": 0.7,
-              "ease": "out"
-            },
-            {
-              "at": {
-                "line": 4,
-                "offset": 3.02
-              },
-              "who": "ball",
-              "do": "move",
-              "to": [
-                0,
-                -0.08,
-                -30
-              ],
-              "for": 0.2
+              "flight": 1.4
             }
           ],
           "shots": [

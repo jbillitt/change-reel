@@ -143,9 +143,9 @@ pub struct Part {
     /// Metres a top hangs lower than it was cut, so it meets the trousers.
     #[serde(default)]
     pub hem: f32,
-    /// Hair under a hat: the brim's height over the neck joint, then half the hat's inside width, depth and height.
+    /// Hair under a hat: the hat line's height over the head joint, and its rise for each metre forwards.
     #[serde(default)]
-    pub under: Option<[f32; 4]>,
+    pub under: Option<[f32; 2]>,
 }
 
 /// The rig's answer for one actor and one moment.
@@ -213,7 +213,7 @@ pub struct Body { at: Vec<V3>, eye: f32, joints: Vec<V3>, tips: HashMap<String, 
 
 pub struct Wardrobe { base: Base, garments: Mutex<HashMap<String, Arc<Garment>>>, rig: Rig, pub bodies: Vec<Body>, actors: Vec<Actor> }
 
-struct Garment { refs: Vec<[u16; 3]>, bary: Vec<V3>, off: Vec<V3>, scale: [(usize, usize, f32); 3], uv: Vec<[u16; 2]>, vertex: Vec<u16>, index: Vec<u16>, region: Vec<u8>, hides: Vec<(u16, u16)> }
+struct Garment { refs: Vec<[u16; 3]>, bary: Vec<V3>, off: Vec<V3>, scale: [(usize, usize, f32); 3], uv: Vec<[u16; 2]>, vertex: Vec<u16>, index: Vec<u16>, region: Vec<u8>, hides: Vec<(u16, u16)>, /** Moves with the skull alone, whatever the face does. */ stiff: bool }
 
 fn pairs(v: Vec<u16>) -> Vec<[u16; 2]> { v.chunks_exact(2).map(|p| [p[0], p[1]]).collect() }
 
@@ -228,6 +228,7 @@ impl Garment {
             off: p.vectors("off")?,
             scale: serde_json::from_value(p.head["fit"].clone())?,
             uv: pairs(p.u16s("uv")?), vertex: p.u16s("vertex")?, index: p.u16s("index")?, region: p.u8s("region")?,
+            stiff: p.head.get("stiff").is_some_and(|v| v == true),
             hides: p.u16s("hides")?.chunks_exact(2).map(|h| (h[0], h[1])).collect(),
         })
     }
@@ -605,18 +606,22 @@ impl Wardrobe {
     fn worn(&self, body: &Body, g: &Garment, part: &Part, who: u32) -> Result<Surface> {
         let &Part { region, puff, hem, under, .. } = part;
         let mut at = fitted(body, g);
-        if let Some([brim, wide, deep, tall]) = under {
-            // Hair is pressed flat where the hat goes, and falls free below it.
+        if let Some([line, slope]) = under {
+            // Hair is pressed onto the scalp where the hat goes, and falls free below it.
             let j = body.joints[HEAD];
-            for p in &mut at {
-                let q = [p[0] - j[0], p[1] - j[1] - brim - 0.09 * (p[2] - j[2]), p[2] - j[2] - 0.001];
-                let in_ = ((q[1] + 0.014) / 0.014).clamp(0.0, 1.0);
-                if in_ == 0.0 { continue; }
-                let up = (q[1] / tall).clamp(0.0, 0.97);
-                let room = (1.0 - up.powf(2.5)).powf(0.4);
-                let r = ((q[0] / wide).powi(2) + (q[2] / deep).powi(2)).sqrt().max(1e-5);
-                let k = 1.0 + in_ * ((room / r).min(1.0) - 1.0);
-                *p = [j[0] + q[0] * k, p[1] - (q[1] - up * tall).max(0.0), j[2] + 0.001 + q[2] * k];
+            // The skull's own reach in each direction from its middle, on a grid of ten degrees.
+            let mid = [j[0], j[1] + 0.07, j[2] + 0.01];
+            let turn = |p: V3| { let d = sub(p, mid); let r = dot(d, d).sqrt().max(1e-5); (d, r, (d[0].atan2(d[2]).to_degrees() + 180.0) / 10.0, ((d[1] / r).clamp(-1.0, 1.0).asin().to_degrees() + 90.0) / 10.0) };
+            let mut reach = vec![0.0f32; 37 * 19];
+            for p in body.at[..13380].iter().filter(|p| p[1] > mid[1] - 0.06) {
+                let (_, r, a, e) = turn(*p);
+                if r < 0.16 { for x in 0..2 { for y in 0..2 { let c = &mut reach[(a as usize + x) % 36 + 37 * (e as usize + y).min(18)]; *c = c.max(r); } } }
+            }
+            for p in at.iter_mut() {
+                let (d, r, a, e) = turn(*p);
+                let in_ = ((p[1] - j[1] - line - slope * (p[2] - j[2]) + 0.014) / 0.012).clamp(0.0, 1.0);
+                let most = reach[(a.round() as usize) % 36 + 37 * (e.round() as usize).min(18)];
+                if in_ > 0.0 && most > 0.0 { *p = add(mid, mul(d, 1.0 + in_ * (((most - 0.001) / r).min(1.0) - 1.0))); }
             }
         }
         if hem < 0.0 {
@@ -648,6 +653,7 @@ impl Wardrobe {
                 let (r, b) = (g.refs[v][k] as usize, g.bary[v][k]);
                 // A vertex far off its triangle has large opposite weights; clamp so the skinning stays sane.
                 let share = b.clamp(0.0, 1.0);
+                if g.stiff { *weight.entry(HEAD as u8).or_default() += share; continue; }
                 for (j, p) in self.base.joint[r].iter().zip(self.base.part[r]) { *weight.entry(*j).or_default() += share * p as f32; }
                 for &(u, by, turn) in &self.base.entries[self.base.starts[r] as usize..self.base.starts[r + 1] as usize] {
                     let e = face.entry(u).or_insert(([0.0; 3], [0.0; 3]));

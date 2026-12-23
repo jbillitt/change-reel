@@ -411,12 +411,18 @@ export const SETS = {
     const n = b.node(null, M());
     room(b, n, { floor: '#241a14', wall: '#3a2a22', width: 16, depth: 11, material: 'wood', deep: true, doors: [{ side: -1, z: 3 }] });
     place(b, 'counter', [0, -2.6], { width: 7, till: false, colour: '#3a2418', top: '#2c1a12' }); place(b, 'bottles', [0, -5.2], { width: 6 });
-    for (let i = 0; i < 6; i++) place(b, 'stool', [-3 + i * 1.2, -1.6], { colour: '#7a1a1a' });
+    for (let i = 0; i < 6; i++) place(b, 'stool', [-3 + i * 1.2, -1.78], { colour: '#7a1a1a', counter: true, face: 180 });
+    for (const [x, z] of [[-3.4, 2], [.6, 2.6]]) { place(b, 'table', [x, z], { width: .8, depth: .8, material: 'wood', colour: '#3a2418' }); for (const s of [-1, 1]) place(b, 'chair', [x + s * .72, z], { face: -90 * s, style: 'wood', colour: '#4a2f1c' }); }
     place(b, 'neon', [-5.5, 2.6, -5.3], { colour: '#ff3aa8' }); place(b, 'neon', [5.5, 2.8, -5.3], { colour: '#3affd8', width: 1.6 });
     place(b, 'pool-table', [5, 2]); place(b, 'hanging-lamp', [5, 2], { height: 2.3, power: 8 });
     for (const x of [-2.5, 0, 2.5]) place(b, 'hanging-lamp', [x, -2.4], { height: 2.7, power: 1.5 });
     place(b, 'door', [-8, 3], { face: 90 }); place(b, 'poster', [-7.9, 2, 0], { face: 90, colour: '#c8822a' });
-    return { mood: 'neon', extent: 8, marks: { bar: [0, -1.4], left: [-1.2, -1.2], right: [1.2, -1.2], pool: [5, 3.8] }, obstacles: [[0, -2.6, 3.6, .45], [5, 2, .8, 1.4]] };
+    return { mood: 'neon', extent: 8, marks: { bar: [0, -1.4], left: [-1.2, -1.2], right: [1.2, -1.2], pool: [5, 3.8] }, obstacles: [[0, -2.6, 3.6, .45], [5, 2, .8, 1.4], [-3.4, 2, 1, .4], [.6, 2.6, 1, .4]],
+      extras: [
+        { id: 'table1', at: [-4.12, 2], face: 90, sitting: true, hold: 'pint', with: 'table2' }, { id: 'table2', at: [-2.68, 2], face: -90, sitting: true, with: 'table1' },
+        { id: 'table3', at: [-.12, 2.6], face: 90, sitting: true, with: 'table4' }, { id: 'table4', at: [1.32, 2.6], face: -90, sitting: true, hold: 'pint', with: 'table3' },
+        { id: 'pool1', at: [3.75, 2.9], face: 100, with: 'pool2' }, { id: 'pool2', at: [6.3, 1.5], face: -80, hold: 'pint', with: 'pool1' },
+        { id: 'regular', at: [3, -1.78], face: 170, sitting: true, hold: 'pint' }] };
   },
   // A skatepark half-pipe along x: flat bottom 6 m, quarter pipes of radius 3 to the coping at 3 m, decks, a crowd.
   skatepark(b, o) {

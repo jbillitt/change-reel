@@ -143,7 +143,7 @@ function main() {
     ok.push('native film renderer');
   }
   // npm is a .cmd shim on Windows, so it alone needs a shell; its arguments are fixed.
-  if (!existsSync(join(here, 'node_modules', 'hyperframes'))) {
+  if (!existsSync(join(here, 'node_modules', 'hyperframes')) || !existsSync(join(here, 'node_modules', '@dimforge'))) {
     execFileSync('npm', ['ci', '--no-audit', '--no-fund'], { cwd: here, env, stdio: 'inherit', shell: win });
   }
   ok.push('npm packages');

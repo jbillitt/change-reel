@@ -1,7 +1,7 @@
 // Actors and props for cinematic plays: a tiny scene graph, rigged characters and a prop shelf.
 // Every part is a pure function of time, so any frame can be rendered without a preroll.
 import { multiply } from './motion.js';
-import { bodyHeight, cast, embody, outfit, PEOPLE, RIG } from './people.mjs';
+import { HATS, bodyHeight, cast, embody, outfit, PEOPLE, RIG } from './people.mjs';
 import { quadruped } from './animals.mjs';
 import { droid, FRAME, humanoid } from './robots.mjs';
 
@@ -67,7 +67,7 @@ export function builder() {
   }
   // Walls are 2D segments [x1, z1, x2, z2] that rehearsal keeps the camera from shooting through.
   // Somewhere to sit: the middle of the seat's top, facing the node's +z.
-  const seats = [], seat = (n, ...at) => { for (const p of at) seats.push({ n, at: p }); };
+  const seats = [], seat = (n, ...at) => { const how = Array.isArray(at[0]) ? {} : at.shift(); for (const p of at) seats.push({ n, at: p, ...how }); };
   return { objects, lamps, node, part, lamp, seat, seats, walls: [], people: [], extras: [] };
 }
 
@@ -606,60 +606,12 @@ function armour(b, { torso, hips, shoulder, elbow, palm, hip, knee, ankle }, k, 
   s(ankle, [0, -.028, .05], { w: .112, h: .088, d: .292, r: .04, top: [.8, .62], lean: -.03 }, undefined, edge);
 }
 
+// Hats are garments (tools/bake_hats.py); only the astronaut's glass is built here.
 function hats(b, head, k) {
-  const { part } = b, hat = k.hat || 'none', felt = k.hatColour;
-  const s = (colour, at, o, rot, m = 'felt') => part(head, 'shell', m, colour, at, undefined, rot, 0, o);
-  // Hats come down to the brow and over the tops of the ears, tipped a little back, and stand clear of the hair.
-  const Y = .245, tip = [-.09, 0, 0];
-  const turn = (colour, y, [x, h, z], p, m = 'felt', at = -.012) => part(head, 'lathe', m, colour, [0, y, at], [x, h, z * .945], tip, 0, p);
-  const band = (colour, h = .05, y = Y + .01, x = .216, z = .264) => turn(colour, y, [x, h, z], [[.95, 0], [1, .06], [1, .94], [.95, 1]]);
-  const oval = (r, y0 = 0) => [[.6, y0], [r, y0], [r + .012, y0 + .5], [r, y0 + 1], [.6, y0 + 1]];
-  switch (hat) {
-    case 'none': case 'fedora': case 'beanie': case 'balaclava': break;
-    case 'cap': { const c = felt || '#a83230', dark = shade(c, .82);
-      turn(c, Y, [.215, .205, .26], [[.97, 0], [1, .04], [.995, .2], [.965, .42], [.88, .64], [.73, .82], [.5, .94], [.26, .99], [0, 1]]);
-      // Six stitched panels meet at the button.
-      for (let i = 0; i < 3; i++) part(head, 'lathe', 'felt', dark, [0, Y + .004, -.012], [.2165, .2055, .0025], [tip[0], i * PI / 3 + PI / 6, 0], 0, [[1, 0], [.995, .2], [.965, .42], [.88, .64], [.73, .82], [.5, .94], [.26, .99], [0, 1]]);
-      s(dark, [0, Y + .026, .272], { w: .37, h: .011, d: .25, r: .0054, top: [.96, 1], arch: -.05 }, [.2, 0, 0]);
-      part(head, 'sphere', 'felt', dark, [0, Y + .204, -.031], [.015, .008, .015]); break; }
-    case 'top': { const c = felt || '#17171b';
-      turn(c, Y, [.33, .022, .37], oval(1)); turn(c, Y, [.217, .42, .265], [[.98, 0], [.95, .3], [.96, .7], [1.03, .97], [1, 1], [0, 1]]); band('#5a1f24', .06, Y + .018, .217, .264); break; }
-    case 'cowboy': { const c = felt || '#5f4129';
-      s(c, [0, Y + .002, -.012], { w: .76, h: .018, d: .84, r: .0085, arch: .1 }, tip);
-      // The crown is pinched along the top: a raised rim round a crease.
-      turn(c, Y + .018, [.224, .27, .272], [[1, 0], [.98, .3], [.92, .62], [.84, .88], [.76, .98], [.66, 1], [.52, .95], [.3, .86], [0, .82]]);
-      band(shade(c, .5), .034, Y + .03, .2265, .2745); break; }
-    case 'helmet': { const c = '#a3abb5', m = 'steel';
-      s(c, [0, .235, -.01], { w: .47, h: .6, d: .57, r: .2, bottom: [.92, .84], top: [.86, .84] }, undefined, m); s('#08090a', [0, .262, .262], { w: .33, h: .022, d: .03, r: .008 }, undefined, 'matte');
-      s(shade(c, 1.1), [0, .15, .238], { w: .32, h: .3, d: .13, r: .055, bottom: [.62, .7], top: [1, .8] }, [.06, 0, 0], m); s(shade(c, 1.15), [0, .3, .252], { w: .03, h: .34, d: .05, r: .014 }, [-.12, 0, 0], m);
-      for (let i = 0; i < 4; i++) for (const x of [-1, 1]) s('#08090a', [x * .06, .16 - i * .032, .303 - i * .003], { w: .05, h: .008, d: .012, r: .003 }, [0, x * .3, 0], 'matte');
-      s(shade(c, .8), [0, -.07, -.01], { w: .42, h: .07, d: .44, r: .03, bottom: [1.12, 1.12] }, undefined, m); for (let i = 0; i < 5; i++) s(shade('#a03028', 1 - i * .05), [0, .58 - i * .035, -.06 - i * .075], { w: .05, h: .16, d: .13, r: .024, top: [.5, .8] }, [-.5 - i * .3, 0, 0]); break; }
-    case 'wizard': { const c = felt || k.outfit;
-      turn(c, Y, [.38, .02, .42], oval(1));
-      // One cone that softens and falls back towards its tip.
-      let y = Y + .004, z = -.012, bend = tip[0];
-      for (let i = 0; i < 12; i++) { const r = 1 - i / 12, next = 1 - (i + 1) / 12, h = .07; part(head, 'lathe', 'felt', c, [0, y, z], [.22 * r, h * 1.12, .268 * r], [bend, 0, 0], 0, [[1, 0], [next / r, 1]]); y += h * cos(bend); z += h * sin(bend); if (i > 3) bend -= .1; }
-      band(shade(c, .5), .05, Y + .02, .218, .266); s('#c9a24a', [0, Y + .066, .262], { w: .07, h: .064, d: .016, r: .007 }, [-.18, 0, 0], 'metal'); break; }
-    case 'crown': { const m = 'metal', c = '#d9a93a', y0 = Y + .035;
-      turn(c, y0, [.226, .1, .272], [[.95, 0], [1, .0], [1.02, .05], [1, .14], [1, .86], [1.02, .95], [1, 1], [.95, 1], [.95, 0]], m); part(head, 'sphere', 'felt', '#6a1f2c', [0, y0 + .075, -.012], [.2, .1, .24]);
-      for (let i = 0; i < 8; i++) { const a = i * PI / 4, x = .222 * sin(a), z = .268 * cos(a) - .012, y = y0 - .09 * z;
-        part(head, 'lathe', m, c, [x, y + .092, z], [.042, .075, .012], [0, a, 0], 0, [[1, 0], [.8, .3], [.35, .75], [.16, 1]]); part(head, 'sphere', m, c, [x, y + .178, z], [.016, .016, .016]);
-        part(head, 'sphere', 'enamel', i % 2 ? '#2f5f9a' : '#a12a34', [x * 1.015, y + .05, z * 1.015], [.015, .017, .015]); } break; }
-    case 'chef': { const c = '#f4f2ec'; turn(c, Y, [.218, .17, .266], [[.97, 0], [1, .02], [1, .98], [.97, 1]]);
-      // Pleats gathered into the band and falling softly outwards.
-      for (let i = 0; i < 16; i++) { const a = i * PI / 8, w = i % 2 ? 1 : .93; part(head, 'sphere', 'felt', c, [.13 * w * sin(a), Y + .262 + .008 * (i % 3), .165 * w * cos(a) - .03], [.105, .115, .115], [0, a, 0]); }
-      part(head, 'sphere', 'felt', c, [0, Y + .31, -.03], [.2, .09, .235]); break; }
-    case 'hard-hat': { const c = felt || '#e6b422', m = 'enamel';
-      turn(c, Y + .012, [.245, .245, .298], 'dome', m); turn(c, Y, [.268, .016, .322], oval(1), m); s(c, [0, Y + .03, .285], { w: .36, h: .012, d: .17, r: .0055, arch: -.03 }, [.16, 0, 0], m);
-      // Moulded ribs over the shell, front to back.
-      for (const [x, k] of [[-.062, .972], [0, 1.03], [.062, .972]]) part(head, 'lathe', m, c, [x, Y + .012, -.012], [.013, .25 * k, .284 * k], tip, 0, 'dome'); break; }
-    case 'headset': for (let i = 0; i <= 12; i++) { const a = i * PI / 12; s('#1d1f23', [.222 * cos(a), .235 + .235 * sin(a), -.03], { w: .022, h: .07, d: .05, r: .009 }, [0, 0, a], 'lacquer'); }
-      for (const x of [-1, 1]) { s('#17181b', [x * .205, .2, -.03], { w: .06, h: .15, d: .15, r: .028 }, undefined, 'matte'); s('#2a2d33', [x * .236, .2, -.03], { w: .022, h: .11, d: .11, r: .01 }, undefined, 'lacquer'); }
-      for (let i = 0; i < 6; i++) { const u = i / 5; part(head, 'sphere', 'lacquer', '#1d1f23', [.215 - .13 * u * u, .16 - .085 * u, .03 + .22 * Math.sqrt(u)], [.009, .009, .012]); } part(head, 'sphere', 'matte', '#101113', [.075, .072, .258], [.022, .017, .022]); break;
-    case 'space': part(head, 'sphere', 'glass', '#dfefff', [0, .2, .01], [.36, .36, .36]); part(head, 'torus', 'metal', '#c9ced6', [0, -.09, 0], [.36, .28, .34]); s('#e9ebee', [0, .3, -.12], { w: .64, h: .5, d: .46, r: .2, bottom: [1, .8] }, undefined, 'glass');
-      break;
-    default: throw Error(`Unknown hat "${hat}"; use none, fedora, beanie, cap, top, cowboy, wizard, crown, chef, hard-hat, headset, helmet, space, balaclava`);
-  }
+  const hat = k.hat || 'none';
+  if (!HATS.includes(hat)) throw Error(`Unknown hat "${hat}"; use ${HATS.join(', ')}`);
+  if (hat !== 'space') return;
+  b.part(head, 'sphere', 'glass', '#dfefff', [0, .2, .01], [.34, .35, .35]); b.part(head, 'torus', 'metal', '#c9ced6', [0, -.09, 0], [.34, .26, .33]);
 }
 
 // A node at the hand that cancels the hand's rotation, so a long prop stays upright in the world.
@@ -1011,7 +963,7 @@ Object.assign(PROPS, {
     b.part(n, 'loft', 'metal', c, undefined, undefined, undefined, 0, { around: 12, sections: [[.085, .06, 0, .03, .03], [.14, .1, 0, .022, .022], [.17, .165, 0, .014, .014]] }); b.part(n, 'loft', 'lacquer', '#1c1c20', undefined, undefined, undefined, 0, { around: 10, sections: [[-.085, .165, 0, .011, .014], [-.075, .25, 0, .012, .015], [0, .285, 0, .013, .016], [.075, .25, 0, .012, .015], [.085, .17, 0, .01, .013]] }); return .3; },
   teacup(b, n, o) { b.part(n, 'cylinder', 'enamel', '#f4f0e8', [0, .005, 0], [.09, .01, .09]); b.part(n, 'lathe', 'enamel', o.colour || '#f4f0e8', [0, .01, 0], [.05, .06, .05], undefined, 0, [[0, 0], [.7, 0], [1, 1], [0, 1]]); b.part(n, 'cylinder', 'matte', '#7a4a2a', [0, .06, 0], [.045, .002, .045]); return .07; },
   present(b, n, o) { const s = o.size || .5, c = o.colour || '#c83a5a', r = o.ribbon || '#f2c23a'; b.part(n, 'box', 'paper', c, [0, s * .45, 0], [s, s * .9, s]); for (const k of [0, 1]) b.part(n, 'box', 'cloth', r, [0, s * .45, 0], k ? [s * 1.01, s * .91, s * .12] : [s * .12, s * .91, s * 1.01]); const lid = b.node(n, t => M([0, s * .9, -s / 2], [-o.hinge(t) * 1.9, 0, 0])); b.part(lid, 'box', 'paper', c, [0, s * .07, s / 2], [s * 1.06, s * .14, s * 1.06]); b.part(lid, 'torus', 'cloth', r, [0, s * .2, s / 2], [s * .2, s * .2, s * .2], [0, 0, PI / 2]); b.part(n, 'sphere', 'matte', o.glow || '#fff2c8', [0, s * .8, 0], [s * .3, s * .1, s * .3], undefined, t => 5 * o.hinge(t)); return s; },
-  stool(b, n, o) { b.seat(n, [0, .82, .04]); b.part(n, 'cylinder', 'lacquer', o.colour || '#8a2a2a', [0, .78, 0], [.2, .08, .2]); b.part(n, 'cylinder', 'metal', '#8a8e96', [0, .38, 0], [.03, .76, .03]); b.part(n, 'torus', 'metal', '#8a8e96', [0, .3, 0], [.18, .18, .18]); return .82; },
+  stool(b, n, o) { b.seat(n, { turns: true, rest: !!o.counter }, [0, .82, .04]); b.part(n, 'cylinder', 'lacquer', o.colour || '#8a2a2a', [0, .78, 0], [.2, .08, .2]); b.part(n, 'cylinder', 'metal', '#8a8e96', [0, .38, 0], [.03, .76, .03]); b.part(n, 'torus', 'metal', '#8a8e96', [0, .3, 0], [.18, .18, .18]); return .82; },
   bottles(b, n, o) {
     const w = o.width || 3, wine = [[0, 0], [.96, 0], [1, .03], [1, .58], [.86, .68], [.42, .78], [.34, .84], [.34, .97], [.42, .98], [.42, 1], [0, 1]], flask = [[0, 0], [.95, 0], [1, .04], [1, .7], [.7, .8], [.36, .84], [.34, .94], [.46, .95], [.46, 1], [0, 1]];
     b.part(n, 'box', 'wood', '#2a1c14', [0, 1.4, 0], [w, 2.8, .3]);

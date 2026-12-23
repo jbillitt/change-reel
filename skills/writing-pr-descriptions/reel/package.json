@@ -4,6 +4,7 @@
   "description": "Local-only change reels for writing-pr-descriptions",
   "type": "module",
   "dependencies": {
+    "@dimforge/rapier3d-compat": "0.19.3",
     "@fontsource-variable/archivo": "5.3.0",
     "@fontsource/caveat": "5.3.0",
     "@fontsource/jetbrains-mono": "5.3.0",

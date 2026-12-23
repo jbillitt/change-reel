@@ -74,6 +74,16 @@ const STYLES = {
 };
 const USUAL = { man: ['short', 'short', 'crop', 'slick', 'short'], woman: ['long', 'ponytail', 'bob', 'bob', 'short', 'long'] };
 const FULL = ['helmet', 'balaclava'];
+export const HATS = ['none', 'fedora', 'beanie', 'cap', 'top', 'cowboy', 'wizard', 'crown', 'chef', 'hard-hat', 'headset', 'helmet', 'space', 'balaclava'];
+// A hat's garment, the colours of its regions (undefined keeps the painted one) and what they are made of.
+const HATTERY = {
+  cap: c => ['cap', [c ?? '#7d2a2c', tone(c ?? '#7d2a2c', .5)]], beanie: c => ['beanie', [c ?? '#3f5a6b']],
+  cowboy: c => ['cowboy', [c ?? '#6b4c31', tone(c ?? '#6b4c31', .42), undefined], ['garment', 'leather', 'plate']], top: c => ['top', [c ?? '#17171b', '#3a1418'], ['leather', 'garment']],
+  wizard: (c, k) => ['wizard', [c ?? k.outfit, tone(c ?? k.outfit, .4), undefined], ['garment', 'leather', 'plate']], chef: c => ['chef', [c ?? '#f1efe8']],
+  'hard-hat': c => ['hard-hat', [c ?? '#e0ab1c', '#1c1d20', '#f2f0ea'], ['moulded', 'garment', 'moulded']],
+  crown: () => ['crown', [undefined, '#ece6da', '#8c1a26', '#1f4a8c', '#5c1626'], ['plate', 'moulded', 'moulded', 'moulded', 'garment']],
+  helmet: () => ['helm', [undefined, undefined, '#101114'], ['plate', 'plate', 'garment']], headset: () => ['headset', ['#1d1f23', '#121316', '#3a3e46'], ['moulded', 'garment', 'moulded']],
+};
 
 export function outfit(k, pick) {
   const c = k.outfit, legs = k.trousers, w = k.sex === 'woman', out = [];
@@ -111,6 +121,7 @@ export function outfit(k, pick) {
   if (k.gloves && !metal && k.hat !== 'space') put('gloves', k.gloves, { puff: .002 });
 
   put('teeth', '#aaa399'); put('tongue');
+  if (HATTERY[k.hat]) { const [name, colours, materials] = HATTERY[k.hat](k.hatColour, k); put(name, colours, { materials }); }
   if (k.hat === 'helmet') return out;
   put('lashes', '#17110e');
   put('brow_' + pick(w ? [2, 5, 10] : [1, 3, 12], 25), k.brows || tone(k.hair, .75));
@@ -124,11 +135,10 @@ export function outfit(k, pick) {
   if (covered && hair === 'bob') hair = 'lob';
   if (covered && hair && !['long', 'ponytail', 'lob', 'bob'].includes(hair)) hair = 'slick';
   if (FULL.includes(k.hat)) hair = null;
-  if (hair) { put(hair, k.hair, covered && !['fedora', 'beanie', 'crown'].includes(k.hat) ? { pressed: true } : {}); k.scalp = k.hair; }
+  if (hair) { put(hair, k.hair, WEAR[k.hat]?.under ? { pressed: WEAR[k.hat].under } : {}); k.scalp = k.hair; }
   if (k.hat === 'balaclava') put('hood', k.hatColour || '#17171b', { puff: .007 });
   if (k.accessories?.includes('mask')) put('mask', k.maskColour || '#141418', { puff: .006 });
   if (k.hat === 'fedora') put('fedora', k.hatColour || '#4a423a', { puff: .004 });
-  if (k.hat === 'beanie') put('cloche', [k.hatColour || '#3f5a6b', tone(k.hatColour || '#3f5a6b', .7)], { puff: .003 });
   if (k.beard) put({ short: 'goatee', moustache: 'moustache' }[k.beardLength] || 'beard', k.beard);
   if (k.moustache) put('moustache', typeof k.moustache === 'string' ? k.moustache : k.hair);
   if (k.glasses) put('glasses', typeof k.glasses === 'string' ? k.glasses : '#241d1c');
@@ -155,15 +165,13 @@ export function embody(b, k, { root, joints, pose, hands }) {
   const add = (o, part, region, puff = 0, hem = 0, under) => b.objects.push({ color: '#ffffff', glow: 0, ...o, figure: { who, part, region, puff, hem, under }, fixed: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1] });
   add({ ...skin, color: k.complexion || '#ffffff', picture: `skins/${facts.skin}`, dye: k.scalp ? [...linear(k.scalp).map(v => v * .8), .88] : undefined }, 'skin');
   add({ shape: 'figure', material: 'eye', color: k.eyeColour || '#4a2e1a' }, 'eyes');
-  // The room inside a hat, as hats() in native-cast.mjs sets it on the head.
-  const tall = (facts.top - facts.chin[1]) / .42, inside = [facts.chin[1] + .25 * tall, .212 * .45 - .005, .245 * .56 - .005, .195 * tall];
   for (const w of wear) {
     const g = WEAR[w.name];
     if (!g) throw Error(`${k.id}: no garment "${w.name}"`);
     const base = g.kind === 'mouth' ? { shape: 'figure', material: 'enamelled' } : ['hair', 'brow', 'lash', 'beard'].includes(g.kind) ? (w.name === 'afro' ? { ...strands, material: 'coils' } : strands) : { ...cloth, material: w.material || 'garment' };
     for (const r of drawn(w)) {
       const colour = tint(w, r);
-      add({ ...base, color: colour || '#ffffff', picture: g.picture, relief: g.relief, dye: [...(g.dye?.[r] || [.5, .5, .5]), colour ? w.dye ?? 1 : 0] }, w.name, +r, w.puff, w.hem, w.pressed && inside);
+      add({ ...base, ...(w.materials && { material: w.materials[r] ?? w.materials.at(-1) }), color: colour || '#ffffff', picture: g.picture, relief: g.relief, dye: [...(g.dye?.[r] || [.5, .5, .5]), colour ? w.dye ?? 1 : 0] }, w.name, +r, w.puff, w.hem, w.pressed);
     }
   }
   return facts;

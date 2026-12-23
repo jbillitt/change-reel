@@ -11,6 +11,28 @@
 ]
 }
 },
+"beanie": {
+"kind": "hat",
+"triangles": 11520,
+"picture": "wear/beanie",
+"relief": "wear/beanie_relief",
+"dye": {
+"0": [
+0.2097,
+0.2097,
+0.2097
+],
+"1": [
+0.2091,
+0.2091,
+0.2091
+]
+},
+"under": [
+0.05625,
+0.31183
+]
+},
 "beard": {
 "kind": "beard",
 "triangles": 5682,
@@ -180,6 +202,28 @@
 ]
 }
 },
+"cap": {
+"kind": "hat",
+"triangles": 17840,
+"picture": "wear/cap",
+"relief": "wear/cap_relief",
+"dye": {
+"0": [
+0.2618,
+0.2618,
+0.2618
+],
+"1": [
+0.1627,
+0.1627,
+0.1627
+]
+},
+"under": [
+0.06336,
+0.30108
+]
+},
 "cargo": {
 "kind": "suit",
 "triangles": 392,
@@ -192,6 +236,23 @@
 ]
 },
 "relief": "wear/cargo_relief"
+},
+"chef": {
+"kind": "hat",
+"triangles": 34560,
+"picture": "wear/chef",
+"relief": "wear/chef_relief",
+"dye": {
+"0": [
+0.2631,
+0.2631,
+0.2631
+]
+},
+"under": [
+0.07022,
+0.21505
+]
 },
 "cloche": {
 "kind": "hat",
@@ -210,6 +271,33 @@
 ]
 }
 },
+"cowboy": {
+"kind": "hat",
+"triangles": 19680,
+"picture": "wear/cowboy",
+"relief": "wear/cowboy_relief",
+"dye": {
+"0": [
+0.2636,
+0.2636,
+0.2636
+],
+"1": [
+0.2885,
+0.2885,
+0.2885
+],
+"2": [
+0.493,
+0.493,
+0.4659
+]
+},
+"under": [
+0.06954,
+0.1828
+]
+},
 "crop": {
 "kind": "hair",
 "triangles": 3678,
@@ -221,6 +309,43 @@
 0.0108
 ]
 }
+},
+"crown": {
+"kind": "hat",
+"triangles": 49856,
+"picture": "wear/crown",
+"relief": "wear/crown_relief",
+"dye": {
+"0": [
+0.5626,
+0.3127,
+0.0606
+],
+"1": [
+0.7106,
+0.6739,
+0.6038
+],
+"2": [
+0.2633,
+0.2633,
+0.2633
+],
+"3": [
+0.2633,
+0.2633,
+0.2633
+],
+"4": [
+0.2616,
+0.2616,
+0.2616
+]
+},
+"under": [
+0.09154,
+0.1828
+]
 },
 "derbies": {
 "kind": "suit",
@@ -441,6 +566,79 @@
 0.0296,
 0.0025,
 0.0
+]
+}
+},
+"hard-hat": {
+"kind": "hat",
+"triangles": 25024,
+"picture": "wear/hard-hat",
+"relief": "wear/hard-hat_relief",
+"dye": {
+"0": [
+0.2623,
+0.2623,
+0.2623
+],
+"1": [
+0.2642,
+0.2642,
+0.2642
+],
+"2": [
+0.2633,
+0.2633,
+0.2633
+]
+},
+"under": [
+0.07465,
+0.17204
+]
+},
+"headset": {
+"kind": "hat",
+"triangles": 10020,
+"picture": "wear/headset",
+"relief": "wear/headset_relief",
+"dye": {
+"0": [
+0.2633,
+0.2633,
+0.2633
+],
+"1": [
+0.2645,
+0.2645,
+0.2645
+],
+"2": [
+0.2634,
+0.2634,
+0.2634
+]
+}
+},
+"helm": {
+"kind": "hat",
+"triangles": 17708,
+"picture": "wear/helm",
+"relief": "wear/helm_relief",
+"dye": {
+"0": [
+0.2704,
+0.2898,
+0.3205
+],
+"1": [
+0.4837,
+0.2663,
+0.0579
+],
+"2": [
+0.0055,
+0.0055,
+0.0055
 ]
 }
 },
@@ -909,6 +1107,28 @@
 ]
 }
 },
+"top": {
+"kind": "hat",
+"triangles": 20152,
+"picture": "wear/top",
+"relief": "wear/top_relief",
+"dye": {
+"0": [
+0.2566,
+0.2566,
+0.2566
+],
+"1": [
+0.231,
+0.231,
+0.231
+]
+},
+"under": [
+0.07465,
+0.17204
+]
+},
 "trainers": {
 "kind": "suit",
 "triangles": 3064,
@@ -980,5 +1200,32 @@
 ]
 },
 "relief": "wear/trousersuit_relief"
+},
+"wizard": {
+"kind": "hat",
+"triangles": 28560,
+"picture": "wear/wizard",
+"relief": "wear/wizard_relief",
+"dye": {
+"0": [
+0.2643,
+0.2643,
+0.2643
+],
+"1": [
+0.2619,
+0.2619,
+0.2619
+],
+"2": [
+0.531,
+0.3018,
+0.0652
+]
+},
+"under": [
+0.06511,
+0.22581
+]
 }
 }

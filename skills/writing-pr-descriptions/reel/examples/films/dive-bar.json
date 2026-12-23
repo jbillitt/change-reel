@@ -21,7 +21,12 @@
     "colour": "harp",
     "ending": "ring"
   },
-  "story": {"want": "The old regular wants his spot at the bar.", "obstacle": "The new one has the flag, and few words.", "turn": "The new one sends back nothing at all.", "button": "Same again?"},
+  "story": {
+    "want": "The old regular wants his spot at the bar.",
+    "obstacle": "The new one has the flag, and few words.",
+    "turn": "The new one sends back nothing at all.",
+    "button": "Same again?"
+  },
   "scenes": [
     {
       "type": "frame",
@@ -39,8 +44,8 @@
               "id": "bff",
               "kind": "worker",
               "at": [
-                -2.4,
-                -1.2
+                -1.7,
+                -0.5
               ],
               "face": 60,
               "voice": "am_michael",
@@ -50,23 +55,24 @@
               "id": "rust",
               "kind": "person",
               "at": [
-                1.2,
-                -1.2
+                0.6,
+                -1.78
               ],
-              "face": -70,
+              "face": 186,
               "voice": "af_nova",
               "outfit": "#3a2a22",
               "costume": "field",
-              "hold": "pint"
+              "hold": "pint",
+              "sitting": true
             },
             {
               "id": "barman",
               "kind": "person",
               "at": [
-                0.4,
-                -3.6
+                2.7,
+                -3.8
               ],
-              "face": 0,
+              "face": 10,
               "voice": "bm_george"
             }
           ],
@@ -75,32 +81,84 @@
               "id": "glass",
               "kind": "mug",
               "at": [
-                -2.2,
-                1.05,
-                -2.4
+                -1.5,
+                1.1,
+                -2.55
               ]
             },
             {
               "id": "glass2",
               "kind": "mug",
               "at": [
-                1,
-                1.05,
-                -2.4
+                1.7,
+                1.1,
+                -2.5
+              ]
+            },
+            {
+              "id": "t1",
+              "kind": "mug",
+              "at": [
+                -3.2,
+                0.77,
+                2.1
+              ]
+            },
+            {
+              "id": "t2",
+              "kind": "mug",
+              "at": [
+                0.45,
+                0.77,
+                2.5
               ]
             }
           ],
           "action": [
             {
+              "at": 0,
+              "who": "barman",
+              "do": "look",
+              "target": "regular"
+            },
+            {
+              "at": 0.3,
+              "who": "barman",
+              "do": "lean-in"
+            },
+            {
+              "at": 0.2,
+              "who": "rust",
+              "do": "drink"
+            },
+            {
               "at": {
                 "line": 0
               },
               "who": "bff",
-              "do": "lean-in"
+              "do": "look",
+              "target": "rust"
             },
             {
               "at": {
                 "line": 1
+              },
+              "who": "rust",
+              "do": "turn",
+              "face": 232
+            },
+            {
+              "at": {
+                "line": 1
+              },
+              "who": "rust",
+              "do": "look",
+              "target": "bff"
+            },
+            {
+              "at": {
+                "line": 1,
+                "word": "Yes"
               },
               "who": "rust",
               "do": "nod"
@@ -108,50 +166,83 @@
             {
               "at": {
                 "line": 1,
-                "word": "on"
+                "end": true
               },
-              "who": "rust",
-              "do": "turn",
-              "face": -40
+              "who": "bff",
+              "do": "drink"
+            },
+            {
+              "at": {
+                "line": 1
+              },
+              "who": "barman",
+              "do": "walk",
+              "to": [
+                -2.2,
+                -3.95
+              ],
+              "face": 180
             },
             {
               "at": {
                 "line": 2
               },
               "who": "bff",
-              "do": "slide",
-              "to": [
-                -1,
-                -1.2
-              ],
-              "face": 70
+              "do": "turn",
+              "face": 130
             },
             {
               "at": {
                 "line": 2,
                 "word": "RESIZED"
               },
-              "who": "bff",
-              "do": "pump"
+              "who": "barman",
+              "do": "look",
+              "target": "bff"
+            },
+            {
+              "at": {
+                "line": 2,
+                "end": true
+              },
+              "who": "rust",
+              "do": "drink"
             },
             {
               "at": {
                 "line": 3
               },
-              "who": "rust",
-              "do": "shrug"
+              "who": "bff",
+              "do": "look",
+              "target": "rust"
+            },
+            {
+              "at": {
+                "line": 3
+              },
+              "who": "barman",
+              "do": "walk",
+              "to": [
+                0.1,
+                -3.6
+              ],
+              "face": 0
+            },
+            {
+              "at": {
+                "line": 3,
+                "end": true
+              },
+              "who": "bff",
+              "do": "drink"
             },
             {
               "at": {
                 "line": 4
               },
               "who": "barman",
-              "do": "walk",
-              "to": [
-                0,
-                -3.4
-              ],
-              "face": 0
+              "do": "look",
+              "target": "rust"
             },
             {
               "at": {
@@ -166,19 +257,40 @@
                 "line": 5
               },
               "who": "rust",
-              "do": "walk",
-              "to": [
-                2.6,
-                -0.4
-              ],
-              "face": -110
+              "do": "turn",
+              "face": 180
+            },
+            {
+              "at": {
+                "line": 5
+              },
+              "who": "rust",
+              "do": "look",
+              "target": "barman"
+            },
+            {
+              "at": {
+                "line": 5,
+                "end": true
+              },
+              "who": "rust",
+              "do": "drink"
             },
             {
               "at": {
                 "line": 5
               },
               "who": "bff",
-              "do": "recoil"
+              "do": "double-take",
+              "target": "rust"
+            },
+            {
+              "at": {
+                "line": 6
+              },
+              "who": "bff",
+              "do": "look",
+              "target": "rust"
             },
             {
               "at": {
@@ -192,11 +304,36 @@
                 "line": 6
               },
               "who": "barman",
-              "do": "facepalm"
+              "do": "nod"
             },
             {
               "at": {
                 "line": 7
+              },
+              "who": "bff",
+              "do": "look",
+              "target": "barman"
+            },
+            {
+              "at": {
+                "line": 7
+              },
+              "who": "bff",
+              "do": "turn",
+              "face": 172
+            },
+            {
+              "at": {
+                "line": 7
+              },
+              "who": "barman",
+              "do": "look",
+              "target": "bff"
+            },
+            {
+              "at": {
+                "line": 7,
+                "word": "Same"
               },
               "who": "barman",
               "do": "point",
@@ -205,26 +342,31 @@
             {
               "at": {
                 "line": 7,
-                "word": "back"
+                "end": true
               },
               "who": "bff",
-              "do": "get-up"
+              "do": "nod"
             },
             {
               "at": {
                 "line": 7,
-                "word": "back"
-              },
-              "who": "bff",
-              "do": "cheer"
-            },
-            {
-              "at": {
-                "line": 0,
                 "end": true
               },
               "who": "rust",
-              "do": "drink"
+              "do": "look",
+              "target": "bff"
+            },
+            {
+              "at": {
+                "line": 1
+              },
+              "who": "bff",
+              "do": "walk",
+              "to": [
+                -0.75,
+                -1.25
+              ],
+              "face": 172
             },
             {
               "at": {
@@ -232,46 +374,53 @@
                 "word": "Yes"
               },
               "who": "bff",
-              "do": "drink"
+              "do": "sit"
             },
             {
               "at": {
                 "line": 3
               },
-              "who": "bff",
-              "do": "drink"
-            },
-            {
-              "at": {
-                "line": 4
-              },
               "who": "rust",
-              "do": "drink"
+              "do": "lean-in"
             },
             {
               "at": {
-                "line": 6,
+                "line": 7,
+                "word": "Same"
+              },
+              "who": "glass",
+              "do": "slide",
+              "to": [
+                -0.72,
+                1.1,
+                -2.4
+              ],
+              "for": 0.9,
+              "ease": "out"
+            },
+            {
+              "at": {
+                "line": 0,
                 "end": true
               },
-              "who": "bff",
-              "do": "drink"
+              "who": "rust",
+              "do": "double-take",
+              "target": "bff"
             }
           ],
           "shots": [
             {
-              "at": {
-                "line": 0
-              },
+              "at": 0,
               "on": [
                 "bff",
                 "rust"
               ],
-              "size": "full",
-              "lens": 32,
+              "size": "wide",
+              "lens": 30,
               "from": [
-                -0.6,
-                1.5,
-                3.5
+                -4.2,
+                1.8,
+                1.4
               ],
               "move": "push"
             },
@@ -281,11 +430,11 @@
               },
               "on": "rust",
               "size": "medium-close",
-              "lens": 55,
+              "lens": 38,
               "from": [
-                -0.6,
-                1.5,
-                0.6
+                -0.1,
+                1.55,
+                -3.15
               ]
             },
             {
@@ -293,32 +442,42 @@
                 "line": 2
               },
               "on": [
-                -0.5,
-                1,
-                -1.2
+                "bff",
+                "rust"
               ],
-              "size": "full",
-              "lens": 35,
+              "size": "medium",
+              "lens": 26,
               "from": [
-                -3.5,
-                1.3,
-                2
+                0.15,
+                1.6,
+                -3.55
+              ]
+            },
+            {
+              "at": {
+                "line": 2,
+                "word": "RESIZED"
+              },
+              "on": "rust",
+              "size": "medium-close",
+              "lens": 45,
+              "from": [
+                0,
+                1.55,
+                -3.2
               ]
             },
             {
               "at": {
                 "line": 3
               },
-              "on": [
-                "bff",
-                "rust"
-              ],
+              "on": "bff",
               "size": "medium",
-              "lens": 40,
+              "lens": 38,
               "from": [
-                -0.5,
-                1.45,
-                2.2
+                0.15,
+                1.55,
+                -3.2
               ]
             },
             {
@@ -326,29 +485,25 @@
                 "line": 4
               },
               "on": "barman",
-              "size": "medium-close",
-              "lens": 55,
+              "size": "medium",
+              "lens": 45,
               "from": [
-                0.6,
-                1.6,
-                0.6
+                -0.05,
+                1.75,
+                -0.2
               ]
             },
             {
               "at": {
                 "line": 5
               },
-              "on": [
-                1.8,
-                1,
-                -0.8
-              ],
-              "size": "wide",
-              "lens": 35,
+              "on": "rust",
+              "size": "medium-close",
+              "lens": 38,
               "from": [
-                -1.5,
-                1.6,
-                3.2
+                0.1,
+                1.52,
+                -3.15
               ]
             },
             {
@@ -356,12 +511,12 @@
                 "line": 6
               },
               "on": "bff",
-              "size": "medium",
-              "lens": 50,
+              "size": "medium-close",
+              "lens": 38,
               "from": [
-                0.3,
-                1.45,
-                1.2
+                0.05,
+                1.55,
+                -3.15
               ]
             },
             {
@@ -372,16 +527,17 @@
                 "bff",
                 "barman"
               ],
-              "size": "full",
-              "lens": 35,
+              "size": "medium",
+              "lens": 32,
               "from": [
-                -0.4,
-                1.6,
-                3.2
+                -3.6,
+                1.65,
+                -2.2
               ],
               "move": "pull"
             }
-          ]
+          ],
+          "extras": true
         }
       },
       "lines": [

@@ -92,9 +92,39 @@ export function talkingHands(s, strokes, t, free, amount) {
       s[E] = lerp(s[E], elbow - beat * .6, k);
     };
     lay(armR, elbowR, true); lay(armL, elbowL, false);
-    s.head[1] += (nod + .06 * sin(PI * clamp((t - g.at + .06) / .32))) * k;
-    if (g.no) s.head[0] += .1 * sin((t - g.at) * 11) * k * clamp(1 - (t - g.at) / .7);
+    // The head marks the word a little; the hands do the work.
+    s.head[1] += (nod * .4 + .022 * sin(PI * clamp((t - g.at + .06) / .42))) * k;
+    if (g.no) s.head[0] += .07 * sin((t - g.at) * 8) * k * clamp(1 - (t - g.at) / .7);
     if (g.kind === 'open') s.head[2] += .09 * k;
     s.twist += (armR && !armL ? .05 : armL && !armR ? -.05 : 0) * k;
   }
+}
+
+// Momentum. A body cannot change pose at once, so every joint is a weighted mean of where it is meant to be over the
+// moments round now: moves run into one another, and nothing snaps or stops dead. Arms trail the trunk a little.
+const EASED = [['armL', .2, .04], ['armR', .2, .04], ['elbowL', .2, .06], ['elbowR', .2, .06], ['head', .3, .02], ['lean', .3, 0], ['twist', .3, 0], ['sway', .3, 0], ['support', .3, 0]];
+const STEP = 1 / 30;
+export function eased(sample, raw, t, quick) {
+  const s = { ...raw }, k = 1 - .6 * quick;
+  for (const [name, reach, late] of EASED) {
+    if (raw[name] == null) continue;
+    const r = reach * k, mid = t - late * k, list = Array.isArray(raw[name]);
+    let sum = list ? raw[name].map(() => 0) : 0, all = 0;
+    for (let i = Math.ceil((mid - r) / STEP); i * STEP <= mid + r; i++) {
+      const v = sample(i)[name] ?? raw[name], w = 1 + Math.cos(PI * (i * STEP - mid) / r);
+      all += w; if (list) for (let j = 0; j < sum.length; j++) sum[j] += v[j] * w; else sum += v * w;
+    }
+    if (all > 1e-6) s[name] = list ? sum.map(v => v / all) : sum / all;
+  }
+  return s;
+}
+
+// The life between moves: the head is never locked. Slow drift, and now and then a glance away and back.
+export function idle(s, id, t, hash, busy) {
+  const wave = (n, p) => { const x = t / p + 40 * hash(id, n), i = floor(x), v = q => 2 * hash(`${id}:${q}`, n) - 1; return lerp(v(i), v(i + 1), smooth(x - i)); };
+  s.head[0] += .07 * wave(61, 1.9); s.head[1] += .035 * wave(62, 2.3); s.head[2] += .05 * wave(63, 2.7);
+  s.twist += .03 * wave(64, 3.4); s.lean += .012 * wave(65, 3.1);
+  const span = 4.2 + 2 * hash(id, 66), n = floor(t / span), u = (t / span - n) * span, turn = 2 * hash(`${id}:${n}`, 67) - 1;
+  const away = smooth((u - 1) / .45) * (1 - smooth((u - 2 - hash(id, 68)) / .5)) * (busy ? .16 : .42);
+  s.head[0] += turn * away; s.head[1] += .1 * away * Math.abs(turn); s.pupil[0] = clamp(s.pupil[0] + turn * away * 1.2, -1, 1);
 }

@@ -1,6 +1,7 @@
 // Cinematic plays: a set, a cast, timed actions, a shot list with real lenses, and film titles.
 // Everything is a pure function of scene time, so the film seeks frame by frame.
-import { STANCES, gesticulate, stanceFor, talkingHands, weight } from './acting.mjs';
+import { STANCES, gesticulate, stanceFor, talkingHands, weight , eased, idle } from './acting.mjs';
+import { crowdOut, holeOut } from './physics.mjs';
 import { cueTime } from './direction.mjs';
 import { builder, character, dress, humanEyeLine, humanHeight, M, PROPS, wardrobe } from './native-cast.mjs';
 import { RIG } from './people.mjs';
@@ -24,6 +25,7 @@ const hash = (s, k = 0) => { let h = 2166136261 ^ k; for (const c of String(s)) 
 // Props whose own builder turns a wheel or teeth with `spin`.
 const SPINS_A_PART = new Set(['vault', 'gear']);
 const REST_HOLD = { pint: [.9, .1, 0, 1.45], mug: [.95, .06, 0, 1.55], beaker: [1.0, .08, 0, 1.4], sign: [.75, .32, 0], flag: [.6, .3, 0], torch: [.7, .25, 0], pitchfork: [.4, .25, 0], staff: [.3, .2, 0], lantern: [.5, .2, 0], spade: [.2, .2, 0], broom: [.25, .2, 0] };
+const BRISK = new Set(['lunge', 'parry', 'swing', 'thrust', 'slash', 'block', 'golf-swing', 'putt', 'jump', 'kick', 'stagger', 'pump', 'tremble', 'panic', 'flail', 'wobble', 'brush']);
 const COMBAT = new Set(['lunge', 'parry', 'swing', 'thrust', 'slash', 'block']), ATTACKS = new Set(['lunge', 'swing', 'thrust', 'slash']);
 const EASE = {
   linear: u => clamp(u), smooth, snap: u => 1 - (1 - clamp(u)) ** 4,
@@ -41,7 +43,7 @@ const GAIT = { walk: [1.7, .5], run: [2.9, .95], waddle: [2.6, .3], hop: [2.2, .
 // How people walk. `rate` is full cycles (two steps) a second at `pace` metres a second, `duty` the share of a cycle
 // each foot is down, `toe` the heel's rise at push-off, `clear` the height of the swinging foot, `arm` the arm's swing.
 const STEPS = {
-  walk: { rate: .98, pace: 1.35, duty: .6, toe: .72, clear: .028, arm: .36, elbow: .32, lean: .035 },
+  walk: { rate: .94, pace: 1.35, duty: .61, toe: .62, clear: .022, arm: .25, elbow: .2, lean: .035 },
   stride: { rate: 1.02, pace: 1.9, duty: .57, toe: .85, clear: .035, arm: .48, elbow: .5, lean: .07 },
   march: { rate: 1, pace: 1.5, duty: .56, toe: .5, clear: .19, arm: .62, elbow: .16, lean: 0 },
   sneak: { rate: .72, pace: .7, duty: .64, toe: .6, clear: .09, arm: .14, elbow: .9, lean: .26 },
@@ -148,7 +150,7 @@ const LIGHT_KEYS = ['key', 'key_color', 'rim', 'rim_color', 'ground', 'above', '
   'tilt', 'scanlines', 'ruled', 'halftone', 'misregister', 'occlusion', 'haze', 'clouds'];
 
 export function play(sc, clock) {
-  const P = sc.world.play;
+  let P = sc.world.play;
   // Unplaced ensembles would otherwise all stand at the origin. Leave solo
   // shots and fully authored blocking alone unless the director opts in.
   const auto = P.blocking === 'auto' || (P.blocking == null && P.cast?.length > 1 &&
@@ -251,6 +253,22 @@ export function play(sc, clock) {
     entities.set(spec.id, { id: spec.id, isActor, spec, actions: [] });
   }
   const automatic = [];
+  // `extras: true` fills the set with people who have their own business: pairs who chat, drink, and listen to each other.
+  // Those whose spot a shot or a principal needs can be left out by id: `extras: { without: ['regular'] }`.
+  if (P.extras && set.extras) {
+    const out = P.extras.without || [], here = set.extras.filter(x => !out.includes(x.id)), until = min(duration || 60, 120), taken = new Set((P.cast || []).map(c => c.id));
+    P = { ...P, cast: [...P.cast || [], ...here.filter(x => !taken.has(x.id)).map(({ with: _, ...x }) => ({ kind: 'person', extra: true, ...x }))], action: [...P.action || []] };
+    for (const x of here) {
+      if (x.with) P.action.push({ at: 0, who: x.id, do: 'look', target: x.with });
+      // The first of a pair and the second take turns, a few seconds each.
+      const second = here.some((y, i) => y.id === x.with && i < here.indexOf(x));
+      for (let t = .4 + 2 * hash(x.id, 71) + (second ? 2.6 : 0), n = 0; t < until; t += 4.6 + 1.6 * hash(x.id + n, 72), n++) {
+        const pick = hash(x.id + ':' + n, 73), does = x.hold === 'pint' && pick < .4 ? 'drink' : !x.with ? 'nod' : pick < .8 ? 'talk' : 'shrug';
+        P.action.push({ at: t, who: x.id, do: does, for: does === 'talk' ? 2.4 : undefined });
+        if (x.with && does === 'talk') P.action.push({ at: t + 1.2, who: x.with, do: 'nod' });
+      }
+    }
+  }
   for (const c of P.cast || []) {
     if (auto && !c.at && !c.mark && !c.count) automatic.push(c);
     else declare(c, true);
@@ -326,7 +344,7 @@ export function play(sc, clock) {
     if (!e) throw Error(`play: unknown target "${target}"`);
     if (guard.has(e.id)) return null;
     guard.add(e.id);
-    try { const s = state(e, t); return add(s.pos, [0, e.height * (e.eyeLine ?? .88), 0]); } finally { guard.delete(e.id); }
+    try { const s = posture(e, t); return add(s.pos, [0, e.height * (e.eyeLine ?? .88) - (e.eyeLine ? s.crouch * (e.spec.scale ?? 1) : 0), 0]); } finally { guard.delete(e.id); }
   }
   const angleTo = (from, to) => atan2(to[0] - from[0], to[2] - from[2]);
 
@@ -348,6 +366,11 @@ export function play(sc, clock) {
     if (s.hidden) key('scale', -1, 0, 0);
     for (const a of e.actions) {
       const d = a.do;
+      if (d === 'hole-out') {
+        // A struck or rolled ball, by real physics: it lands, bounces, rolls and drops into the cup at `to`.
+        const to = typeof a.to === 'string' ? mark(a.to) : a.to, cup = [to[0], to.length === 3 ? to[1] : 0, to.at(-1)], fall = holeOut(pos, cup, { flight: a.flight, putt: !!a.putt });
+        e.segs.push({ t0: a.at, t1: a.at + fall.time, from: pos, to: cup, travel: 1, kind: 'fly', curve: u => fall.at(u * fall.time) }); pos = fall.at(fall.time); continue;
+      }
       if (d in MOVES) {
         // A thing sent to a person (a pass, a hand-off) arrives at their feet, wherever they are by then.
         const other = typeof a.to === 'string' && !e.isActor ? entities.get(a.to) : null;
@@ -484,7 +507,7 @@ export function play(sc, clock) {
           }
         }
         const freeLeft = s.hold && s.hold !== 'none' && !s.holdLeft &&
-          (['wave','point','talk','salute','scratch-head','facepalm'].includes(d) || (d === 'think' && s.hold !== 'card'));
+          (['wave','point','talk','salute','scratch-head','facepalm','shrug','pump','cheer'].includes(d) && (CLUBS.has(s.hold) || !['shrug','pump','cheer'].includes(d)) || (d === 'think' && s.hold !== 'card'));
         const lifts = d === 'carry' && a.target;
         if (lifts) e.carries.push({ at: a.at, target: a.target, until: a.until ?? Infinity });
         e.gestures.push({ ...a, freeLeft, lifts, end: a.until ?? (a.hold || lifts ? Infinity : a.at + (a.for ?? GESTURES[d].dur)) });
@@ -574,17 +597,42 @@ export function play(sc, clock) {
     const others = [...entities.values()].flatMap(o => o !== e && o.seats ? [...o.seats.values()] : []);
     let best = null, near = 1.5;
     const from = positionAt(e, since);
-    for (const { n, at } of b.seats) {
+    for (const { n, at, turns, rest } of b.seats) {
       const m = n.at(since), w = [0, 1, 2].map(i => m[i] * at[0] + m[4 + i] * at[1] + m[8 + i] * at[2] + m[12 + i]), d = hypot(w[0] - from[0], w[2] - from[2]);
-      if (d < near && abs(w[1] - from[1]) < 1.3 && !others.some(o => o && hypot(o.at[0] - w[0], o.at[2] - w[2]) < .4)) { near = d; best = { at: w, face: atan2(m[8], m[10]) }; }
+      if (d < near && abs(w[1] - from[1]) < 1.3 && !others.some(o => o && hypot(o.at[0] - w[0], o.at[2] - w[2]) < .4)) { near = d; best = { at: w, face: atan2(m[8], m[10]), turns, rest }; }
     }
     taken.set(since, best);
     return best;
   }
-  const memo = new Map();
+  // People keep clear of each other: worked out once, on the paths they were given, then read by time.
+  let room = null;
+  function clearance(e, t) {
+    if (!room) {
+      room = new Map();
+      const folk = [...entities.values()].filter(o => o.isActor && o.contacts && o.start && !o.orient?.length && !o.segs.some(q => q.curve || q.kind === 'fly'));
+      if (folk.length > 1 && folk.some(o => o.segs.length)) {
+        const last = max(...folk.flatMap(o => o.segs.map(q => q.t1 === Infinity ? 0 : q.t1))) + 3;
+        const paths = folk.map(o => ({ at: q => keyed(o.keys.sit, q, o.spec.sitting ? 1 : 0) > .05 || keyed(o.keys.scale, q, 1) < .5 ? null : (p => [p[0], p[2], .235 * (o.spec.scale ?? 1)])(positionAt(o, q)) }));
+        crowdOut(paths, min(last, 120)).forEach((f, i) => room.set(folk[i].id, f));
+      }
+    }
+    return room.get(e.id)?.(t) || [0, 0];
+  }
+  const memo = new Map(), grid = new Map();
   function state(e, t) {
     const cached = memo.get(e.id);
     if (cached && cached.t === t) return cached.s;
+    let s = posture(e, t);
+    if (e.isActor && e.contacts && e.eyeLine) {
+      let g = grid.get(e.id); if (!g || g.size > 400) grid.set(e.id, g = new Map());
+      // Fights, strokes and leaps keep their snap.
+      const quick = e.gestures.reduce((q, a) => BRISK.has(a.do) ? max(q, smooth((t - a.at + .3) / .3) * smooth((a.end + .3 - t) / .3)) : q, 0);
+      s = eased(i => { let v = g.get(i); if (!v) g.set(i, v = posture(e, i / 30)); return v; }, s, t, quick);
+    }
+    memo.set(e.id, { t, s });
+    return s;
+  }
+  function posture(e, t) {
     const s = { pos: positionAt(e, t), face: facing(e, t), bob: 0, crouch: 0, lean: 0, twist: 0, sway: 0, head: [0, 0, 0], armL: [0, .08, 0], armR: [0, .08, 0],
       elbowL: .14, elbowR: .14, legL: 0, legR: 0, kneeL: 0, kneeR: 0, mouth: 0, blink: 0, pupil: [0, 0], doubt: 0, surprise: 0, squash: keyed(e.keys.squash, t, 1), scale: keyed(e.keys.scale, t, 1),
       fall: keyed(e.keys.fall, t, 0), roll: keyed(e.keys.roll, t, 0), hinge: keyed(e.keys.hinge, t, 0), glow: keyed(e.keys.glow, t, 0),
@@ -593,6 +641,7 @@ export function play(sc, clock) {
     const rest = REST_HOLD[e.spec.hold];
     if (e.isActor && rest) { s.armR = rest.slice(0, 3); s.elbowR = rest[3] ?? .5; }
     s.pos = add(s.pos, [0, keyed(e.keys.y, t, 0), 0]);
+    if (e.isActor && e.contacts) { const [x, z] = clearance(e, t); s.pos = [s.pos[0] + x, s.pos[1], s.pos[2] + z]; }
     // How much of a drink has gone, a fifth a sip, for the glass to show.
     s.drunk = 0; for (const g of e.gestures || []) if (g.do === 'drink' && t > g.at) s.drunk += .2 * smooth(clamp((t - g.at - .7) / .6));
     // Scripted orientation (a half-pipe run, a wipeout): roll pitches a rider along x, yaw replaces facing.
@@ -634,7 +683,7 @@ export function play(sc, clock) {
       const need = s.feet.map(([z, h]) => LEG + .004 - h - sqrt(max(.2, LEG ** 2 - z * z)) - s.crouch);
       const sink = Math.log(need.reduce((q, n) => q + Math.exp(n * 70), Math.exp(0))) / 70;
       s.bob = -sink - .006 * ramp + (seg.kind === 'run' ? -.05 * ramp * cos(2 * a) ** 2 : 0);
-      s.support = 1.1 * cos(a) * ramp; s.sway += (seg.kind === 'waddle' ? .12 : .018) * cos(a) * ramp; s.twist -= .1 * sw * (1 + g.arm); s.head[0] += .09 * sw * (1 + g.arm);
+      s.support = (seg.kind === 'waddle' ? 1.1 : .3) * cos(a) * ramp; s.sway += (seg.kind === 'waddle' ? .12 : .006) * cos(a) * ramp; s.twist -= .05 * sw * (1 + g.arm); s.head[0] += .045 * sw * (1 + g.arm);
       s.lean += g.lean * ramp; s.head[1] -= g.lean * .7 * ramp;
       // Each arm goes with the other leg, the elbow folding as it comes forward.
       const arm = (k, side) => { const bend = lerp(.16, g.elbow, ramp) + .26 * max(0, k) * (g.elbow < 1 ? 1 : .6); s['elbow' + side] = bend; s['arm' + side] = [g.arm * k + .03 * ramp + bend / 2 - (g.elbow > 1 ? .25 * ramp : 0), .07 + .05 * ramp, 0]; };
@@ -661,7 +710,7 @@ export function play(sc, clock) {
       if (seg.kind === 'sneak') { s.crouch = .18 * ramp; s.lean += .3 * ramp; }
       if (seg.kind === 'march') { s.armL = [-swing * 1.5, .1, 0]; s.armR = [swing * 1.5, .1, 0]; }
       if (seg.kind === 'hop') { s.pos[1] += abs(sin(ph)) * .35 * ramp; s.squash *= 1 + .15 * cos(2 * ph) * ramp; }
-    } else if (seg && t < seg.t1 && seg.kind === 'fly') s.pos[1] += .06 * sin(t * 4);
+    } else if (seg && t < seg.t1 && seg.kind === 'fly' && !seg.curve) s.pos[1] += .06 * sin(t * 4);
     // Sitting.
     const sit = keyed(e.keys.sit, t, e.spec.sitting ? 1 : 0);
     if (sit && natural) { s.support = 0; s.sway *= 1 - sit; }
@@ -671,7 +720,8 @@ export function play(sc, clock) {
       const size = (e.spec.scale ?? 1) * s.scale, place = seatFor(e, s.pos, t), top = place ? (place.at[1] - s.pos[1]) / size : .47;
       const hip = clamp(top + .085, .3, .92), thigh = Math.acos(clamp((hip - .512 - max(0, top - .54)) / .433, -.3, .62)), way = sin(PI * sit);
       const from = s.pos;
-      if (place) { s.pos = mixv(s.pos, [place.at[0], s.pos[1], place.at[2]], sit); s.face += wrap(place.face - s.face) * smooth(sit * 1.6); }
+      // A stool turns, so whoever sits on one can swing towards a neighbour; a chair holds them square.
+      if (place) { const off = wrap(s.face - place.face), most = place.turns ? 1.15 : .3; s.pos = mixv(s.pos, [place.at[0], s.pos[1], place.at[2]], sit); s.face += (abs(off) > 2 ? -off : clamp(off, -most, most) - off) * smooth(sit * 1.6); }
       // The feet stay on the floor: each takes one short step back as the hips go, or up to the rail of a high seat.
       const back = place ? max(0, hypot(place.at[0] - from[0], place.at[2] - from[2])) / size : 0, up = clamp(top - .54, 0, .34), out = .433 * sin(thigh) + .02;
       s.crouch += (.945 - hip) * sit;
@@ -682,6 +732,8 @@ export function play(sc, clock) {
       s.lean += .55 * way - .06 * sit; s.head[1] -= .3 * way;
       const own = e.spec.hold && e.spec.hold !== 'none', lap = (a, b, turn) => { s[a] = mixv(s[a], [.62, .02, turn], sit * .9); s[b] = lerp(s[b], .95, sit * .9); };
       lap('armL', 'elbowL', -.1); if (!own) lap('armR', 'elbowR', .1);
+      // At a counter the forearms rest on it and the weight goes forward.
+      if (place?.rest) { s.armL = mixv(s.armL, [.98, -.12, 0], sit); s.elbowL = lerp(s.elbowL, .82, sit); if (!own) { s.armR = mixv(s.armR, [.9, -.05, 0], sit); s.elbowR = lerp(s.elbowR, .95, sit); } s.lean += .1 * sit; s.head[1] -= .06 * sit; }
     } else if (sit) { s.feet = null; s.crouch += .39 * sit; s.legL += 1.45 * sit; s.legR += 1.45 * sit; s.kneeL += 1.45 * sit; s.kneeR += 1.45 * sit; }
     // Idle life: breathing, blinks.
     if (e.isActor) {
@@ -695,6 +747,12 @@ export function play(sc, clock) {
       if (t < track.start - .4 || t > track.end + .7) continue;
       const moving = seg && t < seg.t1 ? .55 : 1, carrying = e.carries.some(c => t >= c.at && t < c.until);
       if (!carrying) talkingHands(s, track.strokes, t, { right: !e.spec.hold || e.spec.hold === 'none', left: !e.spec.holdLeft }, moving);
+    }
+    if (CLUBS.has(e.spec.hold) && e.contacts && s.feet !== null) {
+      const near = (a, z, r) => smooth((t - a + r) / r) * smooth((z + r - t) / r);
+      const going = e.segs.reduce((q, x) => STEPS[x.kind] && x.travel > .3 ? max(q, near(x.t0, x.t1, .45)) : q, 0);
+      const busy = max(e.speech.reduce((q, x) => max(q, near(x.start, x.end, .5)), 0), e.gestures.reduce((q, g) => g.do === 'golf-swing' || g.do === 'putt' ? q : max(q, near(g.at, g.end, .4)), 0));
+      carryClub(s, going, busy);
     }
     for (const g of e.gestures) {
       if (t < g.at || t > g.end + .4) continue;
@@ -734,19 +792,21 @@ export function play(sc, clock) {
         if (!x || x.target == null || t >= x.until) return [0, 0];
         const p = resolve(x.target, t, e);
         if (!p) return [0, 0];
-        const eye = add(s.pos, [0, e.height * (e.eyeLine ?? (e.critter ? .78 : e.duck ? .64 : .9)), 0]), d = sub(p, eye);
+        const eye = add(s.pos, [0, e.height * (e.eyeLine ?? (e.critter ? .78 : e.duck ? .64 : .9)) - (e.eyeLine ? s.crouch * (e.spec.scale ?? 1) : 0), 0]), d = sub(p, eye);
         return [wrap(atan2(d[0], d[2]) - s.face), -atan2(d[1], hypot(d[0], d[2]))];
       };
-      const release = now.until == null ? 1 : smooth((now.until - t) / .25);
-      const u = smooth((t - now.at) / (now.fast ? .12 : .32));
+      const release = now.until == null ? 1 : smooth((now.until - t) / .5);
+      const far = abs(aim(now)[0] - aim(prev)[0]), u = smooth((t - now.at) / (now.fast ? .2 : .34 + .3 * min(1, far)));
       const [y0, p0] = aim(prev), [y1, p1] = aim(now);
       const yaw = lerp(y0, y1, u), pitch = lerp(p0, p1, u);
       // Eyes acquire the target first, then settle as the head catches up.
       const lead = smooth((t - now.at) / (now.fast ? .05 : .12));
-      const turn = clamp(.84 * yaw, -1.25, 1.25), nod = clamp(.84 * pitch, -.55, .55);
-      s.head[0] += turn * release; s.head[1] += nod * release;
-      s.pupil = [clamp((lerp(y0, y1, lead) - turn) * 2, -1, 1) * release, clamp((nod - lerp(p0, p1, lead)) * 2, -1, 1) * release];
+      // Eyes, then head, then shoulders: a big turn is shared down the spine.
+      const all = clamp(.84 * yaw, -1.4, 1.4), body = e.contacts ? clamp(all * .26, -.36, .36) : 0, turn = all - body, nod = clamp(.84 * pitch, -.55, .55);
+      s.head[0] += turn * release; s.twist += body * release; s.head[1] += nod * release;
+      s.pupil = [clamp((lerp(y0, y1, lead) - all) * 2, -1, 1) * release, clamp((nod - lerp(p0, p1, lead)) * 2, -1, 1) * release];
     }
+    if (natural && e.eyeLine) idle(s, e.id, t, hash, e.speech.some(q => t > q.start - .5 && t < q.end + .5));
     // Brief binocular refixations between holds, deterministic when seeking.
     if (e.isActor && e.contacts) {
       const cycle = t / (.69 + .42 * hash(e.id, 14)) + hash(e.id, 15);
@@ -759,7 +819,6 @@ export function play(sc, clock) {
     }
     // A looked-down head on a leaning body shows the lens only hair: the two share one limit.
     if (e.eyeLine) { const down = s.head[1] + s.lean, most = .42; if (s.head[1] > 0 && down > most) s.head[1] = max(0, most - s.lean) + .2 * (min(s.head[1], down - most)); }
-    memo.set(e.id, { t, s });
     return s;
   }
 
@@ -1393,8 +1452,23 @@ function grip(s, path, v, by, low) {
     return [0, 1, 2].map(a => { const [p0, p1, p2, p3] = [k(i - 1)[a], k(i)[a], k(i + 1)[a], k(i + 2)[a]]; return p1 + .5 * f * (p2 - p0 + f * (2 * p0 - 5 * p1 + 4 * p2 - p3 + f * (3 * (p1 - p2) + p3 - p0))); }); };
   const hand = at(v, 0), dir = norm3(at(v, 1)), a = norm3(at(v - .04, 1)), b = norm3(at(v + .04, 1)), moved = b.map((q, i) => q - a[i]), off = moved.reduce((q, m, i) => q + m * dir[i], 0), face = norm3(moved.map((q, i) => q - dir[i] * off));
   const along = norm3(x(dir, face).map((q, i) => .55 * q + .7 * dir[i])), fingers = [1.3, 1.25, .8, 0];
-  s.touchR = { by, goal: { at: hand, along, face, fingers } }; s.touchL = { by, goal: { at: hand.map((q, i) => q - dir[i] * .085), along, face: face.map(q => -q), fingers } };
-  s.aim = { dir, low, by };
+  hands(s, hand, dir, face, by, low, true);
+}
+// One or both hands on a shaft. A new hold takes over from the one before it, so the club is never let go between them.
+function hands(s, hand, dir, face, by, low, both) {
+  const X = (p, q) => [p[1] * q[2] - p[2] * q[1], p[2] * q[0] - p[0] * q[2], p[0] * q[1] - p[1] * q[0]], n = q => { const l = hypot(...q) || 1; return q.map(v => v / l); };
+  const along = n(X(dir, face).map((q, i) => .55 * q + .7 * dir[i])), fingers = [1.3, 1.25, .8, 0];
+  const over = (was, goal) => was?.goal ? { by: max(was.by, by), goal: { ...goal, at: mixv(was.goal.at, goal.at, by), along: n(mixv(was.goal.along, goal.along, by)), face: n(mixv(was.goal.face, goal.face, by)) } } : { by, goal };
+  s.touchR = over(s.touchR, { at: hand, along, face, fingers });
+  if (both) s.touchL = over(s.touchL, { at: hand.map((q, i) => q - dir[i] * .085), along, face: face.map(q => -q), fingers });
+  s.aim = s.aim ? { dir: n(mixv(s.aim.dir, dir, by)), low: lerp(s.aim.low, low, by), by: max(s.aim.by, by) } : { dir, low, by };
+}
+// A club at rest stands on the grass under both hands, or one while the other talks; on the move it rides on the shoulder.
+const CLUBS = new Set(['driver', 'club', 'iron', 'putter', 'golf-club']);
+function carryClub(s, going, busy) {
+  hands(s, [0, .03, .27], [.02, -.97, .22], [1, 0, 0], 1, 1, false);
+  if (busy < 1) s.touchL = { by: 1 - busy, goal: { at: [.012, .075, .262], along: [-.8, -.45, .3], face: [-.2, -.9, -.35], fingers: [.9, .9, .6, 0] } };
+  if (going > 0) { s.touchL = s.touchL && { ...s.touchL, by: s.touchL.by * (1 - going) }; hands(s, [-.155, .33, .2], [.03, .5, -.86], [1, 0, 0], going, 0, false); }
 }
 export const GESTURES = {
   // Stage combat and big physical beats. The sword (or whatever is held) is in the right hand.
@@ -1427,9 +1501,9 @@ export const GESTURES = {
   wave: { dur: 1.6, bend: [.14, .95], pose: (s, u, e) => { s.armR = mixv(s.armR, [.25, 2.55 + .3 * osc(u, 2.2), 0], e); s.head[2] += .08 * e; } },
   point: { dur: 1.6, pose: (s, u, e) => { s.armR = mixv(s.armR, [1.5, .12, 0], e); } },
   shrug: { dur: 1, bend: [1.62, 1.62], attack: .15, pose: (s, u, e) => { s.armL = mixv(s.armL, [.95, .8, 0], e); s.armR = mixv(s.armR, [.95, .8, 0], e); s.head[2] += .16 * e; s.bob += .025 * e; } },
-  nod: { dur: 1, pose: (s, u, e) => { s.head[1] += .2 * e * (1 - cos(u * 2.4 * 2 * PI)) / 2; } },
+  nod: { dur: 1.2, pose: (s, u, e) => { s.head[1] += .17 * e * (1 - cos(u * 1.7 * 2 * PI)) / 2; } },
   'shake-head': { dur: 1.1, pose: (s, u, e) => { s.head[0] += .32 * e * osc(u, 2.3); } },
-  slump: { dur: 2, pose: (s, u, e) => { s.lean += .32 * e; s.head[1] += .45 * e; s.armL = mixv(s.armL, [-.05, .02, 0], e); s.armR = mixv(s.armR, [-.05, .02, 0], e); s.crouch += .04 * e; } },
+  slump: { dur: 2, attack: .5, pose: (s, u, e) => { s.lean += .16 * e; s.head[1] += .3 * e; s.armL = mixv(s.armL, [-.05, .02, 0], e); s.armR = mixv(s.armR, [-.05, .02, 0], e); s.crouch += .04 * e; } },
   cheer: { dur: 1.6, pose: (s, u, e, g, actor) => { s.armL = mixv(s.armL, [.25, 2.6, 0], e); s.armR = mixv(s.armR, [.25, 2.6, 0], e); s.head[1] -= .2 * e;
     // Up on the toes and down again, with a little spring in the knees.
     if (actor.contacts && s.feet !== null) { const k = max(0, osc(u, 1.4)) * e, dip = max(0, -osc(u, 1.4)) * e; s.crouch += .05 * dip; s.bob += .05 * k; s.feet = [0, 1].map(i => [s.feet?.[i]?.[0] ?? 0, BALL * sin(.42 * k) + ANKLE * (cos(.42 * k) - 1), .42 * k]); s.armL[0] += .12 * k; s.armR[0] += .2 * dip; } else s.bob += .18 * e * abs(osc(u, 1.4)); } },
@@ -1476,8 +1550,8 @@ export const GESTURES = {
   flail: { dur: 1.5, attack: .02, pose: (s, u, e) => { s.armL = mixv(s.armL, [1.6 * osc(u, 2.3), 1.2 + .8 * osc(u, 1.7), 0], e); s.armR = mixv(s.armR, [-1.4 * osc(u, 2.1), 1.3 + .7 * osc(u + .3, 1.9), 0], e); s.legL += 1.1 * e * osc(u, 2.6); s.legR -= 1.0 * e * osc(u + .2, 2.4); s.kneeL += .8 * e * abs(osc(u, 3)); s.kneeR += .9 * e * abs(osc(u, 2.7)); s.head[0] += .4 * e * osc(u, 3.1); s.surprise = e; } },
   // Lying where they landed: arms and legs splayed, one knee up.
   sprawl: { dur: 3, attack: .25, pose: (s, u, e) => { s.armL = mixv(s.armL, [.2, 1.5, 0], e); s.armR = mixv(s.armR, [-.1, 1.2, 0], e); s.legL -= .3 * e; s.legR += .5 * e; s.kneeR += .9 * e; s.head[2] += .3 * e; s.blink = max(s.blink, .7 * e); } },
-  'lean-in': { dur: 1.5, pose: (s, u, e) => { s.lean += .22 * e; s.head[1] += .05 * e; } },
-  recoil: { dur: .9, attack: .06, pose: (s, u, e) => { s.lean -= .3 * e; s.head[1] -= .2 * e; s.armL = mixv(s.armL, [.6, .5, 0], e); s.armR = mixv(s.armR, [.6, .5, 0], e); } },
+  'lean-in': { dur: 1.8, attack: .5, pose: (s, u, e) => { s.lean += .13 * e; s.head[1] -= .08 * e; } },
+  recoil: { dur: 1.1, attack: .14, pose: (s, u, e, g, a) => { const held = a?.spec?.hold && a.spec.hold !== 'none'; s.lean -= .15 * e; s.head[1] -= .1 * e; s.armL = mixv(s.armL, [.5, .3, 0], e * .7); if (!held) s.armR = mixv(s.armR, [.5, .3, 0], e * .7); } },
   peek: { dur: 1.5, pose: (s, u, e) => { s.sway += .35 * e; s.head[2] -= .2 * e; } },
   talk: { dur: 2, bend: [.14, 1.35], pose: (s, u, e, g, actor) => { if (actor.speech.some(x => x.strokes.length)) return; if (!actor.speech.length) s.mouth = max(s.mouth, e * (.3 + .7 * abs(osc(u, 3.8)))); s.armR = mixv(s.armR, [1.3 + .2 * osc(u, .9), .4, 0], e * .85); } },
   wobble: { dur: 1, attack: .02, pose: (s, u, e) => { s.roll += .25 * exp(-3 * u) * sin(u * 18) * e; } },

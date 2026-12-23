@@ -540,17 +540,6 @@ def organ(freqs, dur, vel=0.3, bars_=(1, 0.8, 0.5, 0.3)):
     return vel * (tone + click) * (1 - np.exp(-t / 0.004)) * release(t, dur, 0.05)
 
 
-def tenor(f, dur, vel=0.3):
-    """Single reed with a scooped attack, breath chiff and delayed vibrato."""
-    t = tvec(dur + 0.12)
-    vib = 1 + 0.005 * np.clip((t - 0.22) / 0.28, 0, 1) * np.sin(2 * np.pi * 5.1 * t)
-    ph = np.cumsum(f * vib * (1 - 0.034 * np.exp(-t / 0.026)) / SR)
-    raw = blsaw(ph, f / SR) - blsaw(ph - 0.42, f / SR)
-    tone = sg.sosfilt(sos_bp(260, min(2500, f * 5.2)), raw)
-    breath = sg.sosfilt(sos_bp(1200, 3400), noise_rng.standard_normal(len(t))) * 0.06 * np.exp(-t / 0.045)
-    return vel * (tone + breath) * (1 - np.exp(-t / 0.026)) * release(t, dur, 0.09)
-
-
 def vox(f, dur, vel=0.2):
     """A wordless singer: it slides up to the note, opens from "oo" to "ah", and adds vibrato only once a note is held."""
     t = tvec(dur + 0.22)
@@ -704,7 +693,6 @@ VOICES = {
         "rhodes": ((8, 0, 0)[take], (0, 0, 4)[take], 72, 0.10, 0.21, 0.0),
         ("organ", "keys"): ((8, 0, 8)[take], (17, 17, 16)[take], 72, 0.08, 0.16, 0.0),
         ("organ", "lead"): ((0, 8, 0)[take], (16, 16, 17)[take], 88, 0.10, 0.26, 0.0),
-        "tenor": (0, 66, 86, 0.12, 0.28, 0.0),
         "guitar": (0, 26, 84, 0.10, 0.24, 0.0),
     },
     "rumba": {
@@ -838,9 +826,6 @@ def voiced(sig, part, t, pan, level, voices):
     notes = [(t + gap * j, bank, preset, False, float(np.clip(pan, -1, 1)),
               int(np.clip(round(69 + 12 * np.log2(max(20.0, f) / 440.0)), 21, 108)), vel, max(shortest, dur), trim)
              for j, f in enumerate(freqs)]
-    if name == "tenor" and dur >= 0.32:
-        notes.append((t + 0.014, 0, 57, False, -pan, notes[0][5] - 12, vel, dur * 0.86,
-                      trim * 0.42 * preset_rms(bank, preset, base_vel) / preset_rms(0, 57, base_vel)))
     return notes, blend
 
 
@@ -2498,8 +2483,8 @@ elif ST == "fighter":
 
 elif ST == "rocksteady":
     # Kingston rocksteady: one-drop pocket, Studio One melodic electric bass, voice-led guitar + piano skank on 2 & 4,
-    # high-passed Hammond organ shuffle bubble, and tenor/trombone calls answered by organ or jazz guitar.
-    voice = str(keys_rng.choice(["tenor-organ", "tenor-guitar", "tenor-tenor"]))
+    # high-passed Hammond organ shuffle bubble, and a guitar melody answered by organ or a second guitar.
+    voice = str(keys_rng.choice(["guitar-organ", "guitar-guitar", "guitar-organ"]))
     figs = {L: figure("rocksteady") for L in "AB"}
     skank_at = {L: [(4, 12), (4, 12, 14), (4, 6, 12, 14)][int(keys_rng.integers(3))] for L in "AB"}
     organ_bus, mel_bus, ans_bus = Bus(), Bus(), Bus()
@@ -2538,11 +2523,8 @@ elif ST == "rocksteady":
     for b, on, ln, m, role in melody:
         use = voice.split("-")[role == "ans"]
         pan = 0.18 if role == "call" else -0.22
-        if use == "tenor":
-            mm = m - 12 if TOP > 82 else m
-            play(mel_bus, "lead", tenor(hz(mm), ln * s16 * 0.92, 0.17), at(b, on), mm, 1.0, pan)
-        elif use == "guitar":
-            play(ans_bus, "lead", guitar(hz(m), ln * s16 * 0.92, 0.16, 0.95), at(b, on), m, 1.0, pan)
+        if use == "guitar":
+            play(mel_bus if role == "call" else ans_bus, "lead", guitar(hz(m), ln * s16 * 0.92, 0.16, 0.95), at(b, on), m, 1.0, pan)
         else:
             play(ans_bus, "lead", organ([hz(m)], ln * s16 * 0.92, 0.16, (1, 0.6, 0.25, 0.4)), at(b, on), m, 0.96, pan)
     organ_clean = sg.sosfilt(sos_hp(185, 2), organ_bus.x, axis=0)
